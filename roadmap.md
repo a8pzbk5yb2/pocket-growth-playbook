@@ -23,5 +23,5 @@
 - [ ] Activate on Hostinger (requires uploading the updated PHP API).
 
 # Forgot password page
-- [ ] Add a mobile password recovery page linked from login, using existing SMS reset endpoints.
-- [ ] Verify signed-out access, validation, and reset transitions.
+- [x] Add a mobile password recovery page linked from login, using existing SMS reset endpoints.
+- [x] Verify signed-out access, validation, and reset transitions with simulated API responses; live SMS requires Hostinger configuration.

@@ -22,6 +22,7 @@ function Team() {
   const activeTeam = real ? refs.filter(r => r.status === "active").length : 0;
   const teamIncome = real ? (q.data?.teamIncome ?? q.data?.bonusEarned ?? 0) : 0;
   const byLevel = q.data?.commissionByLevel ?? { B: 0, C: 0, D: 0 };
+  const membersByLevel = q.data?.membersByLevel ?? { B: 0, C: 0, D: 0 };
   const inviteCode = real ? (q.data?.inviteCode ?? "—") : user.inviteCode;
 
   return <MobileShell>
@@ -30,7 +31,7 @@ function Team() {
     </header>
     <main className="pb-content pt-4">
       <div className="grid grid-cols-3 gap-2">{[{ l: "Total Team", v: String(totalTeam), i: Users }, { l: "Active Team", v: String(activeTeam), i: UserCheck }, { l: "Team Income", v: inr(teamIncome), i: Trophy }].map(({ l, v, i: Icon }) => <div key={l} className="pb-stat !min-h-24"><Icon /><p className="pb-stat-label">{l}</p><p className="pb-stat-value">{v}</p></div>)}</div>
-      {!unauth && <section className="mt-4 rounded-2xl bg-card p-4 shadow-card"><h2 className="text-sm font-bold">Daily Commission by Level</h2><div className="mt-3 grid grid-cols-3 gap-2">{([["B", "8%"], ["C", "4%"], ["D", "2%"]] as const).map(([lv, rate]) => <div key={lv} className="rounded-xl bg-secondary p-2 text-center"><p className="text-xs text-muted-foreground">Level {lv} · {rate}</p><p className="mt-1 text-sm font-bold text-success">{inr(byLevel[lv])}</p></div>)}</div></section>}
+      {!unauth && <section className="mt-4 rounded-2xl bg-card p-4 shadow-card"><h2 className="text-sm font-bold">Daily Commission by Level</h2><div className="mt-3 grid grid-cols-3 gap-2">{([["B", "8%"], ["C", "4%"], ["D", "2%"]] as const).map(([lv, rate]) => <div key={lv} className="rounded-xl bg-secondary p-2 text-center"><p className="text-xs text-muted-foreground">Level {lv} · {rate}</p><p className="mt-1 text-xs font-semibold">{membersByLevel[lv]} Members</p><p className="mt-1 text-sm font-bold text-success">{inr(byLevel[lv])}</p></div>)}</div></section>}
       {unauth ? (
         <div className="mt-4 rounded-2xl bg-card p-5 text-center shadow-card">
           <p className="text-sm text-muted-foreground">Log in to get your invite code and earn ₹50 referral bonuses.</p>

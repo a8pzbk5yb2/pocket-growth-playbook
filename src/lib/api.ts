@@ -73,7 +73,7 @@ export type ApiDashboard = {
   plans: ApiPlan[];
   recentNotifications: ApiNotification[];
 };
-export type ApiReferrals = { inviteCode: string; invitedBy: { code: string; name: string } | null; bonusEarned: number; commissionEarned?: number; commissionByLevel?: { B: number; C: number; D: number }; teamIncome?: number; referrals: { id: string; name: string; status: string; reward: number; joined: string }[] };
+export type ApiReferrals = { inviteCode: string; invitedBy: { code: string; name: string } | null; bonusEarned: number; commissionEarned?: number; commissionByLevel?: { B: number; C: number; D: number }; membersByLevel?: { B: number; C: number; D: number }; teamIncome?: number; referrals: { id: string; name: string; status: string; reward: number; joined: string }[] };
 export type ApiAdmin = { id: number; username: string; name: string; role: "super_admin" | "admin" | "viewer" };
 export type ApiAdminUser = ApiUser & {
   lastLogin: string | null;

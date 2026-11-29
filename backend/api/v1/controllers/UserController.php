@@ -198,11 +198,22 @@ function user_referrals(): never {
     if (isset($levels[$row['level']])) $levels[$row['level']] = (int)$row['total'];
   }
   $commissionPaise = array_sum($levels);
+  $counts = ['B' => 0, 'C' => 0, 'D' => 0];
+  $ids = [$uid];
+  foreach (['B', 'C', 'D'] as $lv) {
+    $ph = implode(',', array_fill(0, count($ids), '?'));
+    $q = $p->prepare("SELECT r.referred_user_id FROM referrals r JOIN users u ON u.id = r.referred_user_id WHERE u.deleted_at IS NULL AND r.referrer_user_id IN ($ph)");
+    $q->execute($ids);
+    $ids = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+    $counts[$lv] = count($ids);
+    if (!$ids) break;
+  }
 
   ok([
     'inviteCode' => $inviteCode,
     'commissionEarned' => paise_to_inr($commissionPaise),
     'commissionByLevel' => array_map('paise_to_inr', $levels),
+    'membersByLevel' => $counts,
     'teamIncome' => paise_to_inr($bonusPaise + $commissionPaise),
     'invitedBy' => $invRow ? ['code' => $invRow['code'], 'name' => $invRow['referrer_name'] ?? 'PowerBank'] : null,
     'bonusEarned' => paise_to_inr($bonusPaise),

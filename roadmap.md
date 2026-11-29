@@ -1,3 +1,9 @@
+# Downline performance
+- [x] Add shared plan-based referral activity and admin downline performance.
+- [x] Move level commissions to a separate member page with manual WhatsApp reminders.
+- [x] Test 8 PHP activity/traversal rules, 28 frontend tests and simulated signed-in user/admin level/member flows; live Hostinger data and actual WhatsApp delivery are unverified.
+- [ ] Deploy updated PHP service/controllers on Hostinger (requires user upload); publish frontend changes.
+
 # PowerBank visual matching
 - [x] Redesign Plans with a two-column illustrated grid and wallet-only purchase details.
 - [x] Verify balance checks and mobile/desktop layout; simulated signed-in purchase failure, deduction, activation and investment read-back passed. Live-money purchase was not performed.

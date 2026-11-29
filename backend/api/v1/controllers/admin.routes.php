@@ -22,6 +22,7 @@ return [
   'PUT /admin/plans/{id}' => fn(array $p) => admin_plan_update($p['id'] ?? ''),
   'DELETE /admin/plans/{id}' => fn(array $p) => admin_plan_delete($p['id'] ?? ''),
 
+  'GET /admin/users/{id}/downline' => fn(array $p) => admin_user_downline($p['id'] ?? ''),
   'GET /admin/referrals' => fn() => admin_referrals(),
   'POST /admin/invitation-codes' => fn() => admin_invite_create(),
   'PUT /admin/invitation-codes/{id}' => fn(array $p) => admin_invite_update($p['id'] ?? ''),

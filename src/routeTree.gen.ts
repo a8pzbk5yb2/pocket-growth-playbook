@@ -23,6 +23,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as TeamRouteImport } from './routes/team'
+import { Route as TeamLevelsRouteImport } from './routes/team-levels'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as WithdrawRouteImport } from './routes/withdraw'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
@@ -107,6 +108,11 @@ const TasksRoute = TasksRouteImport.update({
 const TeamRoute = TeamRouteImport.update({
   id: '/team',
   path: '/team',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamLevelsRoute = TeamLevelsRouteImport.update({
+  id: '/team-levels',
+  path: '/team-levels',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WalletRoute = WalletRouteImport.update({
@@ -200,6 +206,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/tasks': typeof TasksRoute
   '/team': typeof TeamRoute
+  '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/deposits': typeof AdminDepositsRoute
@@ -230,6 +237,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/tasks': typeof TasksRoute
   '/team': typeof TeamRoute
+  '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/deposits': typeof AdminDepositsRoute
@@ -262,6 +270,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/tasks': typeof TasksRoute
   '/team': typeof TeamRoute
+  '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/deposits': typeof AdminDepositsRoute
@@ -295,6 +304,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/tasks'
     | '/team'
+    | '/team-levels'
     | '/wallet'
     | '/withdraw'
     | '/admin/deposits'
@@ -325,6 +335,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/tasks'
     | '/team'
+    | '/team-levels'
     | '/wallet'
     | '/withdraw'
     | '/admin/deposits'
@@ -356,6 +367,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/tasks'
     | '/team'
+    | '/team-levels'
     | '/wallet'
     | '/withdraw'
     | '/admin/deposits'
@@ -388,6 +400,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   TasksRoute: typeof TasksRoute
   TeamRoute: typeof TeamRoute
+  TeamLevelsRoute: typeof TeamLevelsRoute
   WalletRoute: typeof WalletRoute
   WithdrawRoute: typeof WithdrawRoute
   ApiPublicV1SplatRoute: typeof ApiPublicV1SplatRoute
@@ -491,6 +504,13 @@ declare module '@tanstack/react-router' {
       path: '/team'
       fullPath: '/team'
       preLoaderRoute: typeof TeamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/team-levels': {
+      id: '/team-levels'
+      path: '/team-levels'
+      fullPath: '/team-levels'
+      preLoaderRoute: typeof TeamLevelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wallet': {
@@ -648,6 +668,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   TasksRoute: TasksRoute,
   TeamRoute: TeamRoute,
+  TeamLevelsRoute: TeamLevelsRoute,
   WalletRoute: WalletRoute,
   WithdrawRoute: WithdrawRoute,
   ApiPublicV1SplatRoute: ApiPublicV1SplatRoute,

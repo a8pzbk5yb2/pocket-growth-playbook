@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { meta } from "@/components/pb/shell";
 import { Avatar, Demo, SearchBox, Section, StatCard, Status, Table, Toolbar, money, usePaged } from "@/components/panel/ui";
-import { api, apiConfigured, errMessage, type ApiAdminReferrals } from "@/lib/api";
+import { api, apiConfigured, errMessage, type ApiAdminReferrals, type ApiAdminUsersPage, type ApiDownline } from "@/lib/api";
 import { fmtDate, useDemo } from "@/lib/demo-store";
+import { DownlineMembers } from "@/components/pb/downline-members";
 import { DEMO_INVITE_CODES } from "@/lib/demo-data";
 
 export const Route = createFileRoute("/admin/referrals")({ head: () => meta("Referrals", "Invitation codes, referral history and top referrers."), component: Referrals });
@@ -16,6 +17,9 @@ function Referrals() {
   const d = useDemo(); const qc = useQueryClient();
   const real = apiConfigured();
   const [q, setQ] = useState(""); const [dq, setDq] = useState("");
+  const [memberSearch, setMemberSearch] = useState(""); const [selectedUser, setSelectedUser] = useState("");
+  const usersQ = useQuery({ queryKey: ["admin-downline-search", memberSearch], queryFn: () => api.get<ApiAdminUsersPage>(`/admin/users?q=${encodeURIComponent(memberSearch)}&perPage=20`), enabled: real, staleTime: 15_000 });
+  const downlineQ = useQuery({ queryKey: ["admin-downline", selectedUser], queryFn: () => api.get<{ user: { id: string; name: string }; downline: ApiDownline }>(`/admin/users/${encodeURIComponent(selectedUser)}/downline`), enabled: real && !!selectedUser, staleTime: 0, retry: false });
   const [newCode, setNewCode] = useState(""); const [maxUses, setMaxUses] = useState(""); const [busy, setBusy] = useState(false);
 
   useEffect(() => { const t = setTimeout(() => setDq(q), 250); return () => clearTimeout(t); }, [q]);
@@ -24,7 +28,7 @@ function Referrals() {
   const demoReferred = d.users.filter(u => u.invite).reverse();
   const owner = (code: string) => d.users.find(u => u.inviteCode === code)?.name ?? "PowerBank (system)";
   const demoCodes = DEMO_INVITE_CODES.map(c => ({ id: c, code: c, owner: owner(c), uses: d.users.filter(u => u.invite === c).length, maxUses: null as number | null, status: "active" as const }));
-  const demoRows = demoReferred.filter(u => [u.name, u.invite ?? ""].some(x => x.toLowerCase().includes(q.toLowerCase()))).map(u => ({ userId: u.id, userName: u.name, code: u.invite!, referredBy: owner(u.invite!), joined: u.joined, status: u.status }));
+  const demoRows = demoReferred.filter(u => [u.name, u.invite ?? ""].some(x => x.toLowerCase().includes(q.toLowerCase()))).map(u => ({ userId: u.id, userName: u.name, code: u.invite ?? "", referredBy: owner(u.invite ?? ""), joined: u.joined, status: u.status }));
 
   const codes = real ? (apiQ.data?.codes ?? []) : demoCodes;
   const rows = real ? (apiQ.data?.referrals ?? []) : demoRows;
@@ -57,6 +61,14 @@ function Referrals() {
   const activeCount = real ? (apiQ.data?.stats.active ?? 0) : demoReferred.filter(u => u.status === "active").length;
 
   return <>
+    {real && <Section title="User Downline Performance" icon={Users}>
+      <div className="mb-4 grid gap-3 sm:grid-cols-2"><Input aria-label="Search downline owner" placeholder="Search user name, mobile or ID" value={memberSearch} onChange={e => setMemberSearch(e.target.value)} /><select aria-label="Select downline owner" className="h-10 w-full rounded-md border bg-card px-3 text-sm" value={selectedUser} onChange={e => setSelectedUser(e.target.value)}><option value="">Select a user</option>{selectedUser && !usersQ.data?.items.some(u => u.id === selectedUser) && <option value={selectedUser}>{downlineQ.data?.user.name ?? selectedUser}</option>}{usersQ.data?.items.map(u => <option key={u.id} value={u.id}>{u.name} · {u.id}</option>)}</select></div>
+      {usersQ.isError && <p role="alert" className="text-sm text-destructive">{errMessage(usersQ.error)}</p>}
+      {downlineQ.isLoading && <p className="py-6 text-center">Loading downline…</p>}
+      {downlineQ.isError && <p role="alert" className="py-6 text-destructive">{errMessage(downlineQ.error)}</p>}
+      {downlineQ.data && <><h3 className="mb-3 font-semibold">{downlineQ.data.user.name} · Downline</h3><DownlineMembers key={selectedUser} data={downlineQ.data.downline} /></>}
+    </Section>}
+
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard icon={Share2} label={real ? "Total Referrals" : "Total Demo Referrals"} value={totalCount} />
       <StatCard icon={Users} label="Active Referrals" value={activeCount} />

@@ -105,6 +105,14 @@ function admin_user_get(string $publicId): never {
   ]);
 }
 
+function admin_user_downline(string $publicId): never {
+  require_admin('viewer');
+  $s = db()->prepare('SELECT id, public_id, full_name FROM users WHERE public_id=? AND deleted_at IS NULL');
+  $s->execute([$publicId]); $u=$s->fetch();
+  if (!$u) fail(404, 'not_found', 'User not found');
+  ok(['user'=>['id'=>$u['public_id'],'name'=>$u['full_name']], 'downline'=>referral_downline(db(),(int)$u['id'])]);
+}
+
 function admin_user_create(): never {
   $a = require_admin('admin');
   $b = body();

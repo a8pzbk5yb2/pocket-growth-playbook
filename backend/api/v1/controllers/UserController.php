@@ -176,20 +176,9 @@ function user_referrals(): never {
   $by->execute([$uid]);
   $invRow = $by->fetch();
 
-  $rows = $p->prepare('SELECT u.public_id, u.full_name, u.status, r.created_at, r.reward_paise FROM referrals r JOIN users u ON u.id = r.referred_user_id WHERE r.referrer_user_id = ? AND u.deleted_at IS NULL ORDER BY r.created_at DESC, r.id DESC');
-  $rows->execute([$uid]);
-  $raw = $rows->fetchAll();
-  $bonusPaise = 0;
-  $list = array_map(function ($r) use (&$bonusPaise) {
-    $bonusPaise += (int)$r['reward_paise'];
-    return [
-      'id' => $r['public_id'],
-      'name' => $r['full_name'],
-      'status' => $r['status'],
-      'reward' => paise_to_inr((int)$r['reward_paise']),
-      'joined' => iso_utc($r['created_at']),
-    ];
-  }, $raw);
+  $downline = referral_downline($p, $uid);
+  $list = $downline['members']['B'];
+  $bonusPaise = (int)round(array_sum(array_column($list, 'reward')) * 100);
 
   $levels = ['B' => 0, 'C' => 0, 'D' => 0];
   $c = $p->prepare('SELECT level, COALESCE(SUM(amount_paise),0) AS total FROM referral_commissions WHERE beneficiary_user_id = ? GROUP BY level');
@@ -199,21 +188,14 @@ function user_referrals(): never {
   }
   $commissionPaise = array_sum($levels);
   $counts = ['B' => 0, 'C' => 0, 'D' => 0];
-  $ids = [$uid];
-  foreach (['B', 'C', 'D'] as $lv) {
-    $ph = implode(',', array_fill(0, count($ids), '?'));
-    $q = $p->prepare("SELECT r.referred_user_id FROM referrals r JOIN users u ON u.id = r.referred_user_id WHERE u.deleted_at IS NULL AND r.referrer_user_id IN ($ph)");
-    $q->execute($ids);
-    $ids = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
-    $counts[$lv] = count($ids);
-    if (!$ids) break;
-  }
+  foreach (['B', 'C', 'D'] as $lv) $counts[$lv] = $downline['stats'][$lv]['total'];
 
   ok([
     'inviteCode' => $inviteCode,
     'commissionEarned' => paise_to_inr($commissionPaise),
     'commissionByLevel' => array_map('paise_to_inr', $levels),
     'membersByLevel' => $counts,
+    'downline' => $downline,
     'teamIncome' => paise_to_inr($bonusPaise + $commissionPaise),
     'invitedBy' => $invRow ? ['code' => $invRow['code'], 'name' => $invRow['referrer_name'] ?? 'PowerBank'] : null,
     'bonusEarned' => paise_to_inr($bonusPaise),

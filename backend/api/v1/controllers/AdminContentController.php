@@ -105,7 +105,7 @@ function admin_referrals(): never {
     $where[] = '(u.full_name LIKE ? OR u.public_id LIKE ? OR ic.code LIKE ?)';
     array_push($params, $like, $like, $like);
   }
-  $rs = $p->prepare('SELECT u.public_id, u.full_name, u.status, r.created_at, ic.code, ru.full_name AS referrer_name
+  $rs = $p->prepare('SELECT u.public_id, u.full_name, IF(EXISTS(SELECT 1 FROM investments i WHERE i.user_id=u.id AND i.status=\'active\' AND DATE_ADD(i.started_at, INTERVAL i.duration_days DAY)>UTC_TIMESTAMP()),\'active\',\'inactive\') AS status, r.created_at, ic.code, ru.full_name AS referrer_name
     FROM referrals r
     JOIN users u ON u.id = r.referred_user_id
     JOIN invitation_codes ic ON ic.id = r.invitation_code_id
@@ -121,8 +121,8 @@ function admin_referrals(): never {
     'status' => $r['status'],
   ], $rs->fetchAll());
 
-  $totalReferrals = (int)$p->query('SELECT COUNT(*) FROM referrals')->fetchColumn();
-  $activeReferrals = (int)$p->query("SELECT COUNT(*) FROM referrals r JOIN users u ON u.id = r.referred_user_id WHERE u.status = 'active' AND u.deleted_at IS NULL")->fetchColumn();
+  $totalReferrals = (int)$p->query('SELECT COUNT(*) FROM referrals r JOIN users u ON u.id=r.referred_user_id WHERE u.deleted_at IS NULL')->fetchColumn();
+  $activeReferrals = (int)$p->query("SELECT COUNT(*) FROM referrals r JOIN users u ON u.id = r.referred_user_id WHERE u.deleted_at IS NULL AND EXISTS(SELECT 1 FROM investments i WHERE i.user_id=u.id AND i.status='active' AND DATE_ADD(i.started_at, INTERVAL i.duration_days DAY)>UTC_TIMESTAMP())")->fetchColumn();
   $top = array_slice($codes, 0, 8);
 
   ok([

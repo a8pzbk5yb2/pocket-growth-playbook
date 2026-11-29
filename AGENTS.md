@@ -39,3 +39,4 @@ use the editor.
 - Plans read prices, descriptions, rewards and wallet balance from PHP; purchase sheets activate only from the existing investment transaction response, so presentation never substitutes for wallet deduction.
 
 - Referral activity and B/C/D traversal use the shared PHP downline service, separate from login status; user and admin views share the member list UI, and manual reminders open WhatsApp links rather than sending from the server.
+- Scope the reference-styled Team Levels member view to its mobile variant; preserve the shared admin member controls and use the Team navigation tab for this subpage.

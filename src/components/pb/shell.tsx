@@ -14,11 +14,11 @@ const tabs = [
   { to: "/wallet", label: "Wallet", icon: Wallet }, { to: "/me", label: "Me", icon: User },
 ] as const;
 
-export function MobileShell({ children, nav = true }: { children: ReactNode; nav?: boolean }) {
-  return <div className="pb-stage"><div className={`pb-app ${nav ? "has-nav" : ""}`}>
+export function MobileShell({ children, nav = true, className = "", activeTab }: { children: ReactNode; nav?: boolean; className?: string; activeTab?: typeof tabs[number]["to"] }) {
+  return <div className="pb-stage"><div className={`pb-app ${nav ? "has-nav" : ""} ${className}`}>
     {children}
     {nav && <nav className="pb-bottom-nav" aria-label="Main navigation">
-      {tabs.map(({ to, label, icon: Icon }) => <Link key={to} to={to} activeOptions={{ exact: true }}><Icon /><span>{label}</span></Link>)}
+      {tabs.map(({ to, label, icon: Icon }) => <Link key={to} to={to} activeOptions={{ exact: true }} className={activeTab === to ? "is-current" : ""}><Icon /><span>{label}</span></Link>)}
     </nav>}
   </div></div>;
 }

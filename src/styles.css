@@ -329,3 +329,63 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .pb-plan-art { width: 100%; height: 105px; object-fit: contain; border-radius: 14px; }
 .pb-plan-sheet[data-state] { position: fixed; inset: 0; margin: auto; --tw-translate-x: 0px; --tw-translate-y: 0px; translate: none; transform: none; width: calc(100% - 24px); height: fit-content; max-width: 430px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; gap: 12px; padding: 12px 20px max(20px, env(safe-area-inset-bottom)); border-radius: 24px; background-color: var(--card); color: var(--card-foreground); opacity: 1; box-shadow: var(--shadow-soft); animation: none; transition: none; }
 @media (max-width: 359px) { .pb-plan-card { padding-inline: 7px; } .pb-plan-art { height: 88px; } .pb-plan-sheet { padding-inline: 16px; } }
+
+/* Team Levels reference styling stays scoped to the mobile member view. */
+:root {
+  --gradient-team-stat: linear-gradient(140deg, var(--card), var(--secondary) 70%, color-mix(in oklab, var(--lime) 35%, var(--card)));
+  --gradient-team-inactive: linear-gradient(140deg, var(--card), color-mix(in oklab, var(--sky) 15%, var(--card)));
+  --gradient-team-commission: linear-gradient(115deg, color-mix(in oklab, var(--lime) 45%, var(--card)), var(--secondary), color-mix(in oklab, var(--primary-glow) 35%, var(--card)));
+  --shadow-team: 0 4px 12px color-mix(in oklab, var(--primary) 16%, transparent), inset 0 1px 2px var(--card);
+}
+.pb-level-header { display: flex; align-items: center; gap: 10px; min-height: 112px; padding: 20px 12px; background: var(--gradient-banner); color: var(--primary-foreground); border-radius: 0 0 30px 30px; overflow: hidden; }
+.pb-level-header > div { flex: 1; min-width: 0; }
+.pb-level-header h1 { font-size: 22px; font-weight: 750; line-height: 1.25; }
+.pb-level-header p { font-size: 11px; margin-top: 5px; }
+.pb-team-levels > .pb-content { padding-top: 16px; }
+.pb-level-header > img { width: 68px; height: 68px; object-fit: contain; border-radius: 16px; }
+.pb-level-header-icon { width: 36px; height: 36px; flex-shrink: 0; stroke-width: 2.7; }
+.pb-level-back { border-radius: 50%; background: var(--gradient-primary); border: 1px solid var(--primary-glow); color: var(--primary-foreground); box-shadow: var(--shadow-team); flex-shrink: 0; }
+.pb-level-members .pb-level-select button, .pb-level-members .pb-level-filter button { border-radius: 99px; height: 40px; gap: 6px; padding: 0 7px; font-size: 13px; font-weight: 700; background: var(--card); color: var(--foreground); box-shadow: var(--shadow-team); }
+.pb-level-members .pb-level-select button[aria-pressed=true], .pb-level-members .pb-level-filter button[aria-pressed=true] { background: var(--gradient-primary); color: var(--primary-foreground); border: 1px solid var(--primary-glow); }
+.pb-level-members .pb-level-select svg, .pb-level-members .pb-level-filter svg { width: 19px; height: 19px; flex-shrink: 0; }
+.pb-level-members .pb-level-select button[aria-pressed=true] svg, .pb-level-members .pb-level-filter button[aria-pressed=true] svg { color: var(--primary-foreground); }
+.pb-level-members .pb-level-select button[aria-pressed=true] svg { fill: currentColor; }
+.pb-level-members .pb-level-stats .pb-stat { min-height: 116px; background: var(--gradient-team-stat); border-color: var(--border); box-shadow: var(--shadow-team); border-radius: 22px; }
+.pb-level-members .pb-level-stats .pb-level-inactive { background: var(--gradient-team-inactive); }
+.pb-level-members .pb-level-stats svg { width: 32px; height: 32px; stroke-width: 2.8; }
+.pb-level-members .pb-level-inactive > svg { color: var(--muted-foreground); }
+.pb-level-members .pb-stat-label { font-size: 13px; font-weight: 700; }
+.pb-level-members .pb-stat-value { font-size: 28px; font-weight: 800; }
+.pb-level-commission { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; align-items: center; position: relative; gap: 9px; padding: 18px 12px; min-height: 88px; border-radius: 20px; background: var(--gradient-team-commission); border: 1px solid var(--border); box-shadow: var(--shadow-team); overflow: hidden; }
+.pb-level-shield { width: 39px; height: 48px; color: var(--primary-deep); fill: var(--lime); stroke-width: 1.7; }
+.pb-level-commission > div { position: relative; z-index: 1; }
+.pb-level-commission > div p:first-child { font-size: 15px; font-weight: 750; }
+.pb-level-commission > div p:last-child { font-size: 10px; color: var(--foreground); margin-top: 3px; }
+.pb-level-commission > strong { border-left: 1px solid var(--primary); padding-left: 10px; font-size: 20px; z-index: 1; overflow-wrap: anywhere; max-width: 110px; }
+.pb-level-commission > img { position: absolute; right: 0; bottom: -10px; width: 90px; height: 90px; object-fit: contain; opacity: .18; }
+.pb-level-search { position: relative; }
+.pb-level-search > svg { position: absolute; left: 13px; top: 12px; width: 22px; height: 22px; color: var(--muted-foreground); }
+.pb-level-search input { height: 46px; padding-left: 44px; border-radius: 99px; background: var(--card); box-shadow: var(--shadow-team); font-size: 13px; }
+.pb-level-members .pb-level-member { padding: 13px 12px; border-radius: 22px; box-shadow: var(--shadow-team); }
+.pb-level-members .pb-level-member-top { align-items: center; gap: 10px; flex-wrap: wrap; }
+.pb-level-avatar { width: 62px; height: 62px; border-radius: 50%; position: relative; background: var(--secondary); flex-shrink: 0; border: 1px solid var(--primary); }
+.pb-level-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.pb-level-avatar > span { position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; background: var(--muted-foreground); border: 2px solid var(--card); border-radius: 50%; }
+.pb-level-avatar > span[data-active=true] { background: var(--primary); }
+.pb-level-members .pb-level-member-name { flex: 1; min-width: 100px; }
+.pb-level-member-name > p:first-child { font-size: 19px; line-height: 1.25; }
+.pb-level-member-name > p:last-child { margin-top: 5px; font-size: 11px; overflow-wrap: anywhere; }
+.pb-level-status { display: inline-flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; background: var(--muted); color: var(--muted-foreground); }
+.pb-level-status[data-active=true] { background: var(--secondary); color: var(--primary-deep); }
+.pb-level-status svg { width: 13px; height: 13px; }
+.pb-level-members .pb-level-member-money { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0; padding: 12px; border-radius: 18px; background: var(--gradient-team-stat); }
+.pb-level-member-money > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pb-level-members .pb-level-member-money > div + div { border-left: 1px solid var(--primary); padding-left: 14px; }
+.pb-level-member-money svg { width: 29px; height: 29px; color: var(--primary); stroke-width: 2.8; flex-shrink: 0; }
+.pb-level-members .pb-level-member-money p { font-size: 12px; }
+.pb-level-members .pb-level-member-money strong { display: block; font-size: 17px; overflow-wrap: anywhere; }
+.pb-level-members .pb-level-reminder { border-radius: 99px; color: var(--primary-deep); border-color: var(--primary); }
+.pb-team-levels .pb-bottom-nav { border-radius: 28px 28px 0 0; box-shadow: var(--shadow-team); }
+.pb-team-levels .pb-bottom-nav .is-current { color: var(--primary); font-weight: 700; background: var(--secondary); border-radius: 20px 20px 0 0; }
+.pb-team-levels .pb-bottom-nav .is-current::after { content: ''; height: 3px; width: 28px; background: var(--primary); position: absolute; bottom: -6px; border-radius: 3px; }
+@media (max-width: 359px) { .pb-level-header { gap: 7px; } .pb-level-header h1 { font-size: 19px; } .pb-level-header-icon { width: 28px; } .pb-level-header > img { width: 48px; } .pb-level-header p { font-size: 10px; } .pb-level-commission { grid-template-columns: 28px minmax(0,1fr) auto; gap: 6px; padding-inline: 9px; } .pb-level-shield { width: 28px; } .pb-level-commission > div p:first-child { font-size: 13px; } .pb-level-commission > strong { font-size: 17px; padding-left: 6px; } .pb-level-member-money svg { width: 23px; } }

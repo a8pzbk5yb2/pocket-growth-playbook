@@ -40,3 +40,4 @@ use the editor.
 
 - Referral activity and B/C/D traversal use the shared PHP downline service, separate from login status; user and admin views share the member list UI, and manual reminders open WhatsApp links rather than sending from the server.
 - Scope the reference-styled Team Levels member view to its mobile variant; preserve the shared admin member controls and use the Team navigation tab for this subpage.
+- Historical recovery requires immutable approved policies and hashed previews; use existing investment locks and commission uniqueness, credit a separate append-only promotional ledger, and reconcile earning evidence without mutating investments or wallets.

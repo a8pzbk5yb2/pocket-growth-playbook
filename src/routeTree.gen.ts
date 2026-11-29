@@ -27,6 +27,7 @@ import { Route as TeamLevelsRouteImport } from './routes/team-levels'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as WithdrawRouteImport } from './routes/withdraw'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminCommissionRecoveryRouteImport } from './routes/admin.commission-recovery'
 import { Route as AdminDepositsRouteImport } from './routes/admin.deposits'
 import { Route as AdminInvestmentsRouteImport } from './routes/admin.investments'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
@@ -130,6 +131,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminCommissionRecoveryRoute = AdminCommissionRecoveryRouteImport.update({
+  id: '/commission-recovery',
+  path: '/commission-recovery',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminDepositsRoute = AdminDepositsRouteImport.update({
   id: '/deposits',
   path: '/deposits',
@@ -209,6 +215,7 @@ export interface FileRoutesByFullPath {
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
+  '/admin/commission-recovery': typeof AdminCommissionRecoveryRoute
   '/admin/deposits': typeof AdminDepositsRoute
   '/admin/investments': typeof AdminInvestmentsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
@@ -240,6 +247,7 @@ export interface FileRoutesByTo {
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
+  '/admin/commission-recovery': typeof AdminCommissionRecoveryRoute
   '/admin/deposits': typeof AdminDepositsRoute
   '/admin/investments': typeof AdminInvestmentsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
@@ -273,6 +281,7 @@ export interface FileRoutesById {
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
+  '/admin/commission-recovery': typeof AdminCommissionRecoveryRoute
   '/admin/deposits': typeof AdminDepositsRoute
   '/admin/investments': typeof AdminInvestmentsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
@@ -307,6 +316,7 @@ export interface FileRouteTypes {
     | '/team-levels'
     | '/wallet'
     | '/withdraw'
+    | '/admin/commission-recovery'
     | '/admin/deposits'
     | '/admin/investments'
     | '/admin/notifications'
@@ -338,6 +348,7 @@ export interface FileRouteTypes {
     | '/team-levels'
     | '/wallet'
     | '/withdraw'
+    | '/admin/commission-recovery'
     | '/admin/deposits'
     | '/admin/investments'
     | '/admin/notifications'
@@ -370,6 +381,7 @@ export interface FileRouteTypes {
     | '/team-levels'
     | '/wallet'
     | '/withdraw'
+    | '/admin/commission-recovery'
     | '/admin/deposits'
     | '/admin/investments'
     | '/admin/notifications'
@@ -534,6 +546,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/commission-recovery': {
+      id: '/admin/commission-recovery'
+      path: '/commission-recovery'
+      fullPath: '/admin/commission-recovery'
+      preLoaderRoute: typeof AdminCommissionRecoveryRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/deposits': {
       id: '/admin/deposits'
       path: '/deposits'
@@ -622,6 +641,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminCommissionRecoveryRoute: typeof AdminCommissionRecoveryRoute
   AdminDepositsRoute: typeof AdminDepositsRoute
   AdminInvestmentsRoute: typeof AdminInvestmentsRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
@@ -637,6 +657,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminCommissionRecoveryRoute: AdminCommissionRecoveryRoute,
   AdminDepositsRoute: AdminDepositsRoute,
   AdminInvestmentsRoute: AdminInvestmentsRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,

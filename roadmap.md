@@ -1,3 +1,8 @@
+# Historical commission recovery
+- [x] Add policy approval, reproducible previews, CSV export and audited promotional credits with duplicate protection.
+- [x] Verify 36 recovery/permission database assertions, 30 live commission regression assertions, 28 frontend tests, and real isolated PHP admin login/policy/preview/CSV/credit/read-back flow; mobile/tablet layout passed.
+- [ ] Activate on Hostinger and approve historical dates/policy (requires user deployment and approval).
+
 # Downline performance
 - [x] Add shared plan-based referral activity and admin downline performance.
 - [x] Move level commissions to a separate member page with manual WhatsApp reminders.

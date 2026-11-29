@@ -36,3 +36,4 @@ use the editor.
 - Maintenance is enforced in the PHP dispatcher and checked by the shared user-screen gate via public `/status`; admin and verified payment callbacks remain reachable so maintenance can be disabled and pending payments settled.
 - Password recovery has a public mobile page using the existing PHP SMS reset endpoints, so signed-out users can recover access without changing authentication infrastructure.
 - Daily referral commissions run inside the existing PHP earnings transaction and use unique investment/day/level audit records; this keeps wallet reads and cron accrual atomic and idempotent without a separate payout path.
+- Plans read prices, descriptions, rewards and wallet balance from PHP; purchase sheets activate only from the existing investment transaction response, so presentation never substitutes for wallet deduction.

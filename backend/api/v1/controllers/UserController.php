@@ -191,8 +191,19 @@ function user_referrals(): never {
     ];
   }, $raw);
 
+  $levels = ['B' => 0, 'C' => 0, 'D' => 0];
+  $c = $p->prepare('SELECT level, COALESCE(SUM(amount_paise),0) AS total FROM referral_commissions WHERE beneficiary_user_id = ? GROUP BY level');
+  $c->execute([$uid]);
+  foreach ($c->fetchAll() as $row) {
+    if (isset($levels[$row['level']])) $levels[$row['level']] = (int)$row['total'];
+  }
+  $commissionPaise = array_sum($levels);
+
   ok([
     'inviteCode' => $inviteCode,
+    'commissionEarned' => paise_to_inr($commissionPaise),
+    'commissionByLevel' => array_map('paise_to_inr', $levels),
+    'teamIncome' => paise_to_inr($bonusPaise + $commissionPaise),
     'invitedBy' => $invRow ? ['code' => $invRow['code'], 'name' => $invRow['referrer_name'] ?? 'PowerBank'] : null,
     'bonusEarned' => paise_to_inr($bonusPaise),
     'referrals' => $list,

@@ -10,13 +10,13 @@ import { fmtDate } from "@/lib/demo-store";
 import { useMe } from "@/lib/use-me";
 
 export const Route = createFileRoute("/history")({ head: () => meta("Transaction History", "All your PowerBank wallet transactions."), component: () => <SignedIn title="Transaction History"><P /></SignedIn> });
-const tabs = ["All", "Deposit", "Withdrawal", "Investment", "Daily Earning"] as const;
+const tabs = ["All", "Deposit", "Withdrawal", "Investment", "Daily Earning", "Referral"] as const;
 function P() {
   const { d, me } = useMe(); const real = apiConfigured();
   const [t, setT] = useState<(typeof tabs)[number]>("All");
   const q = useQuery({ queryKey: ["me-transactions"], queryFn: () => api.get<{ transactions: ApiTransaction[] }>("/me/transactions"), enabled: real, staleTime: 15_000 });
   const all = real ? (q.data?.transactions ?? []) : d.transactions.filter(x => x.userId === me.id).map(x => ({ ...x, direction: "credit" as const }));
-  const rows = all.filter(x => t === "All" || x.type === t);
+  const rows = all.filter(x => t === "All" || (t === "Referral" ? x.type.startsWith("Referral") : x.type === t));
   return <MobileShell>
     <header className="pb-green-header"><PageBar title="Transaction History" backTo="/wallet" /></header>
     <main className="pb-content">

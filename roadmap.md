@@ -25,3 +25,9 @@
 # Forgot password page
 - [x] Add a mobile password recovery page linked from login, using existing SMS reset endpoints.
 - [x] Verify signed-out access, validation, and reset transitions with simulated API responses; live SMS requires Hostinger configuration.
+
+# Three-level referral commissions
+- [x] Credit three uplines atomically when daily investment earnings accrue, with duplicate protection.
+- [x] Test rates, catch-up earnings, missing uplines, cycles, repeat accrual, rollback, and concurrency (30 database assertions passed).
+- [x] Document migration and cron deployment on Hostinger.
+- [ ] Activate on Hostinger (requires importing migration 007 and uploading the updated PHP ledger; cron is needed for unattended accrual).

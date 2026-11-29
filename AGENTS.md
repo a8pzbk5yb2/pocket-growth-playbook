@@ -35,3 +35,4 @@ use the editor.
 - The browser reaches the PHP API only through the same-site proxy route `src/routes/api/public/v1/$.ts`, because cross-domain sign-in cookies get blocked by browsers.
 - Maintenance is enforced in the PHP dispatcher and checked by the shared user-screen gate via public `/status`; admin and verified payment callbacks remain reachable so maintenance can be disabled and pending payments settled.
 - Password recovery has a public mobile page using the existing PHP SMS reset endpoints, so signed-out users can recover access without changing authentication infrastructure.
+- Daily referral commissions run inside the existing PHP earnings transaction and use unique investment/day/level audit records; this keeps wallet reads and cron accrual atomic and idempotent without a separate payout path.

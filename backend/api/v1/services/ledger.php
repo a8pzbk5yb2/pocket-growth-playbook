@@ -3,6 +3,55 @@ declare(strict_types=1);
 /** Atomic wallet, ledger, daily earnings accrual, and referral bonus helpers. */
 
 const REFERRAL_BONUS_PAISE = 5000; // ₹50.00
+const DAILY_REFERRAL_RATES = ['B' => 8, 'C' => 4, 'D' => 2];
+
+/** Round each day's commission to the nearest paise, without floating point. */
+function daily_referral_commission(int $dailyPaise, string $level): int {
+  if ($dailyPaise < 0 || !isset(DAILY_REFERRAL_RATES[$level])) {
+    throw new InvalidArgumentException('Invalid daily earning or referral level');
+  }
+  $rate = DAILY_REFERRAL_RATES[$level];
+  return intdiv($dailyPaise, 100) * $rate + intdiv(($dailyPaise % 100) * $rate + 50, 100);
+}
+
+/** Follow actual inviter edges; missing users end the chain and cycles never pay twice. */
+function daily_referral_uplines(PDO $p, int $sourceUserId): array {
+  $seen = [$sourceUserId => true];
+  $uplines = [];
+  $currentId = $sourceUserId;
+  $s = $p->prepare('SELECT r.referrer_user_id, u.deleted_at FROM referrals r JOIN users u ON u.id = r.referrer_user_id WHERE r.referred_user_id = ?');
+  foreach (DAILY_REFERRAL_RATES as $level => $rate) {
+    $s->execute([$currentId]);
+    $row = $s->fetch();
+    if (!$row) break;
+    $currentId = (int)$row['referrer_user_id'];
+    if (isset($seen[$currentId])) break;
+    $seen[$currentId] = true;
+    // Deleted accounts are not paid; their parents keep their original level/rate.
+    if ($row['deleted_at'] === null) $uplines[$level] = $currentId;
+  }
+  return $uplines;
+}
+
+/** Called only inside the earnings transaction with beneficiary wallets already locked. */
+function credit_daily_referral_commissions(PDO $p, array $inv, int $targetDays, array $uplines): void {
+  $insert = $p->prepare('INSERT INTO referral_commissions (investment_id, earning_day, source_user_id, beneficiary_user_id, level, rate_percent, daily_earning_paise, amount_paise) VALUES (?,?,?,?,?,?,?,?)');
+  foreach ($uplines as $level => $beneficiaryId) {
+    $dailyCommission = daily_referral_commission((int)$inv['daily_paise'], $level);
+    for ($day = (int)$inv['days_credited'] + 1; $day <= $targetDays; $day++) {
+      // A uniqueness failure aborts the entire earning transaction, never a partial credit.
+      $insert->execute([(int)$inv['id'], $day, (int)$inv['user_id'], $beneficiaryId, $level, DAILY_REFERRAL_RATES[$level], (int)$inv['daily_paise'], $dailyCommission]);
+    }
+    $amount = $dailyCommission * ($targetDays - (int)$inv['days_credited']);
+    if ($amount <= 0) continue;
+    $w = lock_wallet($p, $beneficiaryId);
+    $p->prepare('UPDATE wallets SET withdrawable_paise = withdrawable_paise + ?, total_earned_paise = total_earned_paise + ? WHERE user_id = ?')
+      ->execute([$amount, $amount, $beneficiaryId]);
+    $balance = (int)$w['deposit_paise'] + (int)$w['withdrawable_paise'] + $amount;
+    $firstDay = (int)$inv['days_credited'] + 1;
+    record_wallet_tx($p, $beneficiaryId, 'referral', 'withdrawable', 'credit', $amount, $balance, $inv['public_id'], 'success', "Level $level daily earnings commission (" . DAILY_REFERRAL_RATES[$level] . "%), member {$inv['user_id']}, days $firstDay-$targetDays");
+  }
+}
 
 function paise_to_inr(int $paise): float {
   return round($paise / 100, 2);
@@ -93,6 +142,11 @@ function accrue_user_earnings(int $userId): int {
     if (!$invs) return 0;
 
     $nowTs = (int)$txp->query('SELECT UNIX_TIMESTAMP(UTC_TIMESTAMP())')->fetchColumn();
+    $uplines = daily_referral_uplines($txp, $userId);
+    // Deterministic ordering prevents concurrent downlines locking shared wallets in reverse order.
+    $walletIds = array_values(array_unique(array_merge([$userId], array_values($uplines))));
+    sort($walletIds, SORT_NUMERIC);
+    foreach ($walletIds as $walletId) lock_wallet($txp, $walletId);
     $w = lock_wallet($txp, $userId);
     $dep = (int)$w['deposit_paise'];
     $wdr = (int)$w['withdrawable_paise'];
@@ -113,6 +167,7 @@ function accrue_user_earnings(int $userId): int {
         ->execute([$targetDays, $nextStatus, (int)$inv['id']]);
       if ($amt > 0) {
         record_wallet_tx($txp, $userId, 'earning', 'withdrawable', 'credit', $amt, $dep + $wdr, $inv['public_id'], 'success', "Daily plan return ($dueDays day(s))");
+        credit_daily_referral_commissions($txp, $inv, $targetDays, $uplines);
       }
     }
 

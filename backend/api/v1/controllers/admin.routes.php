@@ -24,12 +24,8 @@ return [
 
   'GET /admin/users/{id}/downline' => fn(array $p) => admin_user_downline($p['id'] ?? ''),
   'GET /admin/referrals' => fn() => admin_referrals(),
-  'GET /admin/commission-recovery' => fn() => admin_recovery_dashboard(),
-  'POST /admin/commission-recovery/policies' => fn() => admin_recovery_policy_create(),
-  'POST /admin/commission-recovery/policies/{id}/approve' => fn(array $p) => admin_recovery_policy_approve($p['id'] ?? ''),
-  'POST /admin/commission-recovery/preview' => fn() => admin_recovery_preview(),
-  'POST /admin/commission-recovery/batches/{id}/credit' => fn(array $p) => admin_recovery_credit($p['id'] ?? ''),
-  'POST /admin/commission-recovery/batches/{id}/export' => fn(array $p) => admin_recovery_export($p['id'] ?? ''),
+  'GET /admin/missing-commissions' => fn() => admin_missing_commissions(),
+  'POST /admin/missing-commissions/credit' => fn() => admin_missing_commissions_credit(),
   'POST /admin/invitation-codes' => fn() => admin_invite_create(),
   'PUT /admin/invitation-codes/{id}' => fn(array $p) => admin_invite_update($p['id'] ?? ''),
 

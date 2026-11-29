@@ -18,7 +18,7 @@ const items: NavItem[] = [
   { to: "/admin/transactions", label: "Transactions", icon: ArrowLeftRight }, { to: "/admin/deposits", label: "Deposits", icon: WalletCards },
   { to: "/admin/withdrawals", label: "Withdrawals", icon: Upload }, { to: "/admin/tasks", label: "Tasks", icon: SquareCheckBig },
   { to: "/admin/referrals", label: "Referrals", icon: Users, fill: true }, { to: "/admin/reports", label: "Reports", icon: ChartColumnBig },
-  { to: "/admin/commission-recovery", label: "Commission Recovery", icon: History },
+  { to: "/admin/commission-recovery", label: "Missing Commissions", icon: History },
   { to: "/admin/notifications", label: "Notifications", icon: Bell, fill: true }, { to: "/admin/settings", label: "Settings", icon: Settings },
 ];
 

@@ -1,76 +1,49 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Eye, History, ShieldCheck, Users, WalletCards, AlertTriangle, Plus, CheckCircle2 } from "lucide-react";
+import { History, Users, WalletCards } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { meta } from "@/components/pb/shell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { SearchBox, StatCard, Status, Table, Toolbar, money, usePaged } from "@/components/panel/ui";
-import { api, apiConfigured, errMessage, type ApiAdmin, type ApiRecovery } from "@/lib/api";
+import { SearchBox, StatCard, Table, Toolbar, money } from "@/components/panel/ui";
+import { api, apiConfigured, errMessage, type ApiMissingCommissions } from "@/lib/api";
 
 export const Route = createFileRoute("/admin/commission-recovery")({
-  head: () => meta("Historical Commission Recovery", "PowerBank admin policy approval, historical level commission previews and audited promotional rewards."),
-  component: Recovery,
+  head: () => meta("Missing Commissions", "PowerBank admin view of missed level commissions with one-click wallet credit."),
+  component: MissingCommissions,
 });
-const emptyStats = { eligibleUsers: 0, missing: 0, alreadyCredited: 0, recovered: 0, blocked: 0 };
-function Recovery() {
+
+function MissingCommissions() {
   const qc = useQueryClient(); const real = apiConfigured();
-  const [batchId, setBatchId] = useState(0); const [policyId, setPolicyId] = useState(0);
-  const [busy, setBusy] = useState(false); const [error, setError] = useState("");
-  const [formOpen, setFormOpen] = useState(false); const [approval, setApproval] = useState<"policy" | "credit" | null>(null);
-  const [confirmed, setConfirmed] = useState(false); const [reason, setReason] = useState("");
-  const [name, setName] = useState(""); const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [featureAt, setFeatureAt] = useState(""); const [evidence, setEvidence] = useState(""); const [verified, setVerified] = useState(false);
-  const [search, setSearch] = useState(""); const [level, setLevel] = useState("all"); const [status, setStatus] = useState("all");
-  const admin = qc.getQueryData<{ admin: ApiAdmin }>(["admin-me"])?.admin;
-  const canDraft = real && (admin?.role === "admin" || admin?.role === "super_admin");
-  const canApprove = real && admin?.role === "super_admin";
-  const dataQ = useQuery({ queryKey: ["admin-recovery", batchId], queryFn: () => api.get<ApiRecovery>(`/admin/commission-recovery?batch=${batchId}`), enabled: real, retry: false, staleTime: 0 });
-  const data = dataQ.data; const stats = data?.stats ?? emptyStats;
-  const policy = data?.policies.find(p => p.id === policyId); const batch = data?.batches.find(b => b.id === batchId);
-  const rows = (data?.items ?? []).filter(r => (level === "all" || r.level === level) && (status === "all" || (r.recovered_paise > 0 ? "recovered" : r.status) === status) && [r.source_name, r.source_id, r.beneficiary_name, r.beneficiary_id, r.transaction_ref ?? ""].some(v => v.toLowerCase().includes(search.toLowerCase())));
-  const { slice, pager } = usePaged(rows, 10);
-  async function action(run: () => Promise<void>) {
-    setBusy(true); setError("");
-    try { await run(); await qc.invalidateQueries({ queryKey: ["admin-recovery"] }); }
-    catch (e) { const m = errMessage(e); setError(m); toast.error(m); }
-    finally { setBusy(false); }
+  const [busy, setBusy] = useState(""); const [search, setSearch] = useState("");
+  const q = useQuery({ queryKey: ["admin-missing-commissions"], queryFn: () => api.get<ApiMissingCommissions>("/admin/missing-commissions"), enabled: real, retry: false, staleTime: 0 });
+  const users = (q.data?.users ?? []).filter(u => [u.name, u.id, u.mobile].some(v => v.toLowerCase().includes(search.toLowerCase())));
+  async function credit(ids: string[], label: string) {
+    if (!window.confirm(`Credit missing commission to ${label}'s wallet?`)) return;
+    setBusy(ids[0] ?? "all");
+    try { const r = await api.post<{ credited: number }>("/admin/missing-commissions/credit", { userIds: ids }); toast.success(`${money(r.credited)} credited to wallet`); await qc.invalidateQueries({ queryKey: ["admin-missing-commissions"] }); }
+    catch (e) { toast.error(errMessage(e)); }
+    finally { setBusy(""); }
   }
-  function openApproval(mode: "policy" | "credit") { setConfirmed(false); setReason(""); setApproval(mode); }
-  const selectClass = "h-10 min-w-0 rounded-md border bg-card px-3 text-sm";
   return <>
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-forest-gradient p-5 text-primary-foreground">
-      <div><h2 className="flex items-center gap-2 text-xl font-bold"><History />Historical Commission Recovery</h2><p className="mt-1 text-sm opacity-90">Policy-controlled rewards · Level B 8% / C 4% / D 2%</p></div>
-      <Button variant="secondary" onClick={() => setFormOpen(true)} disabled={!canDraft || busy}><Plus />New Policy</Button>
+      <div><h2 className="flex items-center gap-2 text-xl font-bold"><History />Missing Commissions</h2><p className="mt-1 text-sm opacity-90">Level B 8% · C 4% · D 2% of daily earnings that were not paid</p></div>
+      <Button variant="secondary" disabled={!real || !q.data?.users.length || !!busy} onClick={() => void credit([], "all users")}><WalletCards />{busy === "all" ? "Crediting…" : "Credit All to Wallets"}</Button>
     </div>
-    {!real && <p role="alert" className="rounded-md border border-warning bg-warning/10 p-3 text-sm">Historical recovery requires the connected PHP API. No demo credits are available.</p>}
-    {real && dataQ.isLoading && <p role="status">Loading recovery records…</p>}
-    {(dataQ.isError || error) && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error || errMessage(dataQ.error)} <Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); void dataQ.refetch(); }}>Retry</Button></p>}
-    <section className="space-y-3 border-b pb-5">
-      <div className="flex flex-wrap items-end gap-3"><div className="grid w-full min-w-0 flex-none gap-1 md:w-auto md:flex-1"><Label htmlFor="recovery-policy">Historical policy</Label><select id="recovery-policy" className={selectClass} value={policyId} disabled={busy} onChange={e => { setPolicyId(Number(e.target.value)); setBatchId(0); }}><option value={0}>Select a policy</option>{data?.policies.map(p => <option key={p.id} value={p.id}>{p.name} · {p.status}</option>)}</select></div>
-        <Button variant="outline" disabled={!canApprove || !policy || policy.status !== "draft" || busy} onClick={() => openApproval("policy")}><ShieldCheck />Approve Policy</Button>
-        <Button disabled={!canDraft || policy?.status !== "approved" || busy} onClick={() => void action(async () => { const r = await api.post<{ batchId: number }>("/admin/commission-recovery/preview", { policyId }); setBatchId(r.batchId); toast.success("Historical preview saved"); })}><Eye />{busy ? "Working…" : "Preview"}</Button>
-      </div>
-      {policy && <div className="space-y-1 text-sm"><p><Status s={policy.status} /> <strong>{policy.from_date} – {policy.to_date}</strong> · Earning dates (UTC)</p><p className="text-muted-foreground">Feature introduced: {policy.feature_started_at} UTC · B {policy.rates.B}% / C {policy.rates.C}% / D {policy.rates.D}%</p><p className="break-words">{policy.evidence}</p><p className="text-xs text-muted-foreground">Created by {policy.creator}{policy.approver ? ` · Approved by ${policy.approver} · ${policy.approved_at} UTC` : " · Awaiting super admin approval"}</p></div>}
-      <div className="grid gap-1"><Label htmlFor="recovery-batch">Saved preview / credit batch</Label><select id="recovery-batch" className={selectClass} value={batchId} disabled={busy} onChange={e => { const id = Number(e.target.value); setBatchId(id); const b = data?.batches.find(v => v.id === id); if (b) setPolicyId(b.policy_id); }}><option value={0}>Select a saved preview</option>{data?.batches.map(b => <option key={b.id} value={b.id}>#{b.id} · {b.policy_name} · {b.status} · {b.created_at}</option>)}</select></div>
-    </section>
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><StatCard icon={Users} label="Eligible earning users" value={stats.eligibleUsers} /><StatCard icon={History} label="Missing commissions" value={money(stats.missing)} /><StatCard icon={CheckCircle2} label="Already credited" value={money(stats.alreadyCredited + stats.recovered)} /><StatCard icon={WalletCards} label="Promotional rewards · all batches" value={money(data?.promotionalTotal ?? 0)} /></div>
+    {!real && <p role="alert" className="rounded-md border border-warning bg-warning/10 p-3 text-sm">This needs the connected PHP server.</p>}
+    {real && q.isLoading && <p role="status">Loading…</p>}
+    {q.isError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{errMessage(q.error)} <Button variant="outline" size="sm" onClick={() => void q.refetch()}>Retry</Button></p>}
+    <div className="grid gap-3 sm:grid-cols-2"><StatCard icon={Users} label="Users with missing commission" value={q.data?.users.length ?? 0} /><StatCard icon={WalletCards} label="Total missing" value={money(q.data?.total ?? 0)} /></div>
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Commission Review {batch && <Status s={batch.status} />}</h2><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!batch || busy} onClick={() => void action(async () => { const r = await api.post<{ filename: string; csv: string }>(`/admin/commission-recovery/batches/${batchId}/export`); const url = URL.createObjectURL(new Blob(["\uFEFF", r.csv], { type: "text/csv;charset=utf-8" })); const a = document.createElement("a"); a.href = url; a.download = r.filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); })}><Download />Export CSV</Button><Button disabled={!canApprove || batch?.status !== "preview" || stats.missing <= 0 || busy || dataQ.isFetching} onClick={() => openApproval("credit")}><ShieldCheck />Approve &amp; Credit</Button></div></div>
-      {stats.blocked > 0 && <p className="flex items-center gap-2 rounded-md bg-warning/15 p-3 text-sm"><AlertTriangle className="h-5 w-5 shrink-0" />{stats.blocked} conflicting rows are blocked and excluded from payout.</p>}
-      {batch && <p className="break-all text-xs text-muted-foreground">Batch #{batch.id} · Preview by {batch.creator} · {batch.created_at} UTC{batch.approver ? ` · Credited by ${batch.approver} · ${batch.credited_at} UTC` : ""}<br />SHA-256: {batch.snapshot_hash}</p>}
-      <Toolbar><SearchBox value={search} onChange={setSearch} placeholder="Search source, beneficiary or reference" /><select aria-label="Commission level" className={selectClass} value={level} onChange={e => setLevel(e.target.value)}><option value="all">All levels</option>{["B", "C", "D"].map(v => <option key={v} value={v}>Level {v}</option>)}</select><select aria-label="Recovery status" className={selectClass} value={status} onChange={e => setStatus(e.target.value)}><option value="all">All statuses</option>{["missing", "credited", "recovered", "blocked"].map(v => <option key={v} value={v}>{v}</option>)}</select></Toolbar>
-      <Table empty={!rows.length} head={["Earning user", "Beneficiary", "Earning day (UTC)", "Level", "Expected", "Credited", "Missing", "Status / Reference"]}>{slice.map(r => <tr key={r.id}><td className="px-3 py-3"><p className="font-semibold">{r.source_name}</p><p className="text-xs text-muted-foreground">{r.source_id} · Investment #{r.investment_id}</p></td><td className="px-3 py-3">{r.beneficiary_name}<p className="text-xs text-muted-foreground">{r.beneficiary_id}</p></td><td className="whitespace-nowrap px-3 py-3">{r.earning_at}<p className="text-xs text-muted-foreground">Day {r.earning_day} · {money(r.daily_earning_paise / 100)} earnings</p></td><td className="px-3">{r.level} · {r.rate_percent}%</td><td className="px-3">{money(r.expected_paise / 100)}</td><td className="px-3">{money((r.credited_paise + r.recovered_paise) / 100)}</td><td className="px-3">{money((r.recovered_paise ? 0 : r.missing_paise) / 100)}</td><td className="px-3 py-3"><Status s={r.recovered_paise ? "recovered" : r.status} /><p className="mt-1 max-w-64 break-words text-xs text-muted-foreground">{r.reason || r.transaction_ref}</p></td></tr>)}</Table>{pager}
-      <p className="text-sm text-muted-foreground">Approved recoveries are promotional rewards only; spendable wallet balances remain unchanged.</p>
+      <Toolbar><SearchBox value={search} onChange={setSearch} placeholder="Search name, ID or mobile" /></Toolbar>
+      <Table empty={!users.length} head={["User (receives)", "Level B", "Level C", "Level D", "From members", "Missing", ""]}>{users.map(u => <tr key={u.id}>
+        <td className="px-3 py-3"><p className="font-semibold">{u.name}</p><p className="text-xs text-muted-foreground">{u.id} · {u.mobile}</p></td>
+        <td className="px-3">{money(u.byLevel.B)}</td><td className="px-3">{money(u.byLevel.C)}</td><td className="px-3">{money(u.byLevel.D)}</td>
+        <td className="px-3 py-3 text-xs">{u.items.map((i, n) => <p key={n}>{i.from} ({i.fromId}) · Level {i.level} · {i.days} day(s) · {money(i.amount)}</p>)}</td>
+        <td className="px-3 font-bold text-primary">{money(u.total)}</td>
+        <td className="px-3"><Button size="sm" disabled={!!busy} onClick={() => void credit([u.id], u.name)}>{busy === u.id ? "Crediting…" : "Credit to Wallet"}</Button></td>
+      </tr>)}</Table>
+      <p className="text-sm text-muted-foreground">Credited amounts appear in the user's withdrawable balance and Transaction History as Referral Bonus. Each day is paid only once.</p>
     </section>
-    <Dialog open={formOpen} onOpenChange={v => { if (!busy) setFormOpen(v); }}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>New Historical Policy</DialogTitle><DialogDescription>Rates: B 8%, C 4%, D 2%. A super admin must approve historical entitlement before recovery.</DialogDescription></DialogHeader><form className="space-y-3" onSubmit={e => { e.preventDefault(); void action(async () => { const r = await api.post<{ id: number }>("/admin/commission-recovery/policies", { name, from, to, featureStartedAt: featureAt, evidence, hierarchyVerified: verified }); setPolicyId(r.id); setBatchId(0); setFormOpen(false); setName(""); setFrom(""); setTo(""); setFeatureAt(""); setEvidence(""); setVerified(false); toast.success("Draft policy saved; approval required"); }); }}>
-      <div><Label htmlFor="policy-name">Policy name</Label><Input id="policy-name" value={name} onChange={e => setName(e.target.value)} minLength={3} maxLength={120} required /></div><div className="grid grid-cols-2 gap-3"><div><Label htmlFor="policy-from">First earning date (UTC)</Label><Input id="policy-from" type="date" value={from} onChange={e => setFrom(e.target.value)} required /></div><div><Label htmlFor="policy-to">Last earning date (UTC)</Label><Input id="policy-to" type="date" value={to} onChange={e => setTo(e.target.value)} required /></div></div><div><Label htmlFor="policy-feature">Feature introduced at (UTC)</Label><Input id="policy-feature" type="datetime-local" value={featureAt} onChange={e => setFeatureAt(e.target.value)} required /></div><div><Label htmlFor="policy-evidence">Historical policy and hierarchy evidence</Label><textarea id="policy-evidence" className="min-h-28 w-full rounded-md border bg-card p-3 text-sm" value={evidence} onChange={e => setEvidence(e.target.value)} minLength={20} maxLength={10000} required /></div><label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 accent-primary" checked={verified} onChange={e => setVerified(e.target.checked)} required />I verified that existing referral edges match the hierarchy on these historical earning dates.</label><Button type="submit" disabled={busy || !verified}>Save Draft Policy</Button>
-    </form></DialogContent></Dialog>
-    <Dialog open={approval !== null} onOpenChange={v => { if (!v && !busy) setApproval(null); }}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>{approval === "policy" ? "Approve Historical Policy" : "Approve Promotional Credits"}</DialogTitle><DialogDescription>{approval === "policy" ? "This approval establishes historical eligibility; it does not issue payments." : "Only missing, reconciled commissions will be credited. Conflicting rows stay blocked."}</DialogDescription></DialogHeader>
-      {approval === "policy" ? <div className="space-y-2 text-sm"><strong>{policy?.name}</strong><p>{policy?.from_date} – {policy?.to_date} (UTC)</p><p>B 8% · C 4% · D 2% · Daily paise rounding</p><p>Feature start: {policy?.feature_started_at} UTC</p><p className="break-words">{policy?.evidence}</p></div> : <div className="space-y-2"><p className="text-2xl font-bold text-primary">{money(stats.missing)}</p><p className="text-sm">Batch #{batchId} · Promotional reward ledger only</p><Label htmlFor="credit-reason">Approval reason</Label><textarea id="credit-reason" className="min-h-20 w-full rounded-md border bg-card p-3 text-sm" minLength={10} maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></div>}
-      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 accent-primary" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />{approval === "policy" ? "I approve these historical dates, rates and verified referral hierarchy." : "I reviewed this preview and approve crediting the listed missing promotional rewards."}</label><Button disabled={!canApprove || !confirmed || busy || (approval === "credit" && reason.trim().length < 10)} onClick={() => void action(async () => { if (approval === "policy") { await api.post(`/admin/commission-recovery/policies/${policyId}/approve`, { confirm: true }); toast.success("Historical policy approved"); } else { const r = await api.post<{ credited: number; alreadyProcessed: boolean }>(`/admin/commission-recovery/batches/${batchId}/credit`, { confirm: true, reason }); toast.success(r.alreadyProcessed ? "Batch already processed; no duplicate payment" : `${money(r.credited)} credited as promotional rewards`); } setApproval(null); })}>{busy ? "Working…" : approval === "policy" ? "Approve Historical Policy" : "Confirm & Credit Rewards"}</Button>
-    </DialogContent></Dialog>
   </>;
 }

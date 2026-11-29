@@ -78,10 +78,8 @@ export type DownlineMember = { id: string; name: string; mobile: string; status:
 export type ApiDownline = { members: Record<ReferralLevel, DownlineMember[]>; stats: Record<ReferralLevel, { total: number; active: number; inactive: number; invested: number; earned: number }> };
 export type ApiReferrals = { downline?: ApiDownline; inviteCode: string; invitedBy: { code: string; name: string } | null; bonusEarned: number; commissionEarned?: number; commissionByLevel?: { B: number; C: number; D: number }; membersByLevel?: { B: number; C: number; D: number }; teamIncome?: number; referrals: { id: string; name: string; status: string; reward: number; joined: string }[] };
 export type ApiAdmin = { id: number; username: string; name: string; role: "super_admin" | "admin" | "viewer" };
-export type RecoveryPolicy = { id: number; name: string; from_date: string; to_date: string; feature_started_at: string; evidence: string; status: "draft" | "approved"; rates: Record<ReferralLevel, number>; creator: string; approver: string | null; approved_at: string | null };
-export type RecoveryBatch = { id: number; policy_id: number; policy_name: string; snapshot_hash: string; status: "preview" | "credited"; creator: string; approver: string | null; created_at: string; credited_at: string | null };
-export type RecoveryItem = { id: number; investment_id: number; earning_day: number; earning_at: string; source_id: string; source_name: string; beneficiary_id: string; beneficiary_name: string; level: ReferralLevel; rate_percent: number; daily_earning_paise: number; expected_paise: number; credited_paise: number; missing_paise: number; recovered_paise: number; status: "missing" | "credited" | "blocked"; reason: string; transaction_ref: string | null };
-export type ApiRecovery = { policies: RecoveryPolicy[]; batches: RecoveryBatch[]; items: RecoveryItem[]; stats: { eligibleUsers: number; missing: number; alreadyCredited: number; recovered: number; blocked: number }; promotionalTotal: number };
+export type MissingCommissionUser = { id: string; name: string; mobile: string; total: number; byLevel: Record<ReferralLevel, number>; items: { from: string; fromId: string; level: ReferralLevel; days: number; amount: number }[] };
+export type ApiMissingCommissions = { users: MissingCommissionUser[]; total: number };
 export type ApiAdminUser = ApiUser & {
   lastLogin: string | null;
   displayName: string;

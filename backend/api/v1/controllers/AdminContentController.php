@@ -9,6 +9,7 @@ function plan_input(): array {
   $in = [
     'name' => $v->str('name', 2, 60, null, 'Plan name must be 2–60 characters'),
     'icon' => $v->oneOf('icon', ['zap', 'star', 'crown', 'gem']),
+    'imageUrl' => $v->optStr('imageUrl', 500, null, 'Image URL must be under 500 characters'),
     'price' => $v->int('price', 1, 10000000),
     'daily' => $v->int('daily', 0, 10000000),
     'duration' => $v->int('duration', 1, 3650),
@@ -16,8 +17,53 @@ function plan_input(): array {
     'status' => isset($b['status']) ? $v->oneOf('status', ['active', 'inactive']) : 'active',
     'sortOrder' => $v->optInt('sortOrder', -1000, 1000) ?? 0,
   ];
+  if ($in['imageUrl'] !== null) {
+    if (!preg_match('#^https?://#i', $in['imageUrl']) || filter_var($in['imageUrl'], FILTER_VALIDATE_URL) === false) {
+      $v->error('imageUrl', 'Enter a valid http:// or https:// image URL');
+    }
+  }
   $v->done();
   return $in;
+}
+
+function admin_plan_image_upload(): never {
+  $a = require_admin('admin');
+  $file = $_FILES['image'] ?? null;
+  if (!is_array($file)) fail(422, 'validation', 'Select an image file to upload', ['image' => 'Image file is required']);
+
+  $err = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+  if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
+    fail(422, 'file_too_large', 'Image must be 32 MB or smaller', ['image' => 'Image must be 32 MB or smaller']);
+  }
+  if ($err !== UPLOAD_ERR_OK) {
+    fail(422, 'upload_error', 'Image upload failed before processing', ['image' => 'Could not read uploaded file']);
+  }
+
+  $tmp = (string)($file['tmp_name'] ?? '');
+  $size = (int)($file['size'] ?? 0);
+  if ($tmp === '' || !is_file($tmp) || $size <= 0) {
+    fail(422, 'validation', 'Uploaded image is empty', ['image' => 'Uploaded image is empty']);
+  }
+  if ($size > 32 * 1024 * 1024) {
+    fail(422, 'file_too_large', 'Image must be 32 MB or smaller', ['image' => 'Image must be 32 MB or smaller']);
+  }
+
+  $info = @getimagesize($tmp);
+  $mime = is_array($info) ? ($info['mime'] ?? '') : '';
+  $allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp'];
+  if (!in_array($mime, $allowed, true)) {
+    fail(422, 'invalid_type', 'Only JPG, PNG, GIF, WebP or BMP images are supported', ['image' => 'Unsupported image type']);
+  }
+
+  $origName = basename((string)($file['name'] ?? 'plan-image.png'));
+  $img = imgbb_upload_image($tmp, $mime, $origName);
+
+  $p = db();
+  $p->prepare('INSERT INTO uploaded_images (provider, url, display_url, url_viewer, delete_url, width, height, size_bytes, uploaded_by_admin_id) VALUES (?,?,?,?,?,?,?,?,?)')
+    ->execute(['imgbb', $img['url'], $img['displayUrl'], $img['viewerUrl'], $img['deleteUrl'], $img['width'], $img['height'], $img['size'], (int)$a['id']]);
+  $id = (int)$p->lastInsertId();
+  admin_log($a, 'plan_image_upload', 'image', $id, ['url' => $img['url']]);
+  ok(['image' => ['id' => (string)$id] + $img], 201);
 }
 
 function admin_plans_list(): never {
@@ -37,8 +83,8 @@ function admin_plan_create(): never {
   $a = require_admin('admin');
   $in = plan_input();
   $p = db();
-  $p->prepare('INSERT INTO plans (name, icon, display_price, display_daily, duration_days, description, status, sort_order) VALUES (?,?,?,?,?,?,?,?)')
-    ->execute([$in['name'], $in['icon'], $in['price'], $in['daily'], $in['duration'], $in['description'], $in['status'], $in['sortOrder']]);
+  $p->prepare('INSERT INTO plans (name, icon, image_url, display_price, display_daily, duration_days, description, status, sort_order) VALUES (?,?,?,?,?,?,?,?,?)')
+    ->execute([$in['name'], $in['icon'], $in['imageUrl'], $in['price'], $in['daily'], $in['duration'], $in['description'], $in['status'], $in['sortOrder']]);
   $id = (int)$p->lastInsertId();
   $s = $p->prepare('SELECT * FROM plans WHERE id = ?'); $s->execute([$id]);
   admin_log($a, 'plan_create', 'plan', $id, ['name' => $in['name']]);
@@ -63,8 +109,8 @@ function admin_plan_update(string $id): never {
     $p->prepare('UPDATE plans SET status = ? WHERE id = ?')->execute([$st, $pid]);
   } else {
     $in = plan_input();
-    $p->prepare('UPDATE plans SET name = ?, icon = ?, display_price = ?, display_daily = ?, duration_days = ?, description = ?, status = ?, sort_order = ? WHERE id = ?')
-      ->execute([$in['name'], $in['icon'], $in['price'], $in['daily'], $in['duration'], $in['description'], $in['status'], $in['sortOrder'], $pid]);
+    $p->prepare('UPDATE plans SET name = ?, icon = ?, image_url = ?, display_price = ?, display_daily = ?, duration_days = ?, description = ?, status = ?, sort_order = ? WHERE id = ?')
+      ->execute([$in['name'], $in['icon'], $in['imageUrl'], $in['price'], $in['daily'], $in['duration'], $in['description'], $in['status'], $in['sortOrder'], $pid]);
   }
   $s = $p->prepare('SELECT * FROM plans WHERE id = ?'); $s->execute([$pid]);
   $out = plan_out($s->fetch());

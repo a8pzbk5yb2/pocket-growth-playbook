@@ -1,8 +1,38 @@
 <?php
 declare(strict_types=1);
-/** Local mock MxPay API server (https://docs.mxpay.one/) for PHP integration tests. */
+/** Local mock MxPay + ImgBB v1 server for PHP integration tests. */
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 header('Content-Type: application/json');
+
+if ($path === '/1/upload') {
+  if (($_GET['key'] ?? '') !== 'test_imgbb_key') {
+    http_response_code(400);
+    echo json_encode(['status_code' => 400, 'error' => ['message' => 'Invalid API v1 key.', 'code' => 100], 'status_txt' => 'Bad Request']);
+    exit;
+  }
+  $f = $_FILES['image'] ?? null;
+  if (!is_array($f) || empty($f['tmp_name']) || !is_file($f['tmp_name'])) {
+    http_response_code(400);
+    echo json_encode(['status_code' => 400, 'error' => ['message' => 'Empty upload source.', 'code' => 120], 'status_txt' => 'Bad Request']);
+    exit;
+  }
+  $info = @getimagesize($f['tmp_name']);
+  echo json_encode([
+    'data' => [
+      'id' => 'testImg123',
+      'url_viewer' => 'https://ibb.co/testImg123',
+      'url' => 'https://i.ibb.co/testImg123/product.png',
+      'display_url' => 'https://i.ibb.co/testImg123/product.png',
+      'delete_url' => 'https://ibb.co/testImg123/deleteHash',
+      'width' => (string)($info[0] ?? 1),
+      'height' => (string)($info[1] ?? 1),
+      'size' => (int)($f['size'] ?? filesize($f['tmp_name'])),
+    ],
+    'success' => true,
+    'status' => 200,
+  ]);
+  exit;
+}
 
 $apiKey = $_POST['api_key'] ?? '';
 if ($apiKey !== 'test_mxpay_key') {

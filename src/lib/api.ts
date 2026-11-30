@@ -42,15 +42,48 @@ export async function request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path
   if (!json.success) throw new ApiError(res.status, json.error.code, json.error.message, json.error.fields ?? {});
   return json.data;
 }
+
+async function uploadRequest<T>(path: string, formData: FormData, onProgress?: (pct: number) => void, retry = true): Promise<T> {
+  if (!apiConfigured()) throw new ApiError(0, "not_configured", "The server address is not set yet.");
+  if (typeof XMLHttpRequest === "undefined") throw new ApiError(0, "unsupported", "File upload requires a browser environment.");
+  const token = await ensureCsrf();
+  const { status, json } = await new Promise<{ status: number; json: Envelope<T> | null }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", API_BASE + path);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.setRequestHeader("X-CSRF-Token", token);
+    xhr.upload.onprogress = ev => {
+      if (ev.lengthComputable && ev.total > 0) onProgress?.(Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
+    };
+    xhr.onload = () => {
+      let parsed: Envelope<T> | null = null;
+      try { parsed = JSON.parse(xhr.responseText) as Envelope<T>; } catch { parsed = null; }
+      resolve({ status: xhr.status, json: parsed });
+    };
+    xhr.onerror = () => reject(new ApiError(0, "network", "Can't reach the server. Check your connection."));
+    xhr.onabort = () => reject(new ApiError(0, "aborted", "Upload cancelled."));
+    xhr.send(formData);
+  });
+  if (status === 401 && retry && (await tryRefresh(path))) return uploadRequest<T>(path, formData, onProgress, false);
+  if (status === 403 && json && !json.success && json.error.code === "csrf" && retry) { csrf = null; return uploadRequest<T>(path, formData, onProgress, false); }
+  if (!json) throw new ApiError(status, "bad_response", status === 429 ? "Server is blocking requests right now (Hostinger protection). Please try again shortly." : `Unexpected server response (${status}).`);
+  if (!json.success) throw new ApiError(status, json.error.code, json.error.message, json.error.fields ?? {});
+  onProgress?.(100);
+  return json.data;
+}
+
 export const api = {
   get: <T,>(p: string) => request<T>("GET", p),
   post: <T,>(p: string, b?: unknown) => request<T>("POST", p, b ?? {}),
   put: <T,>(p: string, b?: unknown) => request<T>("PUT", p, b ?? {}),
   del: <T,>(p: string) => request<T>("DELETE", p),
+  upload: <T,>(p: string, formData: FormData, onProgress?: (pct: number) => void) => uploadRequest<T>(p, formData, onProgress),
 };
 
 export type ApiUser = { id: string; name: string; mobile: string; status: "active" | "inactive" | "blocked"; joined: string };
-export type ApiPlan = { id: string; name: string; icon: "zap" | "star" | "crown" | "gem"; price: number; daily: number; duration: number; validity: string; description: string; status: "active" | "inactive"; sortOrder?: number };
+export type ApiPlan = { id: string; name: string; icon: "zap" | "star" | "crown" | "gem"; imageUrl?: string | null; price: number; daily: number; duration: number; validity: string; description: string; status: "active" | "inactive"; sortOrder?: number };
+export type ApiUploadedImage = { id: string; url: string; displayUrl: string; viewerUrl: string; deleteUrl: string; width: number; height: number; size: number };
 export type ApiNotification = { id: string; title: string; body: string; audience: "all" | "user"; date: string; read: boolean };
 export type ApiWallet = { depositBalance: number; withdrawableBalance: number; availableBalance: number; totalDeposited: number; totalEarned: number; totalWithdrawn: number };
 export type ApiBankAccount = { id: string; bankName: string; accountNumber: string; accountName: string; ifsc: string; isDefault: boolean };

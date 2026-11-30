@@ -18,6 +18,11 @@ return [
     'app_url' => 'https://app.yourdomain.com',
     'allowed_ips' => [],
   ],
+  // ImgBB API v1 image hosting (or set IMGBB_API_KEY server environment variable)
+  'imgbb' => [
+    'api_key' => 'CHANGE_ME',
+    'endpoint' => 'https://api.imgbb.com/1/upload',
+  ],
   'debug' => false,
 ];
 

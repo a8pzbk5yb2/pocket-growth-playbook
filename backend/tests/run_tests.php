@@ -58,6 +58,31 @@ final class Client {
     return ['status' => $status, 'json' => $json, 'raw' => $raw, 'headers' => $resHeaders];
   }
 
+  public function upload(string $path, string $field, string $filePath, string $mime, string $name): array {
+    global $base;
+    $ch = curl_init($base . $path);
+    $headers = ['Accept: application/json'];
+    if ($this->csrf !== '') $headers[] = 'X-CSRF-Token: ' . $this->csrf;
+    if ($this->cookies) {
+      $pairs = [];
+      foreach ($this->cookies as $k => $v) $pairs[] = "$k=$v";
+      $headers[] = 'Cookie: ' . implode('; ', $pairs);
+    }
+    curl_setopt_array($ch, [
+      CURLOPT_RETURNTRANSFER => true,
+      CURLOPT_POST => true,
+      CURLOPT_HTTPHEADER => $headers,
+      CURLOPT_POSTFIELDS => [$field => new CURLFile($filePath, $mime, $name)],
+      CURLOPT_TIMEOUT => 10,
+    ]);
+    $raw = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    if (!is_string($raw)) throw new RuntimeException("HTTP upload error $path: $err");
+    return ['status' => $status, 'json' => json_decode($raw, true), 'raw' => $raw];
+  }
+
   public function fetchCsrf(): void {
     $r = $this->req('GET', '/auth/csrf');
     assert_ok($r['status'] === 200 && ($r['json']['success'] ?? false), 'fetchCsrf failed: ' . $r['raw']);
@@ -301,6 +326,54 @@ $repDep = $adm->req('GET', '/admin/reports?kind=Deposits');
 assert_ok($repDep['status'] === 200 && count($repDep['json']['data']['records']) === 1, 'Admin Deposits report live');
 $ovMoney = $adm->req('GET', '/admin/overview');
 assert_ok($ovMoney['status'] === 200 && (float)$ovMoney['json']['data']['totalDeposited'] === 500.0 && (float)$ovMoney['json']['data']['totalWithdrawn'] === 100.0, 'Admin overview live totals: ' . $ovMoney['raw']);
+
+// 13. ImgBB plan product image upload & plan image persistence
+$tmpPng = tempnam(sys_get_temp_dir(), 'pbimg');
+file_put_contents($tmpPng, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+$tmpTxt = tempnam(sys_get_temp_dir(), 'pbtxt');
+file_put_contents($tmpTxt, 'not an image');
+
+try {
+  assert_ok((new Client())->upload('/admin/plans/image', 'image', $tmpPng, 'image/png', 'p.png')['status'] === 403, 'Image upload enforces CSRF/auth');
+  $badUpload = $adm->upload('/admin/plans/image', 'image', $tmpTxt, 'text/plain', 'bad.txt');
+  assert_ok($badUpload['status'] === 422, 'Non-image rejected: ' . $badUpload['raw']);
+
+  $imgUp = $adm->upload('/admin/plans/image', 'image', $tmpPng, 'image/png', 'product.png');
+  assert_ok($imgUp['status'] === 201 && ($imgUp['json']['data']['image']['url'] ?? '') === 'https://i.ibb.co/testImg123/product.png', 'ImgBB upload succeeded: ' . $imgUp['raw']);
+  $imgData = $imgUp['json']['data']['image'];
+  assert_ok(
+    ($imgData['displayUrl'] ?? '') === 'https://i.ibb.co/testImg123/product.png'
+    && ($imgData['viewerUrl'] ?? '') === 'https://ibb.co/testImg123'
+    && ($imgData['deleteUrl'] ?? '') === 'https://ibb.co/testImg123/deleteHash'
+    && (int)($imgData['width'] ?? 0) === 1
+    && (int)($imgData['height'] ?? 0) === 1
+    && (int)($imgData['size'] ?? 0) > 0,
+    'ImgBB upload returned complete metadata'
+  );
+
+  $newPlan = $adm->req('POST', '/admin/plans', [
+    'name' => 'Img Plan', 'icon' => 'gem', 'imageUrl' => $imgData['url'], 'price' => 750, 'daily' => 90, 'duration' => 30, 'description' => 'With product image', 'status' => 'active',
+  ]);
+  assert_ok($newPlan['status'] === 201 && ($newPlan['json']['data']['plan']['imageUrl'] ?? '') === $imgData['url'], 'Created plan with imageUrl: ' . $newPlan['raw']);
+  $newPlanId = $newPlan['json']['data']['plan']['id'];
+
+  $pubPlans = $c2->req('GET', '/plans');
+  $found = array_values(array_filter($pubPlans['json']['data']['plans'] ?? [], fn($x) => $x['id'] === $newPlanId));
+  assert_ok(count($found) === 1 && ($found[0]['imageUrl'] ?? '') === $imgData['url'], 'Public /plans exposes plan imageUrl');
+
+  $clrPlan = $adm->req('PUT', "/admin/plans/$newPlanId", [
+    'name' => 'Img Plan', 'icon' => 'gem', 'imageUrl' => '', 'price' => 750, 'daily' => 90, 'duration' => 30, 'description' => 'With product image', 'status' => 'active',
+  ]);
+  assert_ok(
+    $clrPlan['status'] === 200
+    && array_key_exists('imageUrl', $clrPlan['json']['data']['plan'] ?? [])
+    && $clrPlan['json']['data']['plan']['imageUrl'] === null,
+    'Cleared plan imageUrl to null: ' . $clrPlan['raw']
+  );
+} finally {
+  @unlink($tmpPng);
+  @unlink($tmpTxt);
+}
 
 echo "ALL $passed PHP + MYSQL ASSERTIONS PASSED\n";
 

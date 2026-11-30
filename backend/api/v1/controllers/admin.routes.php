@@ -18,6 +18,7 @@ return [
   'PUT /admin/users/{id}' => fn(array $p) => admin_user_update($p['id'] ?? ''),
 
   'GET /admin/plans' => fn() => admin_plans_list(),
+  'POST /admin/plans/image' => fn() => admin_plan_image_upload(),
   'POST /admin/plans' => fn() => admin_plan_create(),
   'PUT /admin/plans/{id}' => fn(array $p) => admin_plan_update($p['id'] ?? ''),
   'DELETE /admin/plans/{id}' => fn(array $p) => admin_plan_delete($p['id'] ?? ''),

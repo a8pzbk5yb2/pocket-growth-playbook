@@ -1,5 +1,8 @@
 # PowerBank API (PHP 8.2 + MySQL 8) — Hostinger setup
 
+## Plan product images (ImgBB API v1)
+Import `database/migrations/009_plan_image.sql` in phpMyAdmin and upload `api/v1/services/imgbb.php`, `api/v1/controllers/AdminContentController.php`, `api/v1/controllers/UserController.php`, and `api/v1/controllers/admin.routes.php`. Configure `IMGBB_API_KEY` as a server environment variable or set `'imgbb' => ['api_key' => '...']` inside `powerbank_private/config.php` outside `public_html`.
+
 ## Missing level commissions
 Upload `services/missing-commissions.php`, `controllers/AdminRecoveryController.php` and `controllers/admin.routes.php` (delete old `services/historical-recovery.php`). Migration 008 is not needed. Admin → Missing Commissions lists B/C/D commissions never paid for already-credited daily earnings and credits them to withdrawable wallets; the unique investment/day/level key in `referral_commissions` prevents double payment.
 

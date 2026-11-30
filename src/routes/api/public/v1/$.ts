@@ -15,7 +15,7 @@ async function forward({ request, params }: { request: Request; params: { _splat
   if (ip) headers.set("x-forwarded-for", ip);
   let res: Response;
   try {
-    res = await fetch(target, { method: request.method, headers, redirect: "manual", ...(["GET", "HEAD"].includes(request.method) ? {} : { body: await request.text() }) });
+    res = await fetch(target, { method: request.method, headers, redirect: "manual", ...(["GET", "HEAD"].includes(request.method) ? {} : { body: await request.arrayBuffer() }) });
   } catch {
     return Response.json({ success: false, error: { code: "network", message: "Can't reach the server right now. Please try again." } }, { status: 502 });
   }

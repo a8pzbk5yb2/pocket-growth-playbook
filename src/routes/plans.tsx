@@ -19,7 +19,7 @@ export const Route = createFileRoute("/plans")({ head: () => meta("Plans", "Comp
 const artwork = { zap: basicImg.url, star: silverImg.url, crown: goldImg.url, gem: diamondImg.url };
 const filters = ["All Plans", "Popular", "Premium"] as const;
 
-type DisplayPlan = { id: string; name: string; description: string; price: number; daily: number; duration: number; icon: "zap" | "star" | "crown" | "gem"; tag: string };
+type DisplayPlan = { id: string; name: string; description: string; price: number; daily: number; duration: number; icon: "zap" | "star" | "crown" | "gem"; imageUrl: string | null; tag: string };
 
 function Plans() {
   const real = apiConfigured();
@@ -38,10 +38,10 @@ function Plans() {
 
   const allPlans: DisplayPlan[] = real
     ? (q.data?.plans ?? []).filter(p => p.status === "active").map(p => ({
-        id: p.id, name: p.name, description: p.description, price: p.price, daily: p.daily, duration: p.duration, icon: p.icon,
+        id: p.id, name: p.name, description: p.description, price: p.price, daily: p.daily, duration: p.duration, icon: p.icon, imageUrl: p.imageUrl ?? null,
         tag: p.price >= 1000 ? "premium" : p.price >= 500 ? "popular" : "all",
       }))
-    : demoPlans.map((p, idx) => ({ ...p, id: String(idx + 1), description: "Daily investment rewards credited to your PowerBank wallet.", duration: 30 }));
+    : demoPlans.map((p, idx) => ({ ...p, id: String(idx + 1), imageUrl: null, description: "Daily investment rewards credited to your PowerBank wallet.", duration: 30 }));
 
   const list = allPlans.filter(p => f === "All Plans" || p.tag === f.toLowerCase());
 
@@ -75,7 +75,7 @@ function Plans() {
       {real && q.isError && <div className="py-8 text-center"><p className="text-sm text-destructive">Couldn't load plans right now.</p><Button variant="outline" className="mt-3" onClick={() => void q.refetch()}>Try again</Button></div>}
       {(!real || (!q.isLoading && !q.isError)) && <div className="grid grid-cols-2 gap-3">
         {list.map(p => <article key={p.id} className="pb-plan-card min-w-0">
-          <img src={artwork[p.icon]} alt={`${p.name} emblem`} className="pb-plan-art" />
+          <img src={p.imageUrl || artwork[p.icon]} alt={`${p.name} emblem`} className="pb-plan-art" />
           <h2 className="text-sm font-extrabold">{p.name}</h2>
           <p className="mt-1 break-words text-2xl font-extrabold leading-tight text-primary-deep">{inr(p.price)}</p>
           <p className="mt-1.5 flex items-center justify-center gap-1 text-xs"><CalendarDays className="size-3.5 shrink-0" />{inr(p.daily)} / day</p>
@@ -92,7 +92,7 @@ function Plans() {
         <Button asChild className="pb-primary-button"><Link to="/investments">My Investments<ChevronRight /></Link></Button>
       </div> : <>
         <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-3">
-          <img src={artwork[confirmPlan.icon]} alt="" className="aspect-square w-full object-contain" />
+          <img src={confirmPlan.imageUrl || artwork[confirmPlan.icon]} alt="" className="aspect-square w-full rounded-xl object-contain" />
           <div className="min-w-0"><DialogTitle className="!tracking-normal text-lg font-extrabold">{confirmPlan.name}</DialogTitle><p className="my-1 break-words text-3xl font-extrabold text-primary-deep">{inr(confirmPlan.price)}</p><span className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-2.5 py-1 text-sm font-bold text-secondary-foreground"><CalendarDays className="size-4" />{inr(confirmPlan.daily)} / day</span></div>
         </div>
         <DialogDescription className="text-foreground">{confirmPlan.description || `Earn daily rewards with the ${confirmPlan.name}.`}</DialogDescription>

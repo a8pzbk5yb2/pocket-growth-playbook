@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { meta } from "@/components/pb/shell";
+import { ImgbbImageUploader } from "@/components/panel/image-uploader";
 import { PlanCard } from "@/components/panel/plan-card";
 import { Detail, FilterSelect, SearchBox, Section, Status, Table, money } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, type ApiPlan } from "@/lib/api";
@@ -39,7 +40,7 @@ function Plans() {
     catch (er) { toast.error(errMessage(er)); }
   };
 
-  const blank: DemoPlan = { id: "", name: "", icon: "zap", price: 100, daily: 10, duration: 30, validity: "30 days", description: "", status: "active" };
+  const blank: DemoPlan = { id: "", name: "", icon: "zap", imageUrl: "", price: 100, daily: 10, duration: 30, validity: "30 days", description: "", status: "active" };
   return <>
     <div className="flex flex-wrap items-center gap-2"><SearchBox value={q} onChange={setQ} placeholder="Search plans" /><FilterSelect label="Status" value={st} onChange={setSt} options={["active","inactive"]} /><Button className="ml-auto h-10 rounded-xl" onClick={() => setEdit(real ? blank : { ...blank, id: d.newPlanId() })}><Plus />Add New Plan</Button></div>
     {real && apiQ.isLoading && <p className="panel-card p-8 text-center text-sm text-muted-foreground">Loading plans…</p>}
@@ -47,11 +48,11 @@ function Plans() {
     {(!real || (!apiQ.isLoading && !apiQ.isError)) && <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{rows.map(p => <PlanCard key={p.id} p={p}><Button size="sm" variant="outline" onClick={() => setView(p)}><Eye />View</Button><Button size="sm" variant="outline" onClick={() => setEdit(p)}><Pencil />Edit</Button></PlanCard>)}</div>
       {!rows.length && <p className="panel-card p-8 text-center text-sm text-muted-foreground">No plans match.</p>}
-      <Section title="Plans Table" icon={Gem}><Table empty={!rows.length} head={["Plan","Reference Price","Illustrative Label","Duration","Validity","Status","Actions"]}>{rows.map(p => <tr key={p.id}><td className="px-3 py-2.5 font-semibold">{p.name}</td><td className="px-3">{money(p.price)}</td><td className="px-3">{money(p.daily)}/day</td><td className="px-3">{p.duration} days</td><td className="px-3">{p.validity}</td><td className="px-3"><Status s={p.status} /></td>
+      <Section title="Plans Table" icon={Gem}><Table empty={!rows.length} head={["Plan","Reference Price","Illustrative Label","Duration","Validity","Status","Actions"]}>{rows.map(p => <tr key={p.id}><td className="px-3 py-2.5 font-semibold"><div className="flex items-center gap-2">{p.imageUrl && <img src={p.imageUrl} alt={p.name} className="h-8 w-8 rounded-md border object-contain bg-muted/20" />}<span>{p.name}</span></div></td><td className="px-3">{money(p.price)}</td><td className="px-3">{money(p.daily)}/day</td><td className="px-3">{p.duration} days</td><td className="px-3">{p.validity}</td><td className="px-3"><Status s={p.status} /></td>
         <td className="px-3"><div className="flex gap-1"><Button size="icon" variant="ghost" aria-label="View" onClick={() => setView(p)}><Eye /></Button><Button size="icon" variant="ghost" aria-label="Edit" onClick={() => setEdit(p)}><Pencil /></Button><Button size="icon" variant="ghost" aria-label="Toggle status" onClick={() => void toggle(p)}><Power /></Button><Button size="icon" variant="ghost" aria-label="Delete" className="text-destructive" onClick={() => setDel(p)}><Trash2 /></Button></div></td></tr>)}</Table></Section>
     </>}
     {edit && <PlanForm key={edit.id || "new"} plan={edit} existingIds={allPlans.map(p => p.id)} real={real} close={() => setEdit(null)} />}
-    {view && <Dialog open onOpenChange={o => !o && setView(null)}><DialogContent><DialogHeader><DialogTitle>{view.name}</DialogTitle></DialogHeader><Detail rows={[["Reference price", money(view.price)], ["Illustrative label", `${money(view.daily)}/day`], ["Duration", `${view.duration} days`], ["Validity", view.validity], ["Status", <Status key="s" s={view.status} />], ["Description", view.description]]} /></DialogContent></Dialog>}
+    {view && <Dialog open onOpenChange={o => !o && setView(null)}><DialogContent><DialogHeader><DialogTitle>{view.name}</DialogTitle></DialogHeader>{view.imageUrl && <div className="flex h-40 w-full items-center justify-center overflow-hidden rounded-xl border bg-muted/20 p-2"><img src={view.imageUrl} alt={view.name} className="h-full w-full object-contain" /></div>}<Detail rows={[["Reference price", money(view.price)], ["Illustrative label", `${money(view.daily)}/day`], ["Duration", `${view.duration} days`], ["Validity", view.validity], ["Status", <Status key="s" s={view.status} />], ["Description", view.description]]} /></DialogContent></Dialog>}
     <AlertDialog open={!!del} onOpenChange={o => !o && setDel(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete {del?.name}?</AlertDialogTitle><AlertDialogDescription>{real ? "The plan will be deactivated and hidden from users." : "The sample plan disappears from both panels until you refresh."}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (del) void remove(del); }}>Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </>;
 }
@@ -65,7 +66,7 @@ function PlanForm({ plan, existingIds, real, close }: { plan: DemoPlan; existing
     if (!real) { d.savePlan({ ...f, name: f.name.trim(), validity: `${f.duration} days` }); toast.success("Plan saved — updated everywhere"); close(); return; }
     setBusy(true);
     try {
-      const body = { name: f.name.trim(), icon: f.icon, price: Math.round(f.price), daily: Math.round(f.daily), duration: Math.round(f.duration), description: f.description.trim(), status: f.status };
+      const body = { name: f.name.trim(), icon: f.icon, imageUrl: f.imageUrl?.trim() || null, price: Math.round(f.price), daily: Math.round(f.daily), duration: Math.round(f.duration), description: f.description.trim(), status: f.status };
       if (isEdit) await api.put(`/admin/plans/${plan.id}`, body); else await api.post("/admin/plans", body);
       void qc.invalidateQueries({ queryKey: ["admin-plans"] }); void qc.invalidateQueries({ queryKey: ["plans"] });
       toast.success("Plan saved"); close();
@@ -73,8 +74,9 @@ function PlanForm({ plan, existingIds, real, close }: { plan: DemoPlan; existing
     finally { setBusy(false); }
   };
   const num = (k: "price" | "daily" | "duration") => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: Number(e.target.value) });
-  return <Dialog open onOpenChange={o => !o && close()}><DialogContent><DialogHeader><DialogTitle>{isEdit ? "Edit Plan" : "Add New Plan"}</DialogTitle></DialogHeader>
+  return <Dialog open onOpenChange={o => !o && close()}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg"><DialogHeader><DialogTitle>{isEdit ? "Edit Plan" : "Add New Plan"}</DialogTitle></DialogHeader>
     <div className="grid grid-cols-2 gap-3"><div className="col-span-2"><Label>Plan Name</Label><Input value={f.name} maxLength={60} onChange={e => setF({ ...f, name: e.target.value })} /></div>
+      <div className="col-span-2"><ImgbbImageUploader value={f.imageUrl ?? ""} onChange={imageUrl => setF(prev => ({ ...prev, imageUrl }))} /></div>
       <div><Label>Plan Icon</Label><select className="h-10 w-full rounded-md border bg-card px-3" value={f.icon} onChange={e => setF({ ...f, icon: e.target.value as DemoPlan["icon"] })}><option value="zap">Bolt</option><option value="star">Star</option><option value="crown">Crown</option><option value="gem">Diamond</option></select></div>
       <div><Label>Status</Label><select className="h-10 w-full rounded-md border bg-card px-3" value={f.status} onChange={e => setF({ ...f, status: e.target.value as DemoPlan["status"] })}><option value="active">active</option><option value="inactive">inactive</option></select></div>
       <div><Label>Reference Price (₹)</Label><Input type="number" value={f.price} onChange={num("price")} /></div><div><Label>Illustrative ₹/day</Label><Input type="number" value={f.daily} onChange={num("daily")} /></div>

@@ -8,6 +8,7 @@ function plan_out(array $p): array {
     'id' => (string)$p['id'],
     'name' => $p['name'],
     'icon' => $p['icon'],
+    'imageUrl' => $p['image_url'] ?? null,
     'price' => (int)$p['display_price'],
     'daily' => (int)$p['display_daily'],
     'duration' => $days,

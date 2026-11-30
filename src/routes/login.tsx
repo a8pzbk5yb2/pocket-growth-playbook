@@ -28,7 +28,6 @@ function Login() {
       <PrimaryButton type="submit">{busy ? <><Loader2 className="animate-spin" />Signing in…</> : "Log In"}</PrimaryButton>
     </form>
     <SwitchLink text="Don't have an account?" to="/signup" label="Create Account" />
-    <p className="mt-2 text-center text-xs"><Link to="/admin" className="font-semibold text-primary">Open Admin Panel →</Link></p>
   </AuthLayout>;
 }
 

@@ -1,3 +1,9 @@
+# Weekly referrals and Team navigation
+- [x] Remove forced Team highlight on Team Levels.
+- [x] Show per-user weekly direct invites, currently active referrals and invested members in admin.
+- [x] Verify six weekly PHP rules, eight downline rules, eight frontend tests, and simulated signed-in screens/search; live Hostinger data is unverified.
+- [ ] Activate weekly counts on Hostinger by uploading updated downline service and admin content controller; publish frontend (requires user deployment).
+
 # Missing commissions
 - [x] Simple admin page: list missed B/C/D commissions, credit to wallet per user or all.
 - [ ] Upload new backend to Hostinger and Publish.

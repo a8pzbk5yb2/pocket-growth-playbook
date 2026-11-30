@@ -4,6 +4,9 @@
 Upload `services/missing-commissions.php`, `controllers/AdminRecoveryController.php` and `controllers/admin.routes.php` (delete old `services/historical-recovery.php`). Migration 008 is not needed. Admin → Missing Commissions lists B/C/D commissions never paid for already-credited daily earnings and credits them to withdrawable wallets; the unique investment/day/level key in `referral_commissions` prevents double payment.
 
 ## Maintenance mode
+### Weekly referral performance
+Upload `api/v1/services/downline.php` and `api/v1/controllers/AdminContentController.php` together, then publish the frontend. No migration is required. `/admin/referrals` now also returns `weekly`: per-inviter direct members invited in the current Monday–Sunday IST week, members currently holding an unexpired active investment, and members who have bought any investment (including completed plans). Multiple plans do not multiply member counts. Deleted members and deleted inviters are excluded. Search filters the weekly inviter name/ID. Run `php tests/weekly_referrals_test.php` for the counting rules.
+
 Upload the updated `api/v1/index.php` and `api/v1/middleware/maintenance.php` to Hostinger. No migration is required: the admin switch saves `maintenance_mode` in `platform_settings`. `/status` exposes only the maintenance boolean. User endpoints return HTTP 503 while enabled; admin access, CSRF, logout, health and authenticated gateway callbacks remain available. User screens check status every 15 seconds and on focus. Run the standalone rules check with `php tests/maintenance_test.php`.
 
 ## Three-level daily referral commissions

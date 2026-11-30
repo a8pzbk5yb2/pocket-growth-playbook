@@ -101,6 +101,7 @@ export type ApiAdminInvestmentsPage = { items: (ApiInvestment & { userId: string
 export type ApiAdminTx = ApiTransaction & { userId: string; userName: string };
 export type ApiAdminTask = { id: string; title: string; category: "Daily" | "Social" | "Special"; reward: number; status: "active" | "paused"; assigned: string; assignedName: string; completions: number; totalUsers: number };
 export type ApiAdminReferrals = {
+  weekly?: { label: string; users: { id: string; name: string; invited: number; active: number; invested: number }[] };
   codes: { id: string; code: string; owner: string; ownerId: string | null; uses: number; maxUses: number | null; status: "active" | "disabled"; expiresAt: string | null }[];
   referrals: { userId: string; userName: string; code: string; referredBy: string; joined: string; status: string }[];
   topReferrers: { id: string; code: string; owner: string; uses: number }[];

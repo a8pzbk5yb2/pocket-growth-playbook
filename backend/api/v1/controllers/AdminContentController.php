@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 /** Phase 5: Admin plans, invitation codes, referrals, and notifications. */
+require_once dirname(__DIR__) . '/services/downline.php';
 
 function plan_input(): array {
   $b = body();
@@ -129,6 +130,7 @@ function admin_referrals(): never {
     'codes' => $codes,
     'referrals' => $referrals,
     'topReferrers' => $top,
+    'weekly' => admin_weekly_referrals($p, $q, time()),
     'stats' => ['total' => $totalReferrals, 'active' => $activeReferrals, 'codes' => count($codes)],
   ]);
 }

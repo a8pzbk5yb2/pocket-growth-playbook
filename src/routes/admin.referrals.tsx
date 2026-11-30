@@ -12,7 +12,7 @@ import { fmtDate, useDemo } from "@/lib/demo-store";
 import { DownlineMembers } from "@/components/pb/downline-members";
 import { DEMO_INVITE_CODES } from "@/lib/demo-data";
 
-export const Route = createFileRoute("/admin/referrals")({ head: () => meta("Referrals", "Invitation codes, referral history and top referrers."), component: Referrals });
+export const Route = createFileRoute("/admin/referrals")({ head: () => meta("Referrals Management", "PowerBank weekly invitations, active referral performance and investment conversions."), component: Referrals });
 function Referrals() {
   const d = useDemo(); const qc = useQueryClient();
   const real = apiConfigured();
@@ -61,6 +61,14 @@ function Referrals() {
   const activeCount = real ? (apiQ.data?.stats.active ?? 0) : demoReferred.filter(u => u.status === "active").length;
 
   return <>
+    {real && <Section title="This Week’s Referral Performance" icon={Users}>
+      <Toolbar><p className="text-sm text-muted-foreground">{apiQ.data?.weekly?.label ?? "Monday–Sunday · IST"}</p><SearchBox value={q} onChange={setQ} placeholder="Search user, ID or code" /></Toolbar>
+      {apiQ.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading weekly referrals…</p>}
+      {apiQ.isError && <p role="alert" className="py-4 text-destructive">{errMessage(apiQ.error)}</p>}
+      {apiQ.data?.weekly && <Table empty={!apiQ.data.weekly.users.length} head={["User", "Invited This Week", "Active Now", "Invested"]}>{apiQ.data.weekly.users.map(u => <tr key={u.id}><td className="px-3 py-3"><span className="flex items-center gap-2"><Avatar name={u.name} size="h-7 w-7" /><span>{u.name}<span className="block text-xs text-muted-foreground">{u.id}</span></span></span></td><td className="px-3 font-semibold">{u.invited}</td><td className="px-3 font-semibold text-primary">{u.active}</td><td className="px-3 font-semibold">{u.invested}</td></tr>)}</Table>}
+      {apiQ.data && !apiQ.data.weekly && <p className="py-4 text-sm text-muted-foreground">Weekly performance is unavailable until the updated API is uploaded.</p>}
+      <p className="mt-3 text-xs text-muted-foreground">Direct invites this week · Active: an unexpired purchased plan · Invested: at least one purchased plan, including completed plans</p>
+    </Section>}
     {real && <Section title="User Downline Performance" icon={Users}>
       <div className="mb-4 grid gap-3 sm:grid-cols-2"><Input aria-label="Search downline owner" placeholder="Search user name, mobile or ID" value={memberSearch} onChange={e => setMemberSearch(e.target.value)} /><select aria-label="Select downline owner" className="h-10 w-full rounded-md border bg-card px-3 text-sm" value={selectedUser} onChange={e => setSelectedUser(e.target.value)}><option value="">Select a user</option>{selectedUser && !usersQ.data?.items.some(u => u.id === selectedUser) && <option value={selectedUser}>{downlineQ.data?.user.name ?? selectedUser}</option>}{usersQ.data?.items.map(u => <option key={u.id} value={u.id}>{u.name} · {u.id}</option>)}</select></div>
       {usersQ.isError && <p role="alert" className="text-sm text-destructive">{errMessage(usersQ.error)}</p>}

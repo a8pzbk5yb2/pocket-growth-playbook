@@ -4,11 +4,20 @@ declare(strict_types=1);
 
 function mxpay_cfg(): array {
   $m = app_config()['mxpay'] ?? [];
-  $key = (string)($m['api_key'] ?? '');
-  if ($key === '' || $key === 'CHANGE_ME') {
+  $rows = platform_settings_raw_map();
+  $key = platform_secret_resolved('mxpay_api_key', $rows)['value'];
+  if ($key === '') {
     fail(500, 'gateway_not_configured', 'MxPay API key is not configured on the server.');
   }
-  return $m;
+  $chid = platform_setting_resolved('mxpay_chid', $rows);
+  $baseUrl = platform_setting_resolved('mxpay_base_url', $rows) ?: 'https://mxpay.one';
+  $webhookToken = platform_secret_resolved('mxpay_webhook_token', $rows)['value'];
+  return array_merge($m, [
+    'api_key' => $key,
+    'chid' => $chid,
+    'base_url' => $baseUrl,
+    'webhook_token' => $webhookToken,
+  ]);
 }
 
 function mxpay_post(string $path, array $params): array {
@@ -81,8 +90,8 @@ function mxpay_create_payout(string $orderId, float $amountInr, array $bank, str
 
 function mxpay_verify_webhook_token(string $token): void {
   $cfg = app_config()['mxpay'] ?? [];
-  $expected = (string)($cfg['webhook_token'] ?? '');
-  if ($expected === '' || $expected === 'CHANGE_ME_RANDOM_HEX' || !hash_equals($expected, $token)) {
+  $expected = platform_secret_resolved('mxpay_webhook_token')['value'];
+  if ($expected === '' || !hash_equals($expected, $token)) {
     fail(403, 'forbidden', 'Invalid webhook token');
   }
   $ips = $cfg['allowed_ips'] ?? [];

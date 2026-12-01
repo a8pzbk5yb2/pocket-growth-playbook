@@ -3,6 +3,8 @@
 return [
   'db' => ['host' => 'localhost', 'port' => 3306, 'name' => 'u000_powerbank', 'user' => 'u000_pbapi', 'pass' => 'CHANGE_ME'],
   'jwt_secret' => 'CHANGE_ME_64_RANDOM_CHARS',      // php -r "echo bin2hex(random_bytes(32));"
+  // Optional dedicated AES-256 key for Admin Settings secrets; if omitted, derived via HKDF from jwt_secret.
+  // 'encryption_key' => 'CHANGE_ME_OPTIONAL_64_RANDOM_CHARS',
   'allowed_origins' => ['https://app.yourdomain.com'],
   // Leave '' when using the app's same-site /api/public/v1 proxy; set '.yourdomain.com' only for direct cross-subdomain cookies.
   'cookie_domain' => '',

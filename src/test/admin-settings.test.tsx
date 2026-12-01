@@ -1,0 +1,119 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import { SettingsPage } from "@/routes/admin.settings";
+
+const getMock = vi.fn();
+const putMock = vi.fn();
+const toastSuccess = vi.fn();
+const toastError = vi.fn();
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => () => ({}),
+}));
+
+vi.mock("@/lib/api", () => ({
+  apiConfigured: () => true,
+  errMessage: (e: unknown, fallback = "Error") => (e instanceof Error ? e.message : fallback),
+  api: {
+    get: (...args: unknown[]) => getMock(...args),
+    put: (...args: unknown[]) => putMock(...args),
+    post: vi.fn(),
+  },
+}));
+
+vi.mock("sonner", () => ({
+  toast: Object.assign(vi.fn(), { success: (...a: unknown[]) => toastSuccess(...a), error: (...a: unknown[]) => toastError(...a) }),
+}));
+
+vi.mock("@/components/panel/ui", () => ({
+  Section: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Table: () => null,
+}));
+
+function renderWithQuery(ui: ReactNode) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("Admin SettingsPage encrypted gateway & SMS controls", () => {
+  it("displays masked encrypted key status and saves new gateway and SMS keys", async () => {
+    const initialResp = {
+      settings: {
+        site_name: "Fruitgo",
+        mxpay_chid: "CH10",
+        mxpay_base_url: "https://mxpay.one",
+        sms_provider: "log",
+        sms_sender_id: "FRUTGO",
+        sms_route: "1",
+      },
+      secrets: {
+        mxpay_api_key: { configured: true, source: "database_encrypted", masked: "••••4321" },
+        mxpay_webhook_token: { configured: false, source: "not_configured", masked: "" },
+        sms_api_key: { configured: true, source: "server_config", masked: "••••1122" },
+      },
+    };
+    const updatedResp = {
+      ...initialResp,
+      settings: { ...initialResp.settings, mxpay_chid: "CH20", sms_provider: "blacksms" },
+      secrets: {
+        ...initialResp.secrets,
+        mxpay_api_key: { configured: true, source: "database_encrypted", masked: "••••9999" },
+        sms_api_key: { configured: true, source: "database_encrypted", masked: "••••8888" },
+      },
+    };
+
+    getMock.mockImplementation((path: string) => {
+      if (path === "/admin/settings") return Promise.resolve(initialResp);
+      return Promise.resolve({ items: [], total: 0, page: 1, perPage: 10 });
+    });
+    putMock.mockResolvedValue(updatedResp);
+
+    renderWithQuery(<SettingsPage />);
+
+    expect(await screen.findByText("Encrypted in DB (••••4321)")).toBeInTheDocument();
+    expect(screen.getByText("From config.php (••••1122)")).toBeInTheDocument();
+
+    const mxKeyInput = document.getElementById("mxpay-api-key") as HTMLInputElement;
+    expect(mxKeyInput).toHaveAttribute("type", "password");
+    expect(mxKeyInput).toHaveAttribute("placeholder", "Leave blank to keep saved key");
+
+    const chidInput = screen.getByPlaceholderText("Enter MXPay channel ID");
+    fireEvent.change(chidInput, { target: { value: "CH20" } });
+    fireEvent.change(document.getElementById("mxpay-api-key") as HTMLInputElement, { target: { value: "new_mxpay_secret_9999" } });
+    fireEvent.click(document.querySelector('button[form="gateway-form"]') as HTMLButtonElement);
+
+    await waitFor(() =>
+      expect(putMock).toHaveBeenCalledWith("/admin/settings", {
+        mxpay_chid: "CH20",
+        mxpay_base_url: "https://mxpay.one",
+        mxpay_api_key: "new_mxpay_secret_9999",
+      }),
+    );
+    await waitFor(() => expect(document.getElementById("mxpay-api-key")).toHaveValue(""));
+
+    fireEvent.change(screen.getByLabelText("SMS Provider"), { target: { value: "blacksms" } });
+    fireEvent.change(document.getElementById("sms-api-key") as HTMLInputElement, { target: { value: "blacksms_live_8888" } });
+    fireEvent.click(document.querySelector('button[form="sms-form"]') as HTMLButtonElement);
+
+    await waitFor(() =>
+      expect(putMock).toHaveBeenCalledWith("/admin/settings", {
+        sms_provider: "blacksms",
+        sms_sender_id: "FRUTGO",
+        sms_route: 1,
+        sms_api_key: "blacksms_live_8888",
+      }),
+    );
+
+    const resetButtons = await screen.findAllByRole("button", { name: /Reset to server default/i });
+    expect(resetButtons).toHaveLength(2);
+    fireEvent.click(resetButtons[0]!);
+    await waitFor(() => expect(putMock).toHaveBeenCalledWith("/admin/settings", { clear_secrets: ["mxpay_api_key"] }));
+  });
+});

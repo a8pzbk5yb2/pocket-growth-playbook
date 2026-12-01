@@ -159,6 +159,12 @@ export type ApiAdminOverview = {
 };
 export type ApiAdminReport = { kind: "Users" | "Referrals" | "Deposits" | "Withdrawals" | "Investments" | "Transactions"; records: { date: string; label: string; amount: number }[]; byMonth: { m: string; v: number }[] };
 export type ApiActivityLog = { id: string; admin: string; action: string; targetType: string | null; targetId: string | null; details: Record<string, unknown> | null; ip: string; date: string };
+export type ApiAdminSecretSource = "database_encrypted" | "server_config" | "not_configured";
+export type ApiAdminSecretMeta = { configured: boolean; source: ApiAdminSecretSource; masked: string };
+export type ApiAdminSettingsResponse = {
+  settings: Record<string, string>;
+  secrets?: Partial<Record<"mxpay_api_key" | "mxpay_webhook_token" | "sms_api_key", ApiAdminSecretMeta>>;
+};
 
 export const errMessage = (e: unknown, fallback = "Something went wrong. Please try again.") => (e instanceof ApiError ? e.message : fallback);
 

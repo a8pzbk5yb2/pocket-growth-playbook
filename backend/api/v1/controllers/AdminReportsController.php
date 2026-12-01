@@ -146,36 +146,110 @@ function admin_activity_logs(): never {
 }
 
 function admin_settings_get(): never {
-  require_admin('viewer');
-  $rows = db()->query('SELECT setting_key, setting_value FROM platform_settings')->fetchAll();
-  $out = [];
-  foreach ($rows as $r) $out[$r['setting_key']] = $r['setting_value'];
-  ok(['settings' => $out]);
+  $a = require_admin('viewer');
+  $payload = platform_settings_response_payload();
+  if (ADMIN_ROLE_RANK[$a['role']] < ADMIN_ROLE_RANK['admin']) {
+    unset($payload['secrets']);
+  }
+  ok($payload);
 }
 
 function admin_settings_update(): never {
   $a = require_admin('admin');
   $b = body();
-  $allowed = ['site_name', 'logo_text', 'support_contact', 'website_url', 'registration_open', 'policy_version', 'maintenance_mode'];
+  $generalText = ['site_name', 'logo_text', 'support_contact', 'website_url', 'policy_version'];
   $v = new V($b);
   $updates = [];
-  foreach ($allowed as $k) {
-    if (!array_key_exists($k, $b)) continue;
-    if ($k === 'registration_open' || $k === 'maintenance_mode') {
-      $val = ($b[$k] === '1' || $b[$k] === true || $b[$k] === 1) ? '1' : '0';
-    } else {
-      $val = $v->str($k, 1, 200, null, "Invalid $k");
-    }
-    $updates[$k] = $val;
-  }
-  $v->done();
-  if (!$updates) fail(422, 'validation', 'No valid settings provided');
+  $plainSecrets = [];
 
-  tx(function (PDO $p) use ($updates, $a) {
-    $st = $p->prepare('INSERT INTO platform_settings (setting_key, setting_value, updated_by_admin_id) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by_admin_id = VALUES(updated_by_admin_id)');
-    foreach ($updates as $k => $val) $st->execute([$k, $val, (int)$a['id']]);
+  foreach (['registration_open', 'maintenance_mode'] as $k) {
+    if (!array_key_exists($k, $b)) continue;
+    $updates[$k] = ($b[$k] === '1' || $b[$k] === true || $b[$k] === 1) ? '1' : '0';
+  }
+  foreach ($generalText as $k) {
+    if (array_key_exists($k, $b)) $updates[$k] = $v->str($k, 1, 200, null, "Invalid $k");
+  }
+  if (array_key_exists('mxpay_chid', $b)) {
+    $updates['mxpay_chid'] = $v->str('mxpay_chid', 1, 120, '/^(?!CHANGE_ME$).+$/', 'Enter a valid Channel ID (chid)');
+  }
+  if (array_key_exists('mxpay_base_url', $b)) {
+    $updates['mxpay_base_url'] = rtrim($v->str('mxpay_base_url', 8, 200, '#^https?://#i', 'Gateway URL must start with http:// or https://'), '/');
+  }
+  if (array_key_exists('sms_provider', $b)) {
+    $updates['sms_provider'] = $v->oneOf('sms_provider', ['log', 'blacksms']);
+  }
+  $clearKeys = [];
+  if (array_key_exists('sms_sender_id', $b)) {
+    $sid = $v->optStr('sms_sender_id', 64, '/^[A-Za-z0-9_-]+$/', 'Sender ID can use letters, numbers, - and _');
+    if ($sid === null) $clearKeys[] = 'sms_sender_id';
+    else $updates['sms_sender_id'] = $sid;
+  }
+  if (array_key_exists('sms_route', $b)) {
+    $rawRoute = is_string($b['sms_route']) && ctype_digit(trim($b['sms_route'])) ? (int)trim($b['sms_route']) : $b['sms_route'];
+    if (!is_int($rawRoute) || $rawRoute < 1 || $rawRoute > 99) {
+      $v->error('sms_route', 'SMS route must be a number from 1 to 99');
+    } else {
+      $updates['sms_route'] = (string)$rawRoute;
+    }
+  }
+
+  foreach (array_keys(PLATFORM_SECRET_SPECS) as $sk) {
+    if (!array_key_exists($sk, $b)) continue;
+    $raw = $b[$sk];
+    if ($raw === null || (is_string($raw) && trim($raw) === '')) continue;
+    $plainSecrets[$sk] = $v->str($sk, 8, 400, '/^(?!CHANGE_ME(?:_RANDOM_HEX)?$).+$/', 'Secret key must be 8 to 400 characters');
+  }
+
+  $clearSecrets = [];
+  if (array_key_exists('clear_secrets', $b)) {
+    if (!is_array($b['clear_secrets'])) {
+      $v->error('clear_secrets', 'clear_secrets must be a list');
+    } else {
+      foreach ($b['clear_secrets'] as $ck) {
+        if (!is_string($ck) || !array_key_exists($ck, PLATFORM_SECRET_SPECS)) {
+          $v->error('clear_secrets', 'Unknown secret key in clear_secrets');
+          break;
+        }
+        if (!array_key_exists($ck, $plainSecrets)) $clearSecrets[] = $ck;
+      }
+      $clearSecrets = array_values(array_unique($clearSecrets));
+    }
+  }
+
+  $existing = platform_settings_raw_map();
+  $effectiveProvider = $updates['sms_provider'] ?? platform_setting_resolved('sms_provider', $existing);
+  if ($effectiveProvider === 'blacksms') {
+    $hasSmsKey = isset($plainSecrets['sms_api_key'])
+      || (!in_array('sms_api_key', $clearSecrets, true) && platform_secret_resolved('sms_api_key', $existing)['configured'])
+      || (in_array('sms_api_key', $clearSecrets, true) && platform_config_fallback('sms_api_key') !== '');
+    $hasSender = isset($updates['sms_sender_id'])
+      || (!in_array('sms_sender_id', $clearKeys, true) && platform_setting_resolved('sms_sender_id', $existing) !== '')
+      || (in_array('sms_sender_id', $clearKeys, true) && platform_config_fallback('sms_sender_id') !== '');
+    if (!$hasSmsKey) $v->error('sms_api_key', 'Enter BlackSMS API key before enabling BlackSMS');
+    if (!$hasSender) $v->error('sms_sender_id', 'Enter BlackSMS Sender ID before enabling BlackSMS');
+  }
+
+  $v->done();
+  $deleteKeys = array_values(array_unique(array_merge($clearKeys, $clearSecrets)));
+  if (!$updates && !$plainSecrets && !$deleteKeys) {
+    fail(422, 'validation', 'No valid settings provided');
+  }
+
+  foreach ($plainSecrets as $sk => $plain) {
+    $updates[$sk] = secret_encrypt($plain, $sk);
+  }
+
+  tx(function (PDO $p) use ($updates, $deleteKeys, $a) {
+    if ($updates) {
+      $st = $p->prepare('INSERT INTO platform_settings (setting_key, setting_value, updated_by_admin_id) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by_admin_id = VALUES(updated_by_admin_id)');
+      foreach ($updates as $k => $val) $st->execute([$k, $val, (int)$a['id']]);
+    }
+    if ($deleteKeys) {
+      $del = $p->prepare('DELETE FROM platform_settings WHERE setting_key = ?');
+      foreach ($deleteKeys as $dk) $del->execute([$dk]);
+    }
   });
-  admin_log($a, 'settings_update', 'platform_settings', null, ['keys' => array_keys($updates)]);
+  admin_log($a, 'settings_update', 'platform_settings', null, ['keys' => array_keys($updates), 'cleared' => $deleteKeys]);
   admin_settings_get();
 }
 

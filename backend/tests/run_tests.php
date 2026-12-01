@@ -246,6 +246,26 @@ assert_ok($logs['status'] === 200 && count($logs['json']['data']['items']) >= 5,
 $settPut = $adm->req('PUT', '/admin/settings', ['site_name' => 'PowerBank Live', 'registration_open' => true]);
 assert_ok($settPut['status'] === 200 && ($settPut['json']['data']['settings']['site_name'] ?? '') === 'PowerBank Live', 'Admin settings updated');
 
+// Encrypted gateway & SMS API key settings (ciphertexts stay in MySQL, never echoed plaintext)
+$secPut = $adm->req('PUT', '/admin/settings', [
+  'mxpay_api_key' => 'mx_db_live_secret_9999',
+  'sms_provider' => 'log',
+  'sms_api_key' => 'bsms_db_secret_7777',
+  'sms_sender_id' => 'FRUTGO',
+  'sms_route' => 1,
+]);
+assert_ok($secPut['status'] === 200, 'Encrypted gateway/SMS settings updated');
+$secGet = $adm->req('GET', '/admin/settings');
+assert_ok(
+  ($secGet['json']['data']['secrets']['mxpay_api_key']['source'] ?? '') === 'database_encrypted'
+  && ($secGet['json']['data']['secrets']['mxpay_api_key']['masked'] ?? '') === '••••9999'
+  && !isset($secGet['json']['data']['settings']['mxpay_api_key'])
+  && !str_contains($secGet['raw'], 'mx_db_live_secret_9999')
+  && !str_contains($secGet['raw'], 'enc:v1:'),
+  'GET /admin/settings returns masked metadata only and never leaks secret plaintext or ciphertext'
+);
+$adm->req('PUT', '/admin/settings', ['clear_secrets' => ['mxpay_api_key', 'sms_api_key']]);
+
 // 12. Real Money + MXPay Deposits, Webhook Idempotency, Referral Bonus, Investments, Tasks & Withdrawals
 assert_ok($adm->req('PUT', "/admin/users/$u1Id", ['status' => 'active'])['status'] === 200, 'Admin unblocked user 1');
 $c1Fresh = new Client();

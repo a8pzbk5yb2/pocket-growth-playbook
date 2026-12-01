@@ -3,7 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/config/app.php';
 require __DIR__ . '/config/database.php';
 require __DIR__ . '/config/cors.php';
-foreach (['response', 'validator', 'jwt'] as $f) require __DIR__ . "/helpers/$f.php";
+foreach (['response', 'validator', 'jwt', 'crypto'] as $f) require __DIR__ . "/helpers/$f.php";
 foreach (['rate_limit', 'auth', 'admin', 'maintenance'] as $f) require __DIR__ . "/middleware/$f.php";
 foreach (glob(__DIR__ . '/services/*.php') ?: [] as $f) require $f;
 foreach (glob(__DIR__ . '/controllers/*Controller.php') ?: [] as $f) require $f;

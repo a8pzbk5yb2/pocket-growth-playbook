@@ -2,18 +2,25 @@
 declare(strict_types=1);
 /** Sends a one-time code. Our server generates, hashes and verifies the code; BlackSMS only delivers it. */
 function send_otp_sms(string $mobile10, string $code): void {
-  $sms = app_config()['sms'] ?? [];
-  if (($sms['provider'] ?? 'log') === 'log') {
+  $rows = platform_settings_raw_map();
+  $provider = platform_setting_resolved('sms_provider', $rows) ?: 'log';
+  if ($provider === 'log') {
     @file_put_contents(dirname(__DIR__) . '/storage/logs/otp-' . gmdate('Y-m-d') . '.log', gmdate('c') . " +91$mobile10 $code\n", FILE_APPEND | LOCK_EX);
     return;
   }
-  if ($sms['provider'] !== 'blacksms') throw new RuntimeException('Unknown SMS provider');
-  $b = $sms['blacksms'] ?? [];
+  if ($provider !== 'blacksms') throw new RuntimeException('Unknown SMS provider');
+  $apiKey = platform_secret_resolved('sms_api_key', $rows)['value'];
+  $senderId = platform_setting_resolved('sms_sender_id', $rows);
+  $route = max(1, (int)platform_setting_resolved('sms_route', $rows));
+  if ($apiKey === '' || $senderId === '') {
+    log_error(new RuntimeException('BlackSMS API key or Sender ID is missing.'));
+    fail(500, 'sms_not_configured', 'BlackSMS API key and Sender ID must be configured in Admin Settings or config.php.');
+  }
   $ch = curl_init('https://blacksms.in/sms');
   curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 10,
-    CURLOPT_POSTFIELDS => json_encode(['sender_id' => $b['sender_id'] ?? '', 'variables_values' => $code, 'numbers' => $mobile10, 'route' => (int)($b['route'] ?? 1)]),
-    CURLOPT_HTTPHEADER => ['Authorization: ' . ($b['api_key'] ?? ''), 'Content-Type: application/json'],
+    CURLOPT_POSTFIELDS => json_encode(['sender_id' => $senderId, 'variables_values' => $code, 'numbers' => $mobile10, 'route' => $route]),
+    CURLOPT_HTTPHEADER => ['Authorization: ' . $apiKey, 'Content-Type: application/json'],
   ]);
   $res = curl_exec($ch); $err = curl_error($ch); curl_close($ch);
   $j = is_string($res) ? json_decode($res, true) : null;

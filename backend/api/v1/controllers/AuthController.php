@@ -88,15 +88,15 @@ function auth_reset_start(): never {
   $mobile = $v->str('mobile', 10, 10, RE_MOBILE, 'Enter a valid 10-digit Indian mobile number');
   $v->done();
   rate_limit('reset_mobile', $mobile, 5, 3600);
-  check_otp_cooldown($mobile, 'reset');
   $s = db()->prepare("SELECT id, status FROM users WHERE country_code = '+91' AND mobile = ? AND deleted_at IS NULL");
   $s->execute([$mobile]); $u = $s->fetch();
-  if ($u && $u['status'] !== 'blocked') {
-    $code = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-    db()->prepare("INSERT INTO otp_verifications (mobile, purpose, code_hash, expires_at) VALUES (?, 'reset', ?, UTC_TIMESTAMP() + INTERVAL ? SECOND)")
-      ->execute([$mobile, otp_hash($mobile, $code), OTP_TTL]);
-    send_otp_sms($mobile, $code);
-  }
+  if (!$u) fail(422, 'account_not_found', 'No account found with this mobile number', ['mobile' => 'No account found with this mobile number']);
+  if ($u['status'] === 'blocked') fail(403, 'blocked', 'This account is blocked. Please contact support.');
+  check_otp_cooldown($mobile, 'reset');
+  $code = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+  db()->prepare("INSERT INTO otp_verifications (mobile, purpose, code_hash, expires_at) VALUES (?, 'reset', ?, UTC_TIMESTAMP() + INTERVAL ? SECOND)")
+    ->execute([$mobile, otp_hash($mobile, $code), OTP_TTL]);
+  send_otp_sms($mobile, $code);
   ok(['resendIn' => OTP_RESEND_SECONDS, 'expiresIn' => OTP_TTL]);
 }
 function auth_reset_verify(): never {

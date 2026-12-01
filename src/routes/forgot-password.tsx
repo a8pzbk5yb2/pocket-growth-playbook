@@ -12,7 +12,7 @@ export const Route = createFileRoute("/forgot-password")({
   component: ForgotPassword,
 });
 
-function ForgotPassword() {
+export function ForgotPassword() {
   const [mobile, setMobile] = useState("");
   const [sent, setSent] = useState(false);
   const [done, setDone] = useState(false);
@@ -63,15 +63,15 @@ function ForgotPassword() {
       <p className="text-sm text-muted-foreground">Your password has been updated.</p>
       <Button asChild className="pb-primary-button"><Link to="/login">Log In</Link></Button>
     </div> : <form noValidate className="space-y-3" onSubmit={e => void submit(e)}>
-      <AuthInput icon={<Phone className="pb-field-icon" />}><span className="pb-country">+91</span><input value={mobile} disabled={sent || busy} onChange={e => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))} inputMode="numeric" autoComplete="tel-national" placeholder="Registered mobile number" aria-label="Mobile Number" /></AuthInput>
+      <AuthInput icon={<Phone className="pb-field-icon" />}><span className="pb-country">+91</span><input value={mobile} disabled={sent || busy} onChange={e => { setMobile(e.target.value.replace(/\D/g, "").slice(0, 10)); setError(""); }} inputMode="numeric" autoComplete="tel-national" placeholder="Registered mobile number" aria-label="Mobile Number" /></AuthInput>
       {sent && <>
-        <p className="px-1 text-xs text-muted-foreground" role="status">If an account exists for +91 {mobile}, an SMS code has been sent.</p>
+        <p className="px-1 text-xs text-muted-foreground" role="status">We sent a 6-digit verification code via SMS to +91 {mobile}.</p>
         <AuthInput icon={<KeyRound className="pb-field-icon" />}><input value={code} disabled={busy} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit SMS code" aria-label="SMS Code" /></AuthInput>
         <AuthInput icon={<Lock className="pb-field-icon" />} toggle={<Eyes show={show} set={setShow} />}><input type={show ? "text" : "password"} disabled={busy} value={password} onChange={e => setPassword(e.target.value)} maxLength={72} autoComplete="new-password" placeholder="New password" aria-label="New Password" /></AuthInput>
         <AuthInput icon={<Lock className="pb-field-icon" />} toggle={<Eyes show={showConfirm} set={setShowConfirm} />}><input type={showConfirm ? "text" : "password"} disabled={busy} value={confirm} onChange={e => setConfirm(e.target.value)} maxLength={72} autoComplete="new-password" placeholder="Confirm new password" aria-label="Confirm Password" /></AuthInput>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button type="button" variant="link" className="h-auto px-1 text-xs" disabled={busy || resendIn > 0} onClick={() => void sendCode()}>{resendIn > 0 ? `Resend in ${resendIn}s` : "Resend code"}</Button>
-          <Button type="button" variant="link" className="h-auto px-1 text-xs" disabled={busy} onClick={() => { setSent(false); setCode(""); setPassword(""); setConfirm(""); setError(""); }}>Change number</Button>
+          <Button type="button" variant="link" className="h-auto px-1 text-xs" disabled={busy} onClick={() => { setSent(false); setCode(""); setPassword(""); setConfirm(""); setError(""); setResendIn(0); }}>Change number</Button>
         </div>
       </>}
       {!apiConfigured() && <p className="text-xs text-muted-foreground">Password recovery is unavailable in demo mode.</p>}

@@ -186,7 +186,9 @@ $cReuse->csrf = $c->csrf;
 $refReuse = $cReuse->req('POST', '/auth/refresh', []);
 assert_ok($refReuse['status'] === 401, 'Refresh token reuse rejected and family revoked');
 
-// 9. Password reset by SMS
+// 9. Password reset by SMS (must verify account exists before sending SMS)
+$rsMissing = $c2->req('POST', '/auth/reset/start', ['mobile' => '9876599999']);
+assert_ok($rsMissing['status'] === 422 && ($rsMissing['json']['error']['code'] ?? '') === 'account_not_found', 'reset/start rejects unregistered mobile before sending SMS');
 $rs = $c2->req('POST', '/auth/reset/start', ['mobile' => '9876500002']);
 assert_ok($rs['status'] === 200, 'reset/start');
 $rOtp = read_latest_otp($logDir, '9876500002');

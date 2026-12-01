@@ -9,11 +9,11 @@ import { useDemo } from "@/lib/demo-store";
 import { api, apiConfigured, errMessage, type ApiUser } from "@/lib/api";
 import { AuthInput, Eyes } from "./signup";
 
-export const Route = createFileRoute("/login")({ head: () => meta("Log In", "Sign in to your PowerBank account."), component: Login });
+export const Route = createFileRoute("/login")({ head: () => meta("Log In", "Sign in to your Fruitgo account."), component: Login });
 function Login() {
   const nav = useNavigate(); const d = useDemo();
   const [mobile, setMobile] = useState(""); const [pw, setPw] = useState(""); const [show, setShow] = useState(false); const [remember, setRemember] = useState(true); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
-  return <AuthLayout title="Welcome Back to PowerBank" subtitle="Sign in to continue earning">
+  return <AuthLayout title="Welcome Back to Fruitgo" subtitle="Freshness you can taste — sign in to continue">
     {!apiConfigured() && <p className="mb-3 flex items-start gap-2 rounded-xl bg-warning/15 p-2.5 text-[11px]"><Info className="h-4 w-4 shrink-0 text-orange" /><span>Simulated sign-in — no real account. Try <b>9876543210</b> / <b>demo123</b>, or sign up.</span></p>}
     <form noValidate className="space-y-3" onSubmit={e => { e.preventDefault();
       if (!/^\d{10}$/.test(mobile) || !pw) { setErr("Enter your 10-digit mobile number and password"); return; }

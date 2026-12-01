@@ -10,7 +10,7 @@ import { inr } from "@/lib/demo-data";
 import { fmtDate, useLookups } from "@/lib/demo-store";
 import { useMe } from "@/lib/use-me";
 
-export const Route = createFileRoute("/investments")({ head: () => meta("My Investments", "Your PowerBank investment records."), component: () => <SignedIn title="My Investments"><P /></SignedIn> });
+export const Route = createFileRoute("/investments")({ head: () => meta("My Investments", "Your Fruitgo investment records."), component: () => <SignedIn title="My Investments"><P /></SignedIn> });
 function P() {
   const { d, me } = useMe(); const L = useLookups(); const real = apiConfigured();
   const q = useQuery({ queryKey: ["me-investments"], queryFn: () => api.get<{ investments: ApiInvestment[] }>("/me/investments"), enabled: real, staleTime: 15_000 });

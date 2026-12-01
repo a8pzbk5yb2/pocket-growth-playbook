@@ -47,7 +47,7 @@ function seed() {
     { id: "T5", title: "Complete Survey", reward: 20, status: "paused", assigned: "all", completedBy: users.slice(0, 3).map(u => u.id) },
   ];
   const notifications: DemoNotification[] = [
-    { id: "N1", title: "Welcome to PowerBank Demo", body: "Explore every screen — all figures are sample data.", to: "all", date: day(2), readBy: [] },
+    { id: "N1", title: "Welcome to Fruitgo Demo", body: "Explore every screen — all figures are sample data.", to: "all", date: day(2), readBy: [] },
     { id: "N2", title: "New sample plan added", body: "Diamond Plan is now visible in the plans list.", to: "all", date: day(1), readBy: [] },
     { id: "N3", title: "Deposit request update", body: "Your demo deposit request DEP5001 is pending review.", to: [me.id], date: day(0), readBy: [] },
   ];

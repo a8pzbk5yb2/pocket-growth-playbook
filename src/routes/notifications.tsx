@@ -9,7 +9,7 @@ import { api, apiConfigured, errMessage, type ApiNotification } from "@/lib/api"
 import { fmtDate, notesFor } from "@/lib/demo-store";
 import { useMe } from "@/lib/use-me";
 
-export const Route = createFileRoute("/notifications")({ head: () => meta("Notifications", "Your PowerBank notifications."), component: () => <SignedIn title="Notifications"><P /></SignedIn> });
+export const Route = createFileRoute("/notifications")({ head: () => meta("Notifications", "Your Fruitgo notifications."), component: () => <SignedIn title="Notifications"><P /></SignedIn> });
 function P() {
   const { d, me } = useMe(); const qc = useQueryClient(); const real = apiConfigured();
   const q = useQuery({ queryKey: ["me-notifications"], queryFn: () => api.get<{ notifications: ApiNotification[] }>("/me/notifications"), enabled: real, staleTime: 30_000 });

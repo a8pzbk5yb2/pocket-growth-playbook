@@ -16,7 +16,7 @@ import { Detail, FilterSelect, SearchBox, Section, Status, Table, money } from "
 import { api, apiConfigured, errMessage, type ApiPlan } from "@/lib/api";
 import { useDemo, type DemoPlan } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/admin/plans")({ head: () => meta("Plans", "Manage the illustrative plan cards shown across PowerBank."), component: Plans });
+export const Route = createFileRoute("/admin/plans")({ head: () => meta("Plans", "Manage the illustrative plan cards shown across Fruitgo."), component: Plans });
 function Plans() {
   const d = useDemo(); const qc = useQueryClient();
   const real = apiConfigured();

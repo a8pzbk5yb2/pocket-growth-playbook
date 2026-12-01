@@ -9,7 +9,7 @@ import { SearchBox, StatCard, Table, Toolbar, money } from "@/components/panel/u
 import { api, apiConfigured, errMessage, type ApiMissingCommissions } from "@/lib/api";
 
 export const Route = createFileRoute("/admin/commission-recovery")({
-  head: () => meta("Missing Commissions", "PowerBank admin view of missed level commissions with one-click wallet credit."),
+  head: () => meta("Missing Commissions", "Fruitgo admin view of missed level commissions with one-click wallet credit."),
   component: MissingCommissions,
 });
 

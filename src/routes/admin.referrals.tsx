@@ -12,7 +12,7 @@ import { fmtDate, useDemo } from "@/lib/demo-store";
 import { DownlineMembers } from "@/components/pb/downline-members";
 import { DEMO_INVITE_CODES } from "@/lib/demo-data";
 
-export const Route = createFileRoute("/admin/referrals")({ head: () => meta("Referrals Management", "PowerBank weekly invitations, active referral performance and investment conversions."), component: Referrals });
+export const Route = createFileRoute("/admin/referrals")({ head: () => meta("Referrals Management", "Fruitgo weekly invitations, active referral performance and investment conversions."), component: Referrals });
 function Referrals() {
   const d = useDemo(); const qc = useQueryClient();
   const real = apiConfigured();
@@ -26,7 +26,7 @@ function Referrals() {
   const apiQ = useQuery({ queryKey: ["admin-referrals", dq], queryFn: () => api.get<ApiAdminReferrals>(`/admin/referrals?q=${encodeURIComponent(dq.trim())}`), enabled: real, staleTime: 20_000 });
 
   const demoReferred = d.users.filter(u => u.invite).reverse();
-  const owner = (code: string) => d.users.find(u => u.inviteCode === code)?.name ?? "PowerBank (system)";
+  const owner = (code: string) => d.users.find(u => u.inviteCode === code)?.name ?? "Fruitgo (system)";
   const demoCodes = DEMO_INVITE_CODES.map(c => ({ id: c, code: c, owner: owner(c), uses: d.users.filter(u => u.invite === c).length, maxUses: null as number | null, status: "active" as const }));
   const demoRows = demoReferred.filter(u => [u.name, u.invite ?? ""].some(x => x.toLowerCase().includes(q.toLowerCase()))).map(u => ({ userId: u.id, userName: u.name, code: u.invite ?? "", referredBy: owner(u.invite ?? ""), joined: u.joined, status: u.status }));
 

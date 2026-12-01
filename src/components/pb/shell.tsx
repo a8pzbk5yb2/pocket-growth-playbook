@@ -1,11 +1,23 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, Home, Gem, ListChecks, Users, Wallet, User, Zap } from "lucide-react";
+import { ChevronLeft, Home, Gem, ListChecks, Users, Wallet, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import emptyImage from "@/assets/powerbank-empty.webp.asset.json";
 
+function FruitgoMark() {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <circle cx="18" cy="18" r="17" fill="oklch(1 0 0 / 0.96)" />
+      <path d="M18.5 10.5c1.8-2.6 4.8-3.8 7-3.2-.2 2.4-2 4.9-4.8 5.2-.9.1-1.6-.4-2.2-2Z" fill="#63AB52" />
+      <path d="M18 11.5c.3-2 .9-3.6 2-4.6" stroke="#0A2803" strokeWidth="1.9" strokeLinecap="round" />
+      <path d="M18 12.8c-1.8-.9-4.5-.8-6.4.9-2.8 2.5-2.9 7.6-.8 11.4 1.4 2.5 3.6 3.9 5.3 3.4.9-.3 1.4-.5 1.9-.5s1 .2 1.9.5c1.7.5 3.9-.9 5.3-3.4 2.1-3.8 2-8.9-.8-11.4-1.9-1.7-4.6-1.8-6.4-.9Z" fill="#5B8C51" stroke="#0A2803" strokeWidth="1.3" />
+      <path d="M13 17.5c.4-1.3 1.2-2.2 2.2-2.6" stroke="#EDDD5E" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function Logo({ className = "" }: { className?: string }) {
-  return <div className={`pb-logo ${className}`}><Zap aria-hidden="true" /><span>Power<span className="text-lime">Bank</span></span></div>;
+  return <div className={`pb-logo ${className}`}><FruitgoMark /><span>Fruit<span className="text-lime">go</span></span></div>;
 }
 
 const tabs = [
@@ -29,7 +41,7 @@ export function PageBar({ title, backTo = "/" }: { title: string; backTo?: "/" |
 
 export function GreenHeader({ title, subtitle, image, back, pageTitle, children }: { title?: string; subtitle?: string; image?: string; back?: boolean; pageTitle?: string; children?: ReactNode }) {
   return <header className={`pb-green-header ${back ? "pb-art-header" : ""}`}>
-    <PageBar title={pageTitle ?? title ?? "PowerBank"} backTo={back ? "/wallet" : "/"} />
+    <PageBar title={pageTitle ?? title ?? "Fruitgo"} backTo={back ? "/wallet" : "/"} />
     {back ? image && <img className="pb-large-art" src={image} alt="" /> : <div className="pb-feature-banner">
       <div>{title && <h2>{title}</h2>}{subtitle && <p>{subtitle}</p>}</div>
       {image && <img src={image} alt="" />}
@@ -51,7 +63,7 @@ export function Pills<T extends string>({ items, value, onChange }: { items: rea
 }
 
 export const meta = (title: string, description: string) => ({ meta: [
-  { title: `${title} | PowerBank` }, { name: "description", content: description },
-  { property: "og:title", content: `${title} | PowerBank` }, { property: "og:description", content: description },
+  { title: `${title} | Fruitgo` }, { name: "description", content: description },
+  { property: "og:title", content: `${title} | Fruitgo` }, { property: "og:description", content: description },
   { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
 ] });

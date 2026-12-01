@@ -9,7 +9,7 @@ import { inr } from "@/lib/demo-data";
 import { fmtDate } from "@/lib/demo-store";
 import { useMe } from "@/lib/use-me";
 
-export const Route = createFileRoute("/history")({ head: () => meta("Transaction History", "All your PowerBank wallet transactions."), component: () => <SignedIn title="Transaction History"><P /></SignedIn> });
+export const Route = createFileRoute("/history")({ head: () => meta("Transaction History", "All your Fruitgo wallet transactions."), component: () => <SignedIn title="Transaction History"><P /></SignedIn> });
 const tabs = ["All", "Deposit", "Withdrawal", "Investment", "Daily Earning", "Referral"] as const;
 function P() {
   const { d, me } = useMe(); const real = apiConfigured();

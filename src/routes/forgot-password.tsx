@@ -8,7 +8,7 @@ import { api, apiConfigured, errMessage } from "@/lib/api";
 import { AuthInput, Eyes } from "./signup";
 
 export const Route = createFileRoute("/forgot-password")({
-  head: () => meta("Forgot Password", "Recover your PowerBank account with mobile SMS verification and set a new password."),
+  head: () => meta("Forgot Password", "Recover your Fruitgo account with mobile SMS verification and set a new password."),
   component: ForgotPassword,
 });
 

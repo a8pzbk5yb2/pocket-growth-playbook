@@ -97,7 +97,7 @@ function admin_user_get(string $publicId): never {
   ok([
     'user' => admin_user_row($u) + [
       'invitedWith' => $inv ? $inv['code'] : null,
-      'referredBy' => $inv ? ($inv['referrer_name'] ?? 'PowerBank') : null,
+      'referredBy' => $inv ? ($inv['referrer_name'] ?? 'Fruitgo') : null,
       'referralCount' => (int)$rc->fetchColumn(),
       'wallet' => wallet_out($wallet),
       'transactions' => $txs,

@@ -9,7 +9,7 @@ import { ApiError, api, apiConfigured, type ApiDashboard } from "@/lib/api";
 import { inr, user } from "@/lib/demo-data";
 import { fmtDate } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/")({ head: () => meta("Home", "Your PowerBank balance, earnings and quick actions."), component: Home });
+export const Route = createFileRoute("/")({ head: () => meta("Home", "Your Fruitgo balance, earnings and quick actions."), component: Home });
 function Home() {
   const real = apiConfigured();
   const q = useQuery({ queryKey: ["me-dashboard"], queryFn: () => api.get<ApiDashboard>("/me/dashboard"), enabled: real, retry: false, staleTime: 30_000 });
@@ -37,7 +37,7 @@ function Home() {
           <Button variant="ghost" size="icon" aria-label="Notifications" className="text-primary-foreground hover:bg-primary-foreground/10"><Bell /></Button>
         )}
       </div>
-      <h1>{guest ? <>Welcome to<br />PowerBank 👋</> : <>Welcome back,<br />{displayName} 👋</>}</h1>
+      <h1>{guest ? <>Welcome to<br />Fruitgo 👋</> : <>Welcome back,<br />{displayName} 👋</>}</h1>
     </header>
     <main className="pb-content relative -mt-11">
       <div className="pb-balance"><p className="pb-balance-label">Available Balance</p><p className="pb-balance-value">{inr(avail)}</p><img src={walletImg.url} alt="Wallet and gold coins" /></div>

@@ -60,7 +60,7 @@ function Overview() {
 
   return <>
     <div className="relative overflow-hidden rounded-2xl bg-banner-gradient p-6 text-primary-foreground shadow-soft">
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-2xl font-extrabold md:text-3xl">Good Morning, Admin 👋</h2><p className="mt-1 text-primary-foreground/90">{real ? "Live MySQL users, MXPay deposits, payouts, investments and activity logs." : "Here's what's happening with your PowerBank platform today."}</p></div>
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-2xl font-extrabold md:text-3xl">Good Morning, Admin 👋</h2><p className="mt-1 text-primary-foreground/90">{real ? "Live MySQL users, MXPay deposits, payouts, investments and activity logs." : "Here's what's happening with your Fruitgo platform today."}</p></div>
         <div className="flex items-center gap-3 md:mr-40"><CalendarDays className="h-8 w-8" /><div><p className="font-bold">{new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p><p className="text-sm text-primary-foreground/80">{new Date().toLocaleDateString("en-IN", { weekday: "long" })}</p></div></div></div>
       <img src={growth.url} alt="" className="absolute -bottom-4 right-2 hidden h-36 md:block" />
     </div>

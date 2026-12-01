@@ -137,7 +137,7 @@ function admin_referrals(): never {
   $codes = array_map(fn($c) => [
     'id' => (string)$c['id'],
     'code' => $c['code'],
-    'owner' => $c['owner_name'] ?? 'PowerBank (system)',
+    'owner' => $c['owner_name'] ?? 'Fruitgo (system)',
     'ownerId' => $c['owner_public_id'],
     'uses' => (int)$c['uses'],
     'maxUses' => $c['max_uses'] !== null ? (int)$c['max_uses'] : null,
@@ -163,7 +163,7 @@ function admin_referrals(): never {
     'userId' => $r['public_id'],
     'userName' => $r['full_name'],
     'code' => $r['code'],
-    'referredBy' => $r['referrer_name'] ?? 'PowerBank (system)',
+    'referredBy' => $r['referrer_name'] ?? 'Fruitgo (system)',
     'joined' => iso_utc($r['created_at']),
     'status' => $r['status'],
   ], $rs->fetchAll());

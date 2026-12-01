@@ -12,7 +12,7 @@ import { Section, Status, Table, usePaged } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, type ApiAdminNotification, type ApiAdminUsersPage } from "@/lib/api";
 import { fmtDate, useDemo } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/admin/notifications")({ head: () => meta("Notifications", "Send notifications to PowerBank users."), component: Notes });
+export const Route = createFileRoute("/admin/notifications")({ head: () => meta("Notifications", "Send notifications to Fruitgo users."), component: Notes });
 function Notes() {
   const d = useDemo(); const qc = useQueryClient();
   const real = apiConfigured();

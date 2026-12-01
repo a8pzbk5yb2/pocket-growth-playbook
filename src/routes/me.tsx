@@ -12,7 +12,7 @@ import { ApiError, api, apiConfigured, type ApiBankAccount, type ApiDashboard, t
 import { inr, user } from "@/lib/demo-data";
 import { useDemo } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/me")({ head: () => meta("Profile", "Your PowerBank profile, earnings and account settings."), component: Me });
+export const Route = createFileRoute("/me")({ head: () => meta("Profile", "Your Fruitgo profile, earnings and account settings."), component: Me });
 const demoMenu = [{ l: "My Investments", i: Briefcase }, { l: "Bank/UPI Details", i: Landmark }, { l: "Contact Support", i: Headphones }, { l: "Change Password", i: KeyRound }];
 
 function Me() {
@@ -46,7 +46,7 @@ function Me() {
     {unauth ? (
       <main className="pb-content pt-6">
         <div className="rounded-2xl bg-card p-6 text-center shadow-card">
-          <h1 className="text-lg font-bold">Sign in to PowerBank</h1>
+          <h1 className="text-lg font-bold">Sign in to Fruitgo</h1>
           <p className="mt-1 text-sm text-muted-foreground">View your wallet, bank details, referrals, and investments.</p>
           <div className="mt-4 flex justify-center gap-3">
             <Button asChild className="rounded-full"><Link to="/login">Log In</Link></Button>

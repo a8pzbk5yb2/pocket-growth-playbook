@@ -23,7 +23,7 @@ export function MaintenanceGate({ children }: { children: ReactNode }) {
     <main className="flex min-h-[65vh] flex-col items-center justify-center gap-5 px-6 text-center">
       <Wrench className="h-14 w-14 text-primary" aria-hidden="true" />
       <h1 className="text-2xl font-bold">Under Maintenance</h1>
-      <p className="max-w-sm text-sm text-muted-foreground">PowerBank is temporarily unavailable. Please check back shortly.</p>
+      <p className="max-w-sm text-sm text-muted-foreground">Fruitgo is temporarily unavailable. Please check back shortly.</p>
       <Button disabled={status.isFetching} onClick={() => void status.refetch()}><RefreshCw className="h-4 w-4" />Check again</Button>
     </main>
   </MobileShell>;

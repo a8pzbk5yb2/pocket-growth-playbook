@@ -18,6 +18,6 @@ function require_not_maintenance(string $path): void {
   if (!maintenance_exempt($path) && maintenance_enabled()) {
     header('Retry-After: 60');
     header('Cache-Control: no-store');
-    fail(503, 'maintenance', 'PowerBank is temporarily under maintenance. Please try again later.');
+    fail(503, 'maintenance', 'Fruitgo is temporarily under maintenance. Please try again later.');
   }
 }

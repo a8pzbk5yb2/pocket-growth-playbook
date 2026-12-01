@@ -10,7 +10,7 @@ import { GreenHeader, MobileShell, meta } from "@/components/pb/shell";
 import { ApiError, api, apiConfigured, errMessage, invalidateMoneyQueries, type ApiBankAccount, type ApiDeposit, type ApiTransaction, type ApiWallet } from "@/lib/api";
 import { inr } from "@/lib/demo-data";
 
-export const Route = createFileRoute("/deposit")({ head: () => meta("Deposit Funds", "Choose a payment method to add funds to PowerBank."), component: Deposit });
+export const Route = createFileRoute("/deposit")({ head: () => meta("Deposit Funds", "Choose a payment method to add funds to Fruitgo."), component: Deposit });
 const methods = [{ id: "upi", l: "UPI", d: "Google Pay / PhonePe / Paytm", i: Smartphone }, { id: "bank", l: "Bank Transfer", d: "NEFT / IMPS / RTGS", i: Landmark }, { id: "card", l: "Debit / Credit Card", d: "Visa, Mastercard, RuPay", i: CreditCard }, { id: "wallet", l: "Wallet", d: "Pay from other wallets", i: Wallet }];
 
 function Deposit() {
@@ -43,7 +43,7 @@ function Deposit() {
 
   return <MobileShell nav={false}><GreenHeader back title="Deposit Funds" image={rupeeImg.url} /><main className="pb-money-content">
     {unauth ? (
-      <div className="rounded-2xl bg-card p-6 text-center shadow-card"><p className="text-sm text-muted-foreground">Log in to deposit funds to your PowerBank wallet.</p><Button asChild className="mt-3 rounded-full"><Link to="/login">Log In</Link></Button></div>
+      <div className="rounded-2xl bg-card p-6 text-center shadow-card"><p className="text-sm text-muted-foreground">Log in to deposit funds to your Fruitgo wallet.</p><Button asChild className="mt-3 rounded-full"><Link to="/login">Log In</Link></Button></div>
     ) : (
       <>
         {real && <>

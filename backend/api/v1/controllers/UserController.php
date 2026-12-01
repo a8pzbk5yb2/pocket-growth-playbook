@@ -198,7 +198,7 @@ function user_referrals(): never {
     'membersByLevel' => $counts,
     'downline' => $downline,
     'teamIncome' => paise_to_inr($bonusPaise + $commissionPaise),
-    'invitedBy' => $invRow ? ['code' => $invRow['code'], 'name' => $invRow['referrer_name'] ?? 'PowerBank'] : null,
+    'invitedBy' => $invRow ? ['code' => $invRow['code'], 'name' => $invRow['referrer_name'] ?? 'Fruitgo'] : null,
     'bonusEarned' => paise_to_inr($bonusPaise),
     'referrals' => $list,
   ]);

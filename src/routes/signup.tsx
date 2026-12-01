@@ -8,7 +8,7 @@ import { signupErrors, type SignupInput } from "@/lib/demo-data";
 import { useDemo } from "@/lib/demo-store";
 import { api, ApiError, apiConfigured, type ApiUser } from "@/lib/api";
 
-export const Route = createFileRoute("/signup")({ head: () => meta("Sign Up", "Create your PowerBank demo account and start your journey."), component: Signup });
+export const Route = createFileRoute("/signup")({ head: () => meta("Sign Up", "Create your Fruitgo account and start your journey."), component: Signup });
 
 export function AuthInput({ icon, error, children, toggle }: { icon: ReactNode; error?: string | undefined; children: ReactNode; toggle?: ReactNode }) {
   return <div><label className={`pb-field ${error ? "!border-destructive" : ""}`}>{icon}{children}{toggle}</label>{error && <p className="mt-1 pl-3 text-[11px] font-medium text-destructive">{error}</p>}</div>;
@@ -28,7 +28,7 @@ function Signup() {
   const verify = async () => { if (!/^\d{6}$/.test(code)) { setErr({ ...err, code: "Enter the 6-digit code" } as typeof err); return; } setBusy(true);
     try { const r = await api.post<{ user: ApiUser }>("/auth/register/verify", { ...payload(), code }); d.setApiUser(r.user); toast.success(`Welcome, ${r.user.name}! Your account is ready.`); nav({ to: "/" }); } catch (e) { showApiError(e); } finally { setBusy(false); } };
   const set = (k: keyof SignupInput) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: k === "mobile" ? e.target.value.replace(/\D/g, "").slice(0, 10) : e.target.value });
-  return <AuthLayout title="Create Your PowerBank Account" subtitle="Join today and start your investment journey.">
+  return <AuthLayout title="Create Your Fruitgo Account" subtitle="Freshness meets growth — join today.">
     <form noValidate className="space-y-3" onSubmit={e => { e.preventDefault(); if (real && otpSent) { void verify(); return; }
       const er = signupErrors(v, real ? [] : d.users.map(u => u.mobile), !real); setErr(er);
       if (Object.keys(er).length) { toast.error("Please fix the highlighted fields"); return; }

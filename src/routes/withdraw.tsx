@@ -11,7 +11,7 @@ import { AddBankDialog } from "@/components/panel/bank-accounts";
 import { ApiError, api, apiConfigured, errMessage, invalidateMoneyQueries, type ApiBankAccount, type ApiTransaction, type ApiWallet, type ApiWithdrawal } from "@/lib/api";
 import { inr, user, withdrawError } from "@/lib/demo-data";
 
-export const Route = createFileRoute("/withdraw")({ head: () => meta("Withdraw Funds", "Request a withdrawal from your PowerBank balance."), component: Withdraw });
+export const Route = createFileRoute("/withdraw")({ head: () => meta("Withdraw Funds", "Request a withdrawal from your Fruitgo balance."), component: Withdraw });
 function Withdraw() {
   const real = apiConfigured();
   const nav = useNavigate();

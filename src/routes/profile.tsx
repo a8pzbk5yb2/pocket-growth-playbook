@@ -13,7 +13,7 @@ import { BankAccountsManager } from "@/components/panel/bank-accounts";
 import { Avatar, Section, Status } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, type ApiBankAccount, type ApiDashboard, type ApiTransaction, type ApiUser, type ApiWallet } from "@/lib/api";
 import { useMe } from "@/lib/use-me";
-export const Route = createFileRoute("/profile")({ head: () => meta("My Profile", "Edit your PowerBank profile and preferences."), component: () => <SignedIn title="Profile & Password"><P /></SignedIn> });
+export const Route = createFileRoute("/profile")({ head: () => meta("My Profile", "Edit your Fruitgo profile and preferences."), component: () => <SignedIn title="Profile & Password"><P /></SignedIn> });
 function P() {
   const { d, me } = useMe(); const qc = useQueryClient();
   const real = apiConfigured();

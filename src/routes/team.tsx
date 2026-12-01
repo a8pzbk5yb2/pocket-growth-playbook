@@ -11,7 +11,7 @@ import { ApiError, api, apiConfigured, type ApiReferrals } from "@/lib/api";
 import { inr, user } from "@/lib/demo-data";
 import { fmtDate } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/team")({ head: () => meta("My Team", "Track your PowerBank team and invite friends for a bonus."), component: Team });
+export const Route = createFileRoute("/team")({ head: () => meta("My Team", "Track your Fruitgo team and invite friends for a bonus."), component: Team });
 const benefits = ["Earn ₹50 bonus when a friend deposits or invests", "Track active team members", "Grow team income over time", "Instant withdrawable referral rewards"];
 function Team() {
   const real = apiConfigured();

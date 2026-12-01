@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { api, apiConfigured, errMessage, type ApiAdmin, type ApiAdminOverview } from "@/lib/api";
 import { useDemo } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/admin")({ head: () => meta("Admin Panel", "PowerBank admin panel."), component: AdminLayout });
+export const Route = createFileRoute("/admin")({ head: () => meta("Admin Panel", "Fruitgo admin panel."), component: AdminLayout });
 const items: NavItem[] = [
   { to: "/admin", label: "Overview", icon: House, exact: true, fill: true }, { to: "/admin/users", label: "Users", icon: UserRound, fill: true },
   { to: "/admin/investments", label: "Investments", icon: ChartNoAxesCombined }, { to: "/admin/plans", label: "Plans", icon: ListChecks },

@@ -14,7 +14,7 @@ import { Section, Table } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, type ApiActivityLog } from "@/lib/api";
 import { fmtDate } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/admin/settings")({ head: () => meta("Settings", "PowerBank platform settings and activity logs."), component: SettingsPage });
+export const Route = createFileRoute("/admin/settings")({ head: () => meta("Settings", "Fruitgo platform settings and activity logs."), component: SettingsPage });
 
 function SettingsPage() {
   const qc = useQueryClient(); const real = apiConfigured();
@@ -22,10 +22,10 @@ function SettingsPage() {
   const settQ = useQuery({ queryKey: ["admin-settings"], queryFn: () => api.get<{ settings: Record<string, string> }>("/admin/settings"), enabled: real, staleTime: 30_000 });
   const logsQ = useQuery({ queryKey: ["admin-activity-logs", logPage], queryFn: () => api.get<{ items: ApiActivityLog[]; total: number; page: number; perPage: number }>(`/admin/activity-logs?page=${logPage}&perPage=10`), enabled: real, staleTime: 15_000 });
 
-  const [siteName, setSiteName] = useState("PowerBank");
-  const [logoText, setLogoText] = useState("⚡ PowerBank");
-  const [supportContact, setSupportContact] = useState("support@powerbank.example");
-  const [websiteUrl, setWebsiteUrl] = useState("https://powerbank.example");
+  const [siteName, setSiteName] = useState("Fruitgo");
+  const [logoText, setLogoText] = useState("Fruitgo");
+  const [supportContact, setSupportContact] = useState("support@fruitgo.in");
+  const [websiteUrl, setWebsiteUrl] = useState("https://fruitgo.in");
   const [policyVersion, setPolicyVersion] = useState("2026-11");
   const [regOpen, setRegOpen] = useState(true);
   const [maint, setMaint] = useState(false);

@@ -13,7 +13,7 @@ import { Demo, Section, Status, Table, money } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, invalidateAdminMoneyQueries, type ApiAdminTask, type ApiAdminUsersPage } from "@/lib/api";
 import { useDemo } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/admin/tasks")({ head: () => meta("Tasks", "Create and track PowerBank tasks."), component: Tasks });
+export const Route = createFileRoute("/admin/tasks")({ head: () => meta("Tasks", "Create and track Fruitgo tasks."), component: Tasks });
 type TaskRow = { id?: string; title: string; category: "Daily" | "Social" | "Special"; reward: number; status: "active" | "paused"; assigned: string; assignedName: string; completions: number; totalUsers: number };
 
 function Tasks() {

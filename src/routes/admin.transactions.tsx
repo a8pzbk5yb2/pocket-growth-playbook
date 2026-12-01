@@ -9,7 +9,7 @@ import { Avatar, DateRange, Demo, Detail, ExportBtn, FilterSelect, SearchBox, Se
 import { api, apiConfigured, type ApiAdminTx } from "@/lib/api";
 import { downloadCsv, fmtDate, useDemo, useLookups } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/admin/transactions")({ head: () => meta("Transactions", "Search and export PowerBank transaction records."), component: Tx });
+export const Route = createFileRoute("/admin/transactions")({ head: () => meta("Transactions", "Search and export Fruitgo transaction records."), component: Tx });
 const REAL_TYPES = ["Deposit", "Withdrawal", "Investment", "Daily Earning", "Task Reward", "Referral Bonus", "Refund", "Adjustment"];
 const DEMO_TYPES = ["Deposit", "Withdrawal", "Investment", "Refund", "Other"];
 
@@ -29,7 +29,7 @@ function Tx() {
   const rows = useMemo(() => all.filter(t => (type === "all" || t.type === type) && (st === "all" || t.status === st) && inRange(t.date, from, to) && [t.id, t.ref, t.userName].some(x => x.toLowerCase().includes(q.toLowerCase()))), [all, q, type, st, from, to]);
   const { slice, pager } = usePaged(rows, 10);
 
-  return <Section title="All Transactions" icon={ArrowLeftRight} action={<ExportBtn onClick={() => downloadCsv(`powerbank-transactions${real ? "" : "-demo"}.csv`, rows.map(t => ({ id: t.id, user: t.userName, type: t.type, amount: t.amount, reference: t.ref, status: t.status, date: fmtDate(t.date, true) })))} />}>
+  return <Section title="All Transactions" icon={ArrowLeftRight} action={<ExportBtn onClick={() => downloadCsv(`fruitgo-transactions${real ? "" : "-demo"}.csv`, rows.map(t => ({ id: t.id, user: t.userName, type: t.type, amount: t.amount, reference: t.ref, status: t.status, date: fmtDate(t.date, true) })))} />}>
     <Toolbar><SearchBox value={q} onChange={setQ} placeholder="Search ID, reference or user" /><FilterSelect label="Types" value={type} onChange={setType} options={real ? REAL_TYPES : DEMO_TYPES} /><FilterSelect label="Status" value={st} onChange={setSt} options={["success", "pending", "failed"]} /><DateRange from={from} to={to} onFrom={setFrom} onTo={setTo} /></Toolbar>
     {real && apiQ.isLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading transactions…</p> : <>
       <Table empty={!rows.length} head={["Transaction ID", "User", "Type", "Amount", "Reference ID", "Status", "Date", ""]}>{slice.map(t => <tr key={t.id} className="hover:bg-muted/40"><td className="px-3 py-2.5 font-medium">{t.id}<Demo /></td><td className="px-3"><span className="flex items-center gap-2"><Avatar name={t.userName} size="h-7 w-7" />{t.userName}</span></td><td className="px-3">{t.type}</td><td className="px-3 font-semibold">{t.direction ? (t.direction === "credit" ? "+" : "-") : ""}{money(t.amount)}</td><td className="px-3 text-muted-foreground">{t.ref}</td><td className="px-3"><Status s={t.status} /></td><td className="px-3 whitespace-nowrap">{fmtDate(t.date, true)}</td><td className="px-3"><Button size="sm" variant="ghost" onClick={() => setSel(t)}><Eye />Details</Button></td></tr>)}</Table>{pager}

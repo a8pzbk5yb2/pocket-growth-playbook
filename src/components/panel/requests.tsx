@@ -104,7 +104,7 @@ export function RequestsPage({ kind }: { kind: "deposit" | "withdrawal" }) {
 
   return <>
     <div className="grid gap-4 sm:grid-cols-3">{statCards.map(s => <StatCard key={s.label} icon={s.icon} color={s.color} label={s.label} value={s.value} />)}</div>
-    <Section title={`${label} Requests`} action={<ExportBtn onClick={() => downloadCsv(`powerbank-${kind}s${real ? "" : "-demo"}.csv`, rows.map(r => ({ id: r.id, user: r.userName, amount: r.amount, method: r.method, status: r.status, date: fmtDate(r.date, true) })))} />}>
+    <Section title={`${label} Requests`} action={<ExportBtn onClick={() => downloadCsv(`fruitgo-${kind}s${real ? "" : "-demo"}.csv`, rows.map(r => ({ id: r.id, user: r.userName, amount: r.amount, method: r.method, status: r.status, date: fmtDate(r.date, true) })))} />}>
       <Toolbar><SearchBox value={q} onChange={setQ} placeholder="Search ID, user or method" /><FilterSelect label="Status" value={st} onChange={setSt} options={statusOpts} /></Toolbar>
       {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading {label.toLowerCase()}s…</p> : <>
         <Table empty={!rows.length} head={["Request ID", "User", "Amount", kind === "deposit" ? "Method / Ref" : "Bank Destination", "Date", "Status", "Actions"]}>{slice.map(r => <tr key={r.id} className="hover:bg-muted/40">

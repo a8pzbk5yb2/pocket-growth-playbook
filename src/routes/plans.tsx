@@ -15,7 +15,7 @@ import { ApiError, api, apiConfigured, errMessage, invalidateMoneyQueries, type 
 import { inr, plans as demoPlans } from "@/lib/demo-data";
 import { canPurchasePlan } from "@/lib/plan-purchase";
 
-export const Route = createFileRoute("/plans")({ head: () => meta("Plans", "Compare PowerBank Basic, Silver, Gold and Diamond plans."), component: Plans });
+export const Route = createFileRoute("/plans")({ head: () => meta("Plans", "Compare Fruitgo Basic, Silver, Gold and Diamond plans."), component: Plans });
 const artwork = { zap: basicImg.url, star: silverImg.url, crown: goldImg.url, gem: diamondImg.url };
 const filters = ["All Plans", "Popular", "Premium"] as const;
 
@@ -41,7 +41,7 @@ function Plans() {
         id: p.id, name: p.name, description: p.description, price: p.price, daily: p.daily, duration: p.duration, icon: p.icon, imageUrl: p.imageUrl ?? null,
         tag: p.price >= 1000 ? "premium" : p.price >= 500 ? "popular" : "all",
       }))
-    : demoPlans.map((p, idx) => ({ ...p, id: String(idx + 1), imageUrl: null, description: "Daily investment rewards credited to your PowerBank wallet.", duration: 30 }));
+    : demoPlans.map((p, idx) => ({ ...p, id: String(idx + 1), imageUrl: null, description: "Daily investment rewards credited to your Fruitgo wallet.", duration: 30 }));
 
   const list = allPlans.filter(p => f === "All Plans" || p.tag === f.toLowerCase());
 
@@ -88,7 +88,7 @@ function Plans() {
       <div className="mx-auto mb-1 h-1 w-12 rounded-full bg-border" />
       {activated ? <div className="space-y-4 py-4 text-center" role="status">
         <CheckCircle2 className="mx-auto size-14 text-primary" /><DialogTitle>Plan Activated</DialogTitle>
-        <DialogDescription>{activated.planName} is active. {inr(activated.amount)} was deducted from your PowerBank Wallet. Your first daily reward is due after 24 hours.</DialogDescription>
+        <DialogDescription>{activated.planName} is active. {inr(activated.amount)} was deducted from your Fruitgo Wallet. Your first daily reward is due after 24 hours.</DialogDescription>
         <Button asChild className="pb-primary-button"><Link to="/investments">My Investments<ChevronRight /></Link></Button>
       </div> : <>
         <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-3">
@@ -99,14 +99,14 @@ function Plans() {
         <section className="border-y border-border py-3"><h3 className="mb-2 flex items-center gap-2 text-sm font-bold"><ShieldCheck className="size-5 text-primary" />Plan Benefits</h3>
           <ul className="space-y-2 text-xs">{[`${inr(confirmPlan.daily)} daily reward for ${confirmPlan.duration} days`, "Rewards credited to your withdrawable wallet", "First reward after 24 hours", "Track your earnings in My Investments"].map(text => <li key={text} className="flex items-start gap-2"><CheckCircle2 className="size-4 shrink-0 text-primary" /><span>{text}</span></li>)}</ul>
         </section>
-        <div className="flex items-center gap-3 rounded-xl bg-secondary p-3"><Wallet className="size-7 shrink-0 text-primary" /><div className="text-xs"><p>Payment Method</p><p className="font-bold">PowerBank Wallet</p></div></div>
+        <div className="flex items-center gap-3 rounded-xl bg-secondary p-3"><Wallet className="size-7 shrink-0 text-primary" /><div className="text-xs"><p>Payment Method</p><p className="font-bold">Fruitgo Wallet</p></div></div>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <div className="min-w-0"><p className="text-[11px] text-muted-foreground">Available Wallet Balance</p><p className="break-words text-xl font-extrabold text-primary-deep">{!real ? inr(0) : walletQuery.isFetching ? "Checking…" : walletQuery.isError ? "Unavailable" : wallet ? inr(wallet.availableBalance) : "Checking…"}</p></div>
           {!walletQuery.isFetching && !walletQuery.isError && !canPurchasePlan(confirmPlan.price, wallet) && <Button asChild variant="outline" className="h-9 shrink-0 rounded-full border-primary px-3 text-xs text-primary-deep"><Link to="/deposit"><Plus className="size-4" />Deposit Funds</Link></Button>}
         </div>
         {walletQuery.isError && <div role="alert" className="text-xs text-destructive">{errMessage(walletQuery.error)}<Button variant="ghost" className="h-8 px-2 text-xs" onClick={() => void walletQuery.refetch()}>Retry balance</Button></div>}
         {purchaseError && <p role="alert" className="text-xs text-destructive">{purchaseError}</p>}
-        <p className="flex items-start gap-2 rounded-xl bg-secondary p-3 text-[11px] text-secondary-foreground"><Info className="size-4 shrink-0" /><span>{!real ? "Preview only — purchases are unavailable." : wallet && !canPurchasePlan(confirmPlan.price, wallet) ? `Insufficient balance. Deposit ${inr(Math.max(0, confirmPlan.price - wallet.availableBalance))} to purchase this plan.` : "Paid only from your PowerBank Wallet. Activation follows successful deduction."}</span></p>
+        <p className="flex items-start gap-2 rounded-xl bg-secondary p-3 text-[11px] text-secondary-foreground"><Info className="size-4 shrink-0" /><span>{!real ? "Preview only — purchases are unavailable." : wallet && !canPurchasePlan(confirmPlan.price, wallet) ? `Insufficient balance. Deposit ${inr(Math.max(0, confirmPlan.price - wallet.availableBalance))} to purchase this plan.` : "Paid only from your Fruitgo Wallet. Activation follows successful deduction."}</span></p>
         <Button disabled={busy || !real || walletQuery.isFetching || walletQuery.isError || !canPurchasePlan(confirmPlan.price, wallet)} onClick={() => void invest(confirmPlan)} className="pb-primary-button h-auto min-h-14 rounded-2xl py-3">
           {busy ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}<span>{busy ? "Processing Purchase…" : "Confirm Purchase"}<span className="block text-[11px] font-medium">{confirmPlan.name} · {inr(confirmPlan.price)}</span></span>
         </Button>

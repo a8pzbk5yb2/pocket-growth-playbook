@@ -13,7 +13,7 @@ import { Avatar, DateRange, Demo, Detail, ExportBtn, FilterSelect, SearchBox, Se
 import { api, apiConfigured, errMessage, type ApiAdminUser, type ApiAdminUsersPage } from "@/lib/api";
 import { downloadCsv, fmtDate, useDemo, type DemoUser, type Kyc, type UserStatus } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/admin/users")({ head: () => meta("Users", "Manage PowerBank users and account status."), component: UsersPage });
+export const Route = createFileRoute("/admin/users")({ head: () => meta("Users", "Manage Fruitgo users and account status."), component: UsersPage });
 type RowUser = { id: string; name: string; mobile: string; status: UserStatus; joined: string; city?: string; inviteCode?: string; email?: string; balance?: number; kyc?: Kyc };
 type Mode = { kind: "view" | "edit" | "wallet" | "history" | "add"; u?: RowUser } | null;
 
@@ -51,7 +51,7 @@ function UsersPage() {
       <StatCard icon={Users} label="Total Users" value={counts.total} /><StatCard icon={CircleCheck} label="Active Users" value={counts.active} />
       <StatCard icon={CirclePause} color="bg-warning/15 text-orange" label="Inactive Users" value={counts.inactive} /><StatCard icon={Ban} color="bg-destructive/12 text-destructive" label="Blocked Users" value={counts.blocked} />
     </div>
-    <Section title="All Users" icon={Users} action={<div className="flex gap-2"><ExportBtn onClick={() => downloadCsv(real ? "powerbank-users.csv" : "powerbank-users-demo.csv", rows.map(u => ({ id: u.id, name: u.name, mobile: u.mobile, joined: fmtDate(u.joined), status: u.status, balance: u.balance ?? 0, ...(real ? { city: u.city ?? "", inviteCode: u.inviteCode ?? "" } : { email: u.email ?? "", kyc: u.kyc ?? "pending" }) })))} /><Button className="h-10 rounded-xl" onClick={() => setMode({ kind: "add" })}><Plus />Add User</Button></div>}>
+    <Section title="All Users" icon={Users} action={<div className="flex gap-2"><ExportBtn onClick={() => downloadCsv(real ? "fruitgo-users.csv" : "fruitgo-users-demo.csv", rows.map(u => ({ id: u.id, name: u.name, mobile: u.mobile, joined: fmtDate(u.joined), status: u.status, balance: u.balance ?? 0, ...(real ? { city: u.city ?? "", inviteCode: u.inviteCode ?? "" } : { email: u.email ?? "", kyc: u.kyc ?? "pending" }) })))} /><Button className="h-10 rounded-xl" onClick={() => setMode({ kind: "add" })}><Plus />Add User</Button></div>}>
       <Toolbar><SearchBox value={q} onChange={setQ} placeholder="Search name, mobile or ID" /><FilterSelect label="Status" value={st} onChange={v => { setSt(v); setPage(1); }} options={["active","inactive","blocked"]} />{!real && <FilterSelect label="KYC" value={kyc} onChange={setKyc} options={["verified","pending","rejected"]} />}<DateRange from={from} to={to} onFrom={v => { setFrom(v); setPage(1); }} onTo={v => { setTo(v); setPage(1); }} /></Toolbar>
       {real && apiQ.isLoading && <p className="py-8 text-center text-sm text-muted-foreground">Loading users…</p>}
       {real && apiQ.isError && <p className="py-8 text-center text-sm text-destructive">{errMessage(apiQ.error, "Failed to load users.")}</p>}

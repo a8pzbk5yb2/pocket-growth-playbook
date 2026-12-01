@@ -44,7 +44,6 @@ function webhook_mxpay_deposit(string $token): never {
       $p->prepare('UPDATE wallets SET deposit_paise = deposit_paise + ?, total_deposited_paise = total_deposited_paise + ? WHERE user_id = ?')
         ->execute([$amt, $amt, $uid]);
       record_wallet_tx($p, $uid, 'deposit', 'deposit', 'credit', $amt, $newTotal, $orderId, 'success', 'MxPay deposit confirmed');
-      award_first_referral_bonus($p, $uid);
     } elseif ($statusVal !== null && !mxpay_is_success($statusVal)) {
       $p->prepare("UPDATE deposits SET status = 'failed', platform_id = ?, raw_callback = ? WHERE id = ?")
         ->execute([$platformId, $rawJson, (int)$dep['id']]);

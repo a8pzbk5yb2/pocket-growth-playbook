@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /** Atomic wallet, ledger, daily earnings accrual, and referral bonus helpers. */
 
-const REFERRAL_BONUS_PAISE = 5000; // ₹50.00
+require_once __DIR__ . '/invite-task.php';
 const DAILY_REFERRAL_RATES = ['B' => 8, 'C' => 4, 'D' => 2];
 
 /** Round each day's commission to the nearest paise, without floating point. */
@@ -105,27 +105,6 @@ function record_wallet_tx(
   $p->prepare('INSERT INTO wallet_transactions (tx_ref, user_id, type, bucket, direction, amount_paise, balance_after_paise, ref_id, status, note) VALUES (?,?,?,?,?,?,?,?,?,?)')
     ->execute([$txRef, $userId, $type, $bucket, $dir, $amountPaise, $balAfterPaise, $refId, $status, substr($note, 0, 255)]);
   return $txRef;
-}
-
-/** Credits ₹50 to referrer once on referred user's first confirmed deposit or investment. */
-function award_first_referral_bonus(PDO $p, int $userId): void {
-  $rs = $p->prepare('SELECT id, referrer_user_id, reward_credited_at FROM referrals WHERE referred_user_id = ? FOR UPDATE');
-  $rs->execute([$userId]);
-  $ref = $rs->fetch();
-  if (!$ref || $ref['referrer_user_id'] === null || $ref['reward_credited_at'] !== null) return;
-
-  $referrerId = (int)$ref['referrer_user_id'];
-  $us = $p->prepare("SELECT id FROM users WHERE id = ? AND status = 'active' AND deleted_at IS NULL");
-  $us->execute([$referrerId]);
-  if (!$us->fetch()) return;
-
-  $w = lock_wallet($p, $referrerId);
-  $newTotal = (int)$w['deposit_paise'] + (int)$w['withdrawable_paise'] + REFERRAL_BONUS_PAISE;
-  $p->prepare('UPDATE wallets SET withdrawable_paise = withdrawable_paise + ?, total_earned_paise = total_earned_paise + ? WHERE user_id = ?')
-    ->execute([REFERRAL_BONUS_PAISE, REFERRAL_BONUS_PAISE, $referrerId]);
-  $p->prepare('UPDATE referrals SET reward_paise = ?, reward_credited_at = UTC_TIMESTAMP() WHERE id = ?')
-    ->execute([REFERRAL_BONUS_PAISE, (int)$ref['id']]);
-  record_wallet_tx($p, $referrerId, 'referral', 'withdrawable', 'credit', REFERRAL_BONUS_PAISE, $newTotal, 'REF-' . $userId, 'success', 'Referral bonus for member first deposit/investment');
 }
 
 /** Idempotently credits any due daily plan returns for a user. Returns credited paise. */

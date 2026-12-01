@@ -92,6 +92,7 @@ export type ApiWithdrawal = { id: string; amount: number; method: string; bankNa
 export type ApiInvestment = { id: string; planId: string; planName: string; amount: number; daily: number; duration: number; daysCredited: number; start: string; status: "active" | "completed" };
 export type ApiTransaction = { id: string; type: string; rawType: "deposit" | "withdrawal" | "investment" | "earning" | "task" | "referral" | "refund" | "admin_adjust"; bucket: "deposit" | "withdrawable"; direction: "credit" | "debit"; amount: number; balanceAfter: number; ref: string; status: "success" | "pending" | "failed"; note: string | null; date: string };
 export type ApiTask = { id: string; title: string; category: "Daily" | "Social" | "Special"; reward: number; status: "active" | "paused"; completed: boolean };
+export type ApiInviteTask = { date: string; timezone: string; validInvites: number; cycleProgress: number; completedCycles: number; nextReward: number; earnedToday: number };
 export type ApiDashboard = {
   user: ApiUser;
   wallet: ApiWallet;

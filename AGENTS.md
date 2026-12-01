@@ -42,3 +42,4 @@ use the editor.
 - Scope the reference-styled Team Levels member view to its mobile variant; preserve the shared admin member controls and do not force a bottom-tab selection on this subpage.
 - Weekly admin referral performance uses direct referral creation dates in the current Monday–Sunday Asia/Kolkata week, current plan-based activity, and distinct members with purchased plans; this separates invitations from investment conversion without counting multiple plans twice.
 - Missed referral commissions are found by comparing credited earning days with referral_commissions and paid straight to withdrawable wallets on admin click, because the owner wants a simple flow; the unique investment/day/level key prevents double payment.
+- Daily invite task rewards run only inside successful first-purchase transactions with sorted wallet locks and unique member/day-position audit rows; the task endpoint reads progress, never grants rewards on a client claim.

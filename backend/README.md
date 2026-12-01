@@ -1,5 +1,8 @@
 # PowerBank API (PHP 8.2 + MySQL 8) — Hostinger setup
 
+## Daily valid invite task (replaces the ₹50 bonus)
+Import only the new `database/migrations/010_daily_invite_task.sql`, then upload `services/invite-task.php`, `services/ledger.php`, `controllers/MoneyController.php` and `controllers/WebhookController.php` together and publish the frontend. Deploy these files together before accepting new deposits/purchases. No referral reward is paid on deposits alone. A direct invite must join, successfully deposit, and make their first plan purchase on the same Asia/Kolkata calendar day. Each qualifying member counts once, paying ₹100 / ₹150 / ₹200, repeating every three members; progress starts fresh at midnight IST. Credits go to withdrawable wallets in the purchase transaction. `/me/tasks` returns server-calculated `inviteTask` progress. Existing ₹50 credits are not removed or repaid. Daily B/C/D commissions are unchanged. Run `tests/invite_task_test.php` against an isolated test database for eligibility, sequence, reset, duplicate and rollback checks.
+
 ## Plan product images (ImgBB API v1)
 Import `database/migrations/009_plan_image.sql` in phpMyAdmin and upload `api/v1/services/imgbb.php`, `api/v1/controllers/AdminContentController.php`, `api/v1/controllers/UserController.php`, and `api/v1/controllers/admin.routes.php`. Configure `IMGBB_API_KEY` as a server environment variable or set `'imgbb' => ['api_key' => '...']` inside `powerbank_private/config.php` outside `public_html`.
 
@@ -18,7 +21,7 @@ Upload `api/v1/services/downline.php`, `controllers/UserController.php`, `contro
 
 The Team Levels screen shows commissions, member filters and manual WhatsApp reminders for inactive members. Clicking a reminder opens WhatsApp with a prefilled message; the user must send it themselves. No messages are sent automatically and no WhatsApp Business account is needed. Run `php tests/downline_test.php` for activity and traversal rules.
 
-For an earning user, their direct inviter (B) receives 8%, that inviter's inviter (C) receives 4%, and the next inviter (D) receives 2% of daily investment earnings. ₹100 daily earnings credits ₹8 / ₹4 / ₹2 to the three uplines' withdrawable wallets, in addition to (not deducted from) the earning user's ₹100. No commission is generated on deposits, tasks, referral commissions, or the existing first-deposit bonus; that separate bonus is unchanged.
+For an earning user, their direct inviter (B) receives 8%, that inviter's inviter (C) receives 4%, and the next inviter (D) receives 2% of daily investment earnings. ₹100 daily earnings credits ₹8 / ₹4 / ₹2 to the three uplines' withdrawable wallets, in addition to (not deducted from) the earning user's ₹100. No daily commission is generated on deposits, tasks, referral commissions, or valid invite bonuses.
 
 **Existing installations:** import only `database/migrations/007_referral_commissions.sql` in phpMyAdmin first, then upload the updated `api/v1/services/ledger.php`. Do not reimport older migrations. Existing investments participate from their next uncredited earning day; earnings already credited before deployment are not backfilled.
 

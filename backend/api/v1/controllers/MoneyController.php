@@ -270,6 +270,13 @@ function money_investment_create(): never {
     $dailyPaise = (int)$plan['display_daily'] * 100;
     $days = (int)$plan['duration_days'];
 
+    // Use the earnings path's wallet lock order when a purchase also pays its inviter.
+    $owners = $p->prepare('SELECT referrer_user_id FROM referrals WHERE referred_user_id = ?');
+    $owners->execute([$uid]);
+    $owner = (int)$owners->fetchColumn();
+    $walletIds = array_values(array_unique($owner > 0 ? [$uid, $owner] : [$uid]));
+    sort($walletIds, SORT_NUMERIC);
+    foreach ($walletIds as $walletId) lock_wallet($p, $walletId);
     $w = lock_wallet($p, $uid);
     $dep = (int)$w['deposit_paise'];
     $wdr = (int)$w['withdrawable_paise'];
@@ -287,7 +294,7 @@ function money_investment_create(): never {
     $p->prepare("INSERT INTO investments (public_id, user_id, plan_id, amount_paise, daily_paise, duration_days, days_credited, status) VALUES (?,?,?,?,?,?,0,'active')")
       ->execute([$invId, $uid, $planId, $pricePaise, $dailyPaise, $days]);
     record_wallet_tx($p, $uid, 'investment', $bucket, 'debit', $pricePaise, $newDep + $newWdr, $invId, 'success', 'Invested in ' . $plan['name']);
-    award_first_referral_bonus($p, $uid);
+    award_valid_invite_task($p, $uid, $invId);
 
     $is = $p->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.public_id = ?');
     $is->execute([$invId]);
@@ -334,7 +341,7 @@ function money_tasks_list(): never {
     'status' => $r['status'],
     'completed' => (bool)$r['is_done'],
   ], $s->fetchAll());
-  ok(['tasks' => $items]);
+  ok(['tasks' => $items, 'inviteTask' => invite_task_progress(db(), $uid)]);
 }
 
 function money_task_complete(string $id): never {

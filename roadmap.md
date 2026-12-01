@@ -1,3 +1,8 @@
+# Daily valid invite task
+- [x] Replace deposit-only ₹50 bonus with automatic valid-invite purchase rewards and Task progress.
+- [ ] Verify eligibility, amounts, repeat cycles, daily reset, duplicates, rollback and Task display.
+- [ ] Activate on Hostinger (requires migration 010 and four PHP files) and Publish.
+
 # Weekly referrals and Team navigation
 - [x] Remove forced Team highlight on Team Levels.
 - [x] Show per-user weekly direct invites, currently active referrals and invested members in admin.

@@ -11,8 +11,8 @@ import { ApiError, api, apiConfigured, type ApiReferrals } from "@/lib/api";
 import { inr, user } from "@/lib/demo-data";
 import { fmtDate } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/team")({ head: () => meta("My Team", "Track your Fruitgo team and invite friends for a bonus."), component: Team });
-const benefits = ["Earn ₹50 bonus when a friend deposits or invests", "Track active team members", "Grow team income over time", "Instant withdrawable referral rewards"];
+export const Route = createFileRoute("/team")({ head: () => meta("My Team", "Track your PowerBank team and earn daily valid invite rewards."), component: Team });
+const benefits = ["Same-day join, successful deposit and plan purchase earns ₹100, ₹150, then ₹200 per valid invite", "Every 3 valid invites restarts the bonus cycle; daily progress resets at midnight IST", "Deposits alone earn no invite bonus", "Instant withdrawable referral rewards"];
 function Team() {
   const real = apiConfigured();
   const q = useQuery({ queryKey: ["me-referrals"], queryFn: () => api.get<ApiReferrals>("/me/referrals"), enabled: real, retry: false, staleTime: 30_000 });
@@ -32,12 +32,13 @@ function Team() {
       {!unauth && <Button asChild variant="outline" className="mt-4 w-full"><Link to="/team-levels"><Users />Level B, C & D Members</Link></Button>}
       {unauth ? (
         <div className="mt-4 rounded-2xl bg-card p-5 text-center shadow-card">
-          <p className="text-sm text-muted-foreground">Log in to get your invite code and earn ₹50 referral bonuses.</p>
+          <p className="text-sm text-muted-foreground">Log in to invite friends and earn daily valid invite bonuses.</p>
           <Button asChild className="mt-3 rounded-full"><Link to="/login">Log In</Link></Button>
         </div>
       ) : (
-        <div className="mt-4 flex items-center gap-3 rounded-[20px] border border-lime bg-gradient-primary p-3 text-primary-foreground"><img src={giftImg.url} alt="" className="h-20 w-20 object-contain" /><div><h2 className="text-base font-bold leading-tight">Invite Your Friends<br />Get <span className="text-lime">₹50 Bonus</span></h2><Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/signup?ref=${encodeURIComponent(inviteCode)}`); toast.success("Referral link copied"); }} className="mt-1 h-7 gap-2 px-0 text-xs text-primary-foreground hover:bg-transparent hover:text-lime">Copy Referral Link<Copy /></Button></div></div>
+        <div className="mt-4 flex items-center gap-3 rounded-[20px] border border-lime bg-gradient-primary p-3 text-primary-foreground"><img src={giftImg.url} alt="" className="h-20 w-20 object-contain" /><div className="min-w-0"><h2 className="text-base font-bold leading-tight">Invite Your Friends<br /><span className="text-lime">₹100 · ₹150 · ₹200</span></h2><Button variant="ghost" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/signup?ref=${encodeURIComponent(inviteCode)}`); toast.success("Referral link copied"); }} className="mt-1 h-7 gap-2 px-0 text-xs text-primary-foreground hover:bg-transparent hover:text-lime">Copy Referral Link<Copy /></Button></div></div>
       )}
+      {!unauth && <Button asChild variant="outline" className="mt-3 w-full"><Link to="/tasks"><Trophy />Daily Invite Bonus Task</Link></Button>}
       {refs.length > 0 && (
         <section className="pt-5"><h2 className="text-base font-bold">Referred Members</h2><ul className="mt-3 space-y-2">{refs.map(r => (
           <li key={r.id} className="flex items-center justify-between rounded-xl bg-card p-3 text-sm shadow-card">

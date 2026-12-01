@@ -261,7 +261,7 @@ $depId = $depCreate['json']['data']['deposit']['id'];
 $badHook = (new Client())->req('POST', '/webhooks/mxpay/deposit/wrongtoken', ['status' => true, 'amount' => 500, 'platform_id' => 'PF1', 'order_id' => $depId], false);
 assert_ok($badHook['status'] === 403, 'Invalid webhook token rejected');
 
-// Valid MXPay deposit callback credits user 2 depositBalance AND awards ₹50 referral bonus to user 1
+// Deposit confirmation must not pay the inviter; only a valid first purchase does.
 $hook = (new Client())->req('POST', '/webhooks/mxpay/deposit/test_hook_token_123456', ['status' => true, 'amount' => 500, 'platform_id' => 'PF100', 'order_id' => $depId], false);
 assert_ok($hook['status'] === 200, 'Deposit webhook accepted: ' . $hook['raw']);
 // Duplicate webhook is idempotent (no double credit!)
@@ -271,13 +271,15 @@ assert_ok($hookDup['status'] === 200 && ($hookDup['json']['data']['duplicate'] ?
 $w2 = $c2->req('GET', '/me/wallet');
 assert_ok($w2['status'] === 200 && (float)$w2['json']['data']['wallet']['depositBalance'] === 500.0, 'User 2 depositBalance is 500: ' . $w2['raw']);
 $w1 = $c1Fresh->req('GET', '/me/wallet');
-assert_ok($w1['status'] === 200 && (float)$w1['json']['data']['wallet']['withdrawableBalance'] === 50.0, 'User 1 received ₹50 referral bonus: ' . $w1['raw']);
+assert_ok($w1['status'] === 200 && (float)$w1['json']['data']['wallet']['withdrawableBalance'] === 0.0, 'Deposit alone pays no invite bonus: ' . $w1['raw']);
 
 // User 2 invests ₹100 in plan 1
 $plans = $c2->req('GET', '/plans');
 $plan1Id = (int)$plans['json']['data']['plans'][0]['id'];
 $invRes = $c2->req('POST', '/me/investments', ['planId' => $plan1Id]);
 assert_ok($invRes['status'] === 201 && (float)$invRes['json']['data']['wallet']['depositBalance'] === 400.0, 'Investment deducted from depositBalance');
+$w1 = $c1Fresh->req('GET', '/me/wallet');
+assert_ok($w1['status'] === 200 && (float)$w1['json']['data']['wallet']['withdrawableBalance'] === 100.0, 'First same-day valid invite pays ₹100');
 
 // Task completion credits withdrawable balance + blocks repeat completion
 $tasks = $c2->req('GET', '/me/tasks');

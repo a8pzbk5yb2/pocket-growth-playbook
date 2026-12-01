@@ -3,6 +3,7 @@ import { ChevronDown, Eye, EyeOff, Gift, KeyRound, Loader2, Lock, Phone, User } 
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AuthLayout, PrimaryButton, SwitchLink } from "@/components/pb/auth";
+import { LegalDialog, type LegalDocType } from "@/components/pb/legal-dialog";
 import { meta } from "@/components/pb/shell";
 import { signupErrors, type SignupInput } from "@/lib/demo-data";
 import { useDemo } from "@/lib/demo-store";
@@ -20,6 +21,7 @@ function Signup() {
   const [v, setV] = useState<SignupInput>({ name: "", mobile: "", password: "", confirm: "", invite: "", agree: false });
   const [err, setErr] = useState<ReturnType<typeof signupErrors>>({}); const [busy, setBusy] = useState(false); const [s1, setS1] = useState(false); const [s2, setS2] = useState(false);
   const [otpSent, setOtpSent] = useState(false); const [code, setCode] = useState("");
+  const [legalDoc, setLegalDoc] = useState<LegalDocType | null>(null);
   const real = apiConfigured();
   const showApiError = (e: unknown) => { if (e instanceof ApiError) { if (Object.keys(e.fields).length) setErr(e.fields as typeof err); toast.error(e.message); } else toast.error("Something went wrong. Please try again."); };
   useEffect(() => { const r = new URLSearchParams(window.location.search).get("ref"); if (r) setV(x => ({ ...x, invite: r.slice(0, 20) })); }, []);
@@ -42,7 +44,7 @@ function Signup() {
       {!real && <p className="pl-1 text-[10px] text-muted-foreground">Demo codes: PB50RK, POWER100, WELCOME26, DEMO2026</p>}
       <label className="flex items-start gap-2 py-1 text-[11px] leading-relaxed text-foreground">
         <input type="checkbox" checked={v.agree} onChange={e => setV({ ...v, agree: e.target.checked })} className="mt-0.5 h-4 w-4 accent-primary" />
-        <span>I agree to the <button type="button" className="font-bold text-primary underline-offset-2 hover:underline" onClick={() => toast("Terms & Conditions: this is a prototype; no financial services are offered.")}>Terms & Conditions</button> and <button type="button" className="font-bold text-primary underline-offset-2 hover:underline" onClick={() => toast("Privacy Policy: demo data stays in your browser and resets on refresh.")}>Privacy Policy</button>.</span>
+        <span>I agree to the <button type="button" className="font-bold text-primary underline-offset-2 hover:underline" onClick={() => setLegalDoc("terms")}>Terms & Conditions</button> and <button type="button" className="font-bold text-primary underline-offset-2 hover:underline" onClick={() => setLegalDoc("privacy")}>Privacy Policy</button>.</span>
       </label>{err.agree && <p className="-mt-2 pl-6 text-[11px] text-destructive">{err.agree}</p>}
       {otpSent && <div className="space-y-1.5">
         <p className="pl-1 text-[11px] text-muted-foreground">Enter the 6-digit code sent to +91 {v.mobile}</p>
@@ -52,5 +54,6 @@ function Signup() {
       <PrimaryButton type="submit">{busy ? <><Loader2 className="animate-spin" />Please wait…</> : otpSent ? "Verify & Sign Up" : "Sign Up"}</PrimaryButton>
     </form>
     <SwitchLink text="Already have an account?" to="/login" label="Log In" />
+    <LegalDialog doc={legalDoc} onClose={() => setLegalDoc(null)} onAccept={() => setV(x => ({ ...x, agree: true }))} />
   </AuthLayout>;
 }

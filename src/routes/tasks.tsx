@@ -9,7 +9,7 @@ import { GreenHeader, MobileShell, Pills, meta } from "@/components/pb/shell";
 import { ApiError, api, apiConfigured, errMessage, invalidateMoneyQueries, type ApiTask, type ApiInviteTask } from "@/lib/api";
 import { inr } from "@/lib/demo-data";
 
-export const Route = createFileRoute("/tasks")({ head: () => meta("Tasks", "Earn PowerBank daily task rewards and valid invite bonuses."), component: Tasks });
+export const Route = createFileRoute("/tasks")({ head: () => meta("Tasks", "Earn Fruitgo daily task rewards and valid invite bonuses."), component: Tasks });
 const demoTasks = [
   { id: "1", title: "Daily Login", reward: 2, icon: CalendarCheck, tint: "text-rose bg-rose/10", category: "Daily" },
   { id: "2", title: "Watch Video", reward: 5, icon: PlayCircle, tint: "text-rose bg-rose/10", category: "Daily" },

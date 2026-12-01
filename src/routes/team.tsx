@@ -11,7 +11,7 @@ import { ApiError, api, apiConfigured, type ApiReferrals } from "@/lib/api";
 import { inr, user } from "@/lib/demo-data";
 import { fmtDate } from "@/lib/demo-store";
 
-export const Route = createFileRoute("/team")({ head: () => meta("My Team", "Track your PowerBank team and earn daily valid invite rewards."), component: Team });
+export const Route = createFileRoute("/team")({ head: () => meta("My Team", "Track your Fruitgo team and earn daily valid invite rewards."), component: Team });
 const benefits = ["Same-day join, successful deposit and plan purchase earns ₹100, ₹150, then ₹200 per valid invite", "Every 3 valid invites restarts the bonus cycle; daily progress resets at midnight IST", "Deposits alone earn no invite bonus", "Instant withdrawable referral rewards"];
 function Team() {
   const real = apiConfigured();

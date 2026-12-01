@@ -1,10 +1,10 @@
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Bell, ChartColumnBig, ChartNoAxesCombined, History, House, ListChecks, Loader2, Lock, Settings, ShieldCheck, SquareCheckBig, Upload, User, UserRound, Users, WalletCards } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Bell, ChartColumnBig, ChartNoAxesCombined, Eye, EyeOff, History, House, ListChecks, Loader2, Lock, Settings, ShieldCheck, SquareCheckBig, Upload, User, UserRound, Users, WalletCards } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DemoBanner, PanelLayout, type NavItem } from "@/components/panel/layout";
-import { meta } from "@/components/pb/shell";
+import { Logo, meta } from "@/components/pb/shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +25,7 @@ const items: NavItem[] = [
 function AdminLoginGate({ onSuccess }: { onSuccess: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -42,23 +43,47 @@ function AdminLoginGate({ onSuccess }: { onSuccess: () => void }) {
     } finally { setBusy(false); }
   };
 
-  return <div className="min-h-screen bg-background">
+  return <div className="flex min-h-screen flex-col bg-muted/60">
     <DemoBanner />
-    <div className="mx-auto mt-16 max-w-sm px-4">
-      <div className="panel-card p-6 sm:p-8">
-        <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary/12 text-primary"><ShieldCheck className="h-6 w-6" /></div>
-        <h1 className="mt-3 text-center text-xl font-extrabold">Admin Sign In</h1>
-        <p className="mt-1 text-center text-xs text-muted-foreground">Sign in with an administrator account created on the server.</p>
-        <form className="mt-5 space-y-3" onSubmit={e => void submit(e)}>
-          <div><Label htmlFor="adm-user">Username</Label><div className="relative mt-1"><User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input id="adm-user" className="pl-9" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" /></div></div>
-          <div><Label htmlFor="adm-pass">Password</Label><div className="relative mt-1"><Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input id="adm-pass" type="password" className="pl-9" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" /></div></div>
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} className="h-4 w-4 accent-primary" />Remember Me</label>
-          {err && <p className="text-xs font-medium text-destructive">{err}</p>}
-          <Button type="submit" className="w-full rounded-full" disabled={busy}>{busy ? <><Loader2 className="animate-spin" />Signing in…</> : "Sign In"}</Button>
-        </form>
-        <p className="mt-4 text-center text-xs"><Link to="/login" className="font-semibold text-primary">← Back to User Login</Link></p>
+    <main className="flex flex-1 items-center justify-center px-4 py-8 sm:py-12">
+      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-border bg-card shadow-soft">
+        <header className="bg-banner-gradient px-6 pb-6 pt-7 text-primary-foreground sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Logo />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/15 px-3 py-1 text-[11px] font-bold tracking-wide text-primary-foreground ring-1 ring-primary-foreground/25"><ShieldCheck className="size-3.5 text-lime" />Admin Portal</span>
+          </div>
+          <h1 className="mt-5 text-2xl font-extrabold tracking-tight">Admin Sign In</h1>
+          <p className="mt-1 text-xs text-primary-foreground/85">Sign in with your administrator credentials to manage Fruitgo.</p>
+        </header>
+        <div className="p-6 sm:p-8">
+          <form className="space-y-4" onSubmit={e => void submit(e)}>
+            <div className="space-y-1.5">
+              <Label htmlFor="adm-user" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Username</Label>
+              <div className="relative">
+                <User className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-primary" />
+                <Input id="adm-user" className="h-11 rounded-xl bg-background pl-10" placeholder="Enter admin username" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="adm-pass" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Password</Label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-primary" />
+                <Input id="adm-pass" type={showPw ? "text" : "password"} className="h-11 rounded-xl bg-background pl-10 pr-10" placeholder="Enter password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+                <button type="button" onClick={() => setShowPw(v => !v)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute right-2.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                  {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+            </div>
+            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-foreground"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} className="size-4 rounded accent-primary" />Remember Me</label>
+            {err && <p role="alert" className="rounded-xl border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">{err}</p>}
+            <Button type="submit" className="h-11 w-full rounded-full bg-gradient-primary text-sm font-bold text-primary-foreground shadow-soft hover:opacity-95" disabled={busy}>{busy ? <><Loader2 className="animate-spin" />Signing in…</> : "Sign In"}</Button>
+          </form>
+          <div className="mt-6 border-t border-border pt-4 text-center">
+            <Link to="/login" className="inline-flex items-center gap-1.5 text-xs font-bold text-primary-deep transition-colors hover:text-primary"><ArrowLeft className="size-3.5" />Back to User Login</Link>
+          </div>
+        </div>
       </div>
-    </div>
+    </main>
   </div>;
 }
 

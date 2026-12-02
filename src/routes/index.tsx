@@ -13,7 +13,9 @@ import growth from "@/assets/fruitgo-home-growth.webp.asset.json";
 import { JoiningBonusBanner } from "@/components/pb/joining-bonus";
 import { Logo, MobileShell, meta } from "@/components/pb/shell";
 import { ApiError, api, apiConfigured, type ApiDashboard } from "@/lib/api";
+import { resolveAvatarSrc } from "@/lib/avatar";
 import { inr, user } from "@/lib/demo-data";
+import { useOptionalDemo } from "@/lib/demo-store";
 import { usePreservedState } from "@/lib/navigation";
 import { usePwaInstall } from "@/lib/pwa";
 
@@ -28,11 +30,13 @@ const shortcuts = [
 
 export function Home() {
   const real = apiConfigured();
+  const d = useOptionalDemo();
   const q = useQuery({ queryKey: ["me-dashboard"], queryFn: () => api.get<ApiDashboard>("/me/dashboard"), enabled: real, retry: false, staleTime: 30_000 });
   const guest = real && q.isError && q.error instanceof ApiError && q.error.status === 401;
   const dash = real ? q.data : undefined;
   const [slide, setSlide] = usePreservedState("home-slide", 0);
   const [appGuideOpen, setAppGuideOpen] = useState(false);
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null);
   const pwa = usePwaInstall();
 
   const handleInstallApp = async () => {
@@ -41,8 +45,15 @@ export function Home() {
     else if (outcome === "already-installed") toast.info("Fruitgo App is already installed");
     else if (outcome === "manual-guide") setAppGuideOpen(true);
   };
-  const displayName = real ? (dash?.user.name ?? (guest ? "Guest" : "Member")) : user.name;
-  const avail = real ? (dash?.wallet.availableBalance ?? 0) : user.balance;
+  const demoUser = !real && d?.currentUserId ? d.users.find(u => u.id === d.currentUserId) : undefined;
+  const displayName = real ? (dash?.user.name ?? (guest ? "Guest" : "Member")) : (demoUser?.name ?? user.name);
+  const { avatarSrc, rawAvatarSrc } = resolveAvatarSrc({
+    real,
+    apiAvatarUrl: dash?.profile.avatarUrl ?? null,
+    demoAvatarUrl: demoUser?.avatarUrl ?? null,
+    failedSrc: failedAvatarSrc,
+  });
+  const avail = real ? (dash?.wallet.availableBalance ?? 0) : (demoUser?.balance ?? user.balance);
   const wdr = real ? (dash?.wallet.withdrawableBalance ?? 0) : user.earnings;
   const dep = real ? (dash?.wallet.depositBalance ?? 0) : user.balance;
   const showJoiningOffer = !real || guest || dash?.joiningBonusEligible === true;
@@ -80,7 +91,25 @@ export function Home() {
         })}
       </nav>
       <section className="fg-welcome" aria-label="Wallet overview">
-        <div className="fg-welcome-main"><div className="fg-member-avatar"><Crown /><UserRound /></div><div className="fg-member-copy"><p>Welcome back,</p><h2>{displayName}<BadgeCheck /></h2><span>Keep Growing with Fruitgo…</span></div><div className="fg-available"><p>Available Balance</p><strong>{inr(avail)}</strong><TrendingUp /></div></div>
+        <div className="fg-welcome-main">
+          <div className="fg-member-avatar">
+            <Crown className="fg-member-crown" />
+            {guest ? (
+              <UserRound className="fg-member-fallback" />
+            ) : (
+              <div className="h-full w-full overflow-hidden rounded-full bg-[#FDECEF]">
+                <img
+                  src={avatarSrc}
+                  alt={displayName}
+                  onError={() => setFailedAvatarSrc(rawAvatarSrc)}
+                  className="h-full w-full object-cover object-top"
+                />
+              </div>
+            )}
+          </div>
+          <div className="fg-member-copy"><p>Welcome back,</p><h2>{displayName}<BadgeCheck /></h2><span>Keep Growing with Fruitgo…</span></div>
+          <div className="fg-available"><p>Available Balance</p><strong>{inr(avail)}</strong><TrendingUp /></div>
+        </div>
         <div className="fg-wallet-actions"><span>Deposits <b>{inr(dep)}</b></span><span>Earnings <b>{inr(wdr)}</b></span></div>
       </section>
       {showJoiningOffer && <JoiningBonusBanner to={guest ? "/login" : "/plans"} />}

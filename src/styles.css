@@ -420,8 +420,8 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .fg-welcome { background:var(--home-gradient); color:var(--primary-foreground); border-radius:20px; overflow:hidden; box-shadow:var(--shadow-card); border-bottom:4px solid var(--gold); }
 .fg-welcome-main { display:grid; grid-template-columns:60px minmax(0,1fr) minmax(0,122px); align-items:center; gap:6px; padding:15px 12px 9px; }
 .fg-member-avatar { position:relative; width:54px; height:54px; border:3px solid var(--gold); border-radius:50%; display:flex; align-items:center; justify-content:center; }
-.fg-member-avatar>svg:first-child { position:absolute; top:-19px; width:34px; height:24px; color:var(--gold); fill:var(--gold); }
-.fg-member-avatar>svg:last-child { width:39px; height:39px; fill:var(--primary-foreground); stroke-width:1.5; }
+.fg-member-avatar>.fg-member-crown { position:absolute; top:-19px; z-index:1; width:34px; height:24px; color:var(--gold); fill:var(--gold); }
+.fg-member-avatar>.fg-member-fallback { width:39px; height:39px; fill:var(--primary-foreground); stroke-width:1.5; }
 .fg-member-copy { min-width:0; }
 .fg-member-copy>p { font-weight:800; font-size:14px; }
 .fg-member-copy h2 { font-size:25px; font-weight:900; color:var(--gold); overflow-wrap:anywhere; line-height:1.1; }

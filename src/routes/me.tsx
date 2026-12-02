@@ -24,11 +24,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import avatar from "@/assets/powerbank-avatar.webp.asset.json";
 import { AvatarUploadDialog } from "@/components/pb/avatar-upload-dialog";
 import { MobileShell, meta } from "@/components/pb/shell";
 import { BankAccountsManager } from "@/components/panel/bank-accounts";
 import { ApiError, api, apiConfigured, type ApiBankAccount, type ApiDashboard, type ApiTransaction, type ApiWallet } from "@/lib/api";
+import { resolveAvatarSrc } from "@/lib/avatar";
 import { inr, user } from "@/lib/demo-data";
 import { useDemo } from "@/lib/demo-store";
 import { useGoBack } from "@/lib/navigation";
@@ -97,9 +97,12 @@ export function Me() {
   const demoUser = !real && d.currentUserId ? d.users.find(u => u.id === d.currentUserId) : undefined;
   const displayName = real ? (dashQ.data?.user.name ?? "Member") : (demoUser?.name ?? user.name);
   const displayId = real ? (dashQ.data?.user.id ?? "—") : (demoUser?.id ?? user.id);
-  const customAvatarUrl = real ? (dashQ.data?.profile.avatarUrl ?? "") : (demoUser?.avatarUrl ?? demoPreviewAvatar);
-  const rawAvatarSrc = customAvatarUrl || avatar.url;
-  const avatarSrc = failedAvatarSrc === rawAvatarSrc ? avatar.url : rawAvatarSrc;
+  const { avatarSrc, rawAvatarSrc, customAvatarUrl } = resolveAvatarSrc({
+    real,
+    apiAvatarUrl: dashQ.data?.profile.avatarUrl ?? null,
+    demoAvatarUrl: demoUser?.avatarUrl ?? (demoPreviewAvatar || null),
+    failedSrc: failedAvatarSrc,
+  });
   const hasCustomAvatar = Boolean(customAvatarUrl);
   const rawStatus = real ? (dashQ.data?.user.status ?? "active") : (demoUser?.status ?? "active");
   const statusLabel = `${rawStatus.charAt(0).toUpperCase()}${rawStatus.slice(1)} Member`;

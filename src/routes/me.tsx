@@ -36,6 +36,35 @@ export const Route = createFileRoute("/me")({
   component: Me,
 });
 
+function GoldCrownSticker() {
+  return (
+    <svg
+      viewBox="0 0 48 38"
+      aria-hidden="true"
+      className="pointer-events-none absolute -right-2.5 -top-3 z-20 h-9 w-11 rotate-[22deg] drop-shadow-[0_3px_6px_rgba(175,95,0,0.5)]"
+    >
+      <defs>
+        <linearGradient id="fgCrownGold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFF6A8" />
+          <stop offset="45%" stopColor="#F9BC26" />
+          <stop offset="100%" stopColor="#C87200" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M8 29 L5 13 L15.5 21 L24 8.5 L32.5 21 L43 13 L40 29 Z"
+        fill="url(#fgCrownGold)"
+        stroke="#FFF8D2"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <rect x="8" y="30.5" width="32" height="4" rx="2" fill="url(#fgCrownGold)" stroke="#FFF8D2" strokeWidth="1" />
+      <circle cx="5" cy="11" r="2.7" fill="#FFE67A" stroke="#C87200" strokeWidth="0.9" />
+      <circle cx="24" cy="6.5" r="3.1" fill="#FFE67A" stroke="#C87200" strokeWidth="0.9" />
+      <circle cx="43" cy="11" r="2.7" fill="#FFE67A" stroke="#C87200" strokeWidth="0.9" />
+    </svg>
+  );
+}
+
 export function Me() {
   const real = apiConfigured();
   const nav = useNavigate();
@@ -76,12 +105,12 @@ export function Me() {
   const totalIncome = real ? (liveWallet?.totalEarned ?? 0) : user.earnings;
 
   const walletStats = [
-    { label: "Withdraw Balance", value: withdrawBalance, icon: Wallet },
-    { label: "Today Income", value: todayIncome, icon: CalendarCheck },
-    { label: "Recharge Balance", value: rechargeBalance, icon: Smartphone },
-    { label: "Team Income", value: teamIncome, icon: Users },
-    { label: "Total Products", value: totalProducts, icon: Gift },
-    { label: "Total Income", value: totalIncome, icon: TrendingUp },
+    { label: "Withdraw\nBalance", value: withdrawBalance, icon: Wallet, fill: true },
+    { label: "Today Income", value: todayIncome, icon: CalendarCheck, fill: false },
+    { label: "Recharge\nBalance", value: rechargeBalance, icon: Smartphone, fill: false },
+    { label: "Team Income", value: teamIncome, icon: Users, fill: true },
+    { label: "Total\nProducts", value: totalProducts, icon: Gift, fill: true },
+    { label: "Total Income", value: totalIncome, icon: TrendingUp, fill: false },
   ] as const;
 
   const copyUserId = () => {
@@ -101,78 +130,98 @@ export function Me() {
 
   return (
     <MobileShell activeTab="/me" className="pb-me-ref relative isolate">
-      {/* Ambient layered red/white background waves */}
-      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-        <svg viewBox="0 0 430 900" preserveAspectRatio="none" className="h-full w-full">
-          <defs>
-            <linearGradient id="fgBgWave1" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FF101B" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#A90016" stopOpacity="0.88" />
-            </linearGradient>
-            <linearGradient id="fgBgWave2" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#A90016" />
-              <stop offset="60%" stopColor="#FF101B" />
-              <stop offset="100%" stopColor="#FF5263" stopOpacity="0.7" />
-            </linearGradient>
-          </defs>
-          <path d="M290 290 C370 250 420 270 430 330 L430 470 C375 430 335 370 290 290 Z" fill="url(#fgBgWave1)" opacity="0.28" />
-          <path d="M-20 715 C110 780 280 795 450 725 L450 910 L-20 910 Z" fill="url(#fgBgWave2)" opacity="0.92" />
-          <path d="M-20 755 C135 835 305 845 450 775 L450 910 L-20 910 Z" fill="#ffffff" opacity="0.22" />
-        </svg>
-      </div>
+      {/* Top glossy crimson wave hero + silk background folds + right ribbon swoosh */}
+      <svg
+        viewBox="0 0 430 440"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 top-0 -z-10 h-[440px] w-full"
+      >
+        <defs>
+          <linearGradient id="fgTopRedMain" x1="0%" y1="0%" x2="100%" y2="85%">
+            <stop offset="0%" stopColor="#930010" />
+            <stop offset="48%" stopColor="#FF101B" />
+            <stop offset="100%" stopColor="#7C000E" />
+          </linearGradient>
+          <linearGradient id="fgTopRedRibbon" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FF353E" stopOpacity="0.95" />
+            <stop offset="55%" stopColor="#CC0014" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#8A000F" stopOpacity="0.98" />
+          </linearGradient>
+          <linearGradient id="fgSilkHighlight" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#F5E5E7" stopOpacity="0.7" />
+            <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#FADCE0" stopOpacity="0.5" />
+          </linearGradient>
+        </defs>
 
-      {/* Full-width glossy red wave header */}
-      <header className="relative overflow-hidden bg-gradient-to-br from-[#FF101B] via-[#DC061D] to-[#A90016] px-4 pb-16 pt-2 text-white">
-        <svg
-          viewBox="0 0 430 156"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full"
+        {/* Main deep red header region */}
+        <path d="M0 0 H430 V74 C365 56 320 116 225 112 C135 108 65 138 0 116 Z" fill="url(#fgTopRedMain)" />
+        {/* Glossy diagonal light sheen inside red header */}
+        <path d="M180 0 H430 V58 C345 48 295 88 215 95 C140 100 95 62 180 0 Z" fill="#FF3A42" fillOpacity="0.32" />
+        {/* Curved white silk ribbon flowing across lower header */}
+        <path d="M0 116 C65 138 135 108 225 112 C320 116 365 56 430 74 V162 C360 144 295 162 210 170 C110 180 42 150 0 146 Z" fill="url(#fgSilkHighlight)" />
+        {/* Secondary soft wave fold */}
+        <path d="M0 132 C95 166 205 114 335 124 C382 128 408 118 430 108 V200 C335 182 225 198 0 176 Z" fill="#ffffff" fillOpacity="0.88" />
+
+        {/* Flowing crimson curl sweeping along right margin behind dots and beside My Wallet */}
+        <path d="M295 94 C355 58 402 48 430 62 V114 C392 98 345 102 295 94 Z" fill="url(#fgTopRedRibbon)" opacity="0.92" />
+        <path d="M430 182 C388 220 356 268 386 330 C402 362 418 388 430 410 Z" fill="url(#fgTopRedRibbon)" opacity="0.92" />
+        <path d="M430 225 C404 256 392 294 416 348 L430 374 Z" fill="#FF4B55" opacity="0.45" />
+      </svg>
+
+      {/* Bottom flowing red/white silk waves behind Menu end & Floating Pill Nav */}
+      <svg
+        viewBox="0 0 430 260"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 left-0 -z-10 h-[260px] w-full"
+      >
+        <defs>
+          <linearGradient id="fgBotRed1" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#920010" />
+            <stop offset="55%" stopColor="#FF101B" />
+            <stop offset="100%" stopColor="#7A000C" />
+          </linearGradient>
+          <linearGradient id="fgBotRed2" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#B80015" />
+            <stop offset="55%" stopColor="#FF2530" />
+            <stop offset="100%" stopColor="#85000E" />
+          </linearGradient>
+        </defs>
+        <path d="M0 16 C42 96 18 148 165 186 C290 218 375 185 430 142 V260 H0 Z" fill="url(#fgBotRed1)" opacity="0.96" />
+        <path d="M0 98 C98 182 252 214 430 164 V260 H0 Z" fill="url(#fgBotRed2)" opacity="0.9" />
+        <path d="M0 168 C130 218 280 228 430 192 V260 H0 Z" fill="#ffffff" opacity="0.22" />
+        <path d="M0 202 C140 245 295 245 430 212 V260 H0 Z" fill="#ffffff" opacity="0.18" />
+      </svg>
+
+      {/* Decorative side dot grids */}
+      <div className="pb-me-dot-grid-light pointer-events-none absolute left-4 top-[54px] h-9 w-12" aria-hidden="true" />
+      <div className="pb-me-dot-grid pointer-events-none absolute right-4 top-[134px] h-11 w-10" aria-hidden="true" />
+
+      {/* Top Navigation Row inside Red Header */}
+      <header className="relative z-10 flex h-12 items-center justify-between px-3 pt-1 text-white">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={goBack}
+          aria-label="Back"
+          className="text-white hover:bg-white/15 hover:text-white"
         >
-          <defs>
-            <linearGradient id="fgHeadSheen" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.24" />
-              <stop offset="55%" stopColor="#ffffff" stopOpacity="0.06" />
-              <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path d="M0 0 H430 V82 C335 128 195 142 0 70 Z" fill="url(#fgHeadSheen)" />
-          <path d="M0 95 C95 62 195 138 430 58 V156 H0 Z" fill="#A90016" fillOpacity="0.45" />
-          <path d="M0 112 C115 152 285 95 430 105 V156 H0 Z" fill="#ffffff" fillOpacity="0.32" />
-          <path d="M0 120 C120 158 295 104 430 112 V156 H0 Z" fill="#fff8f9" />
-        </svg>
-
-        <div className="pb-me-dot-grid-light pointer-events-none absolute left-4 top-14 h-9 w-9 opacity-80" aria-hidden="true" />
-        <div className="pb-me-dot-grid-light pointer-events-none absolute right-5 top-16 h-9 w-9 opacity-60" aria-hidden="true" />
-
-        <div className="relative z-10 flex h-12 items-center justify-between">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={goBack}
-            aria-label="Back"
-            className="text-white hover:bg-white/15 hover:text-white"
-          >
-            <ChevronLeft className="h-6 w-6" strokeWidth={2.4} />
-          </Button>
-          <h1 className="text-[17px] font-bold tracking-tight text-white">Me</h1>
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className="text-white hover:bg-white/15 hover:text-white"
-          >
-            <Link to="/profile" aria-label="Settings">
-              <Settings className="h-[22px] w-[22px]" strokeWidth={2} />
-            </Link>
-          </Button>
-        </div>
+          <ChevronLeft className="h-6 w-6" strokeWidth={2.5} />
+        </Button>
+        <h1 className="text-[18px] font-bold tracking-tight text-white">Me</h1>
+        <Button asChild variant="ghost" size="icon" className="text-white hover:bg-white/15 hover:text-white">
+          <Link to="/profile" aria-label="Settings">
+            <Settings className="h-[22px] w-[22px]" strokeWidth={2} />
+          </Link>
+        </Button>
       </header>
 
       {unauth ? (
-        <main className="pb-content relative z-10 -mt-6 pt-2">
-          <div className="rounded-[22px] border border-[#FF101B]/15 bg-white/90 p-6 text-center shadow-[0_8px_24px_rgba(169,0,22,0.10)] backdrop-blur-md">
+        <main className="pb-content relative z-10 mt-10 pt-2">
+          <div className="rounded-[22px] border border-white bg-white/90 p-6 text-center shadow-[0_10px_28px_rgba(169,0,22,0.12)] backdrop-blur-md">
             <h2 className="text-lg font-bold text-neutral-900">Sign in to Fruitgo</h2>
             <p className="mt-1 text-sm text-neutral-600">View your wallet, bank details, referrals, and investments.</p>
             <div className="mt-4 flex justify-center gap-3">
@@ -187,94 +236,116 @@ export function Me() {
         </main>
       ) : (
         <>
-          {/* Profile Section with golden glowing border, crown, verified badge, copy ID, & lines */}
-          <section className="relative z-10 -mt-14 px-4 text-center">
-            <div className="pb-me-dot-grid pointer-events-none absolute right-5 top-12 h-11 w-11 opacity-75" aria-hidden="true" />
-
+          {/* Centered Profile Section */}
+          <section className="relative z-10 mt-1 px-4 text-center">
             <div className="relative mx-auto inline-block">
-              <div className="pb-me-avatar-ring rounded-full p-[3px]">
-                <div className="h-[86px] w-[86px] overflow-hidden rounded-full border-2 border-white bg-[#FDECEF]">
+              <div className="pb-me-avatar-ring rounded-full p-[3.5px]">
+                <div className="h-[88px] w-[88px] overflow-hidden rounded-full border-[2.5px] border-white bg-[#FDECEF]">
                   <img src={avatarSrc} alt={displayName} className="h-full w-full object-cover object-top" />
                 </div>
               </div>
-              <span
-                aria-hidden="true"
-                className="absolute -right-2.5 -top-2.5 grid h-8 w-8 rotate-[18deg] place-items-center rounded-full bg-gradient-to-br from-[#FFE56E] via-[#F5B01D] to-[#C87600] text-white shadow-[0_3px_10px_rgba(212,127,0,0.55)] ring-2 ring-white/80"
-              >
-                <Crown className="h-4 w-4 fill-white" strokeWidth={2} />
-              </span>
+              <GoldCrownSticker />
             </div>
 
-            <div className="mt-2 flex items-center justify-center gap-1.5">
-              <h2 className="text-xl font-extrabold tracking-tight text-neutral-950">{displayName}</h2>
+            <div className="mt-1.5 flex items-center justify-center gap-1.5">
+              <h2 className="text-[21px] font-extrabold leading-tight tracking-tight text-[#111113]">{displayName}</h2>
               <span
                 title="Verified Member"
                 aria-label="Verified Member"
-                className="grid h-4 w-4 place-items-center rounded-full bg-gradient-to-br from-[#FF101B] to-[#A90016] text-white shadow-xs"
+                className="grid h-[18px] w-[18px] place-items-center rounded-full bg-gradient-to-br from-[#FF101B] to-[#A90016] text-white shadow-xs"
               >
-                <Check className="h-2.5 w-2.5" strokeWidth={3.5} />
+                <Check className="h-3 w-3" strokeWidth={3.4} />
               </span>
             </div>
 
-            <div className="mt-0.5 flex items-center justify-center gap-1.5 text-xs font-medium text-neutral-600">
+            <div className="mt-0.5 flex items-center justify-center gap-1.5 text-[13px] font-medium text-[#3b3b40]">
               <span>User ID: {displayId}</span>
               <button
                 type="button"
                 onClick={copyUserId}
                 aria-label="Copy User ID"
-                className="inline-flex h-5 w-5 items-center justify-center rounded text-neutral-700 transition-colors hover:bg-[#FF101B]/10 hover:text-[#D9001B]"
+                className="inline-flex h-5 w-5 items-center justify-center rounded text-[#27272a] transition-colors hover:bg-[#FF101B]/10 hover:text-[#D90016]"
               >
-                <Copy className="h-3.5 w-3.5" />
+                <Copy className="h-3.5 w-3.5" strokeWidth={2.2} />
               </button>
             </div>
 
             <div className="mt-2 flex items-center justify-center gap-2.5">
-              <span className="h-px w-12 bg-gradient-to-r from-transparent to-[#FF101B]/55" aria-hidden="true" />
-              <span className="pb-me-badge-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-0.5 text-[11px] font-bold text-white">
+              <span className="h-px w-14 bg-gradient-to-r from-transparent to-[#D90016]/75" aria-hidden="true" />
+              <span className="pb-me-badge-pill inline-flex items-center gap-1.5 rounded-full px-4 py-[3px] text-[11.5px] font-bold tracking-tight text-white">
                 <Crown className="h-3.5 w-3.5 fill-[#FFD95E] text-[#FFD95E]" />
                 {statusLabel}
               </span>
-              <span className="h-px w-12 bg-gradient-to-l from-transparent to-[#FF101B]/55" aria-hidden="true" />
+              <span className="h-px w-14 bg-gradient-to-l from-transparent to-[#D90016]/75" aria-hidden="true" />
             </div>
           </section>
 
           <main className="pb-content relative z-10 space-y-3 pt-3">
-            {/* My Wallet Card */}
+            {/* My Wallet Card with Curved Red Header & 6 Rounded White Stat Cards */}
             <section
               aria-label="My Wallet"
-              className="overflow-hidden rounded-[22px] border border-[#FF101B]/18 bg-white/85 shadow-[0_10px_26px_rgba(169,0,22,0.10)] backdrop-blur-md"
+              className="overflow-hidden rounded-[22px] border border-white/90 bg-white/85 shadow-[0_10px_28px_rgba(169,0,22,0.12)] backdrop-blur-md"
             >
-              <div className="pb-me-wallet-head relative flex items-center justify-between overflow-hidden px-3 py-2 text-white">
-                <span
+              {/* Signature Curved Red Header */}
+              <div className="relative h-[48px] bg-gradient-to-b from-[#FFEFF2] to-[#FFF6F8]">
+                <svg
+                  viewBox="0 0 398 48"
+                  preserveAspectRatio="none"
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-4 -top-4 h-16 w-40 rounded-full bg-white/10 blur-[1px]"
-                />
-                <div className="relative z-10 flex items-center gap-2.5">
-                  <span className="grid h-8 w-8 place-items-center rounded-xl border border-white/30 bg-gradient-to-br from-[#FF3B45] to-[#B00018] shadow-sm">
-                    <Wallet className="h-[18px] w-[18px] text-white" />
-                  </span>
-                  <span className="text-[15px] font-bold tracking-tight">My Wallet</span>
-                </div>
-                <Link
-                  to="/wallet"
-                  className="relative z-10 inline-flex items-center gap-0.5 text-xs font-semibold text-white/95 hover:text-white"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
                 >
-                  View Details
-                  <ChevronRight className="h-4 w-4" />
-                </Link>
+                  <defs>
+                    <linearGradient id="fgWalletHeadGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#FF141E" />
+                      <stop offset="50%" stopColor="#DC0016" />
+                      <stop offset="100%" stopColor="#A90016" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M0 0 H398 V46 C332 46 286 24 226 36 C172 47 132 48 0 48 Z"
+                    fill="url(#fgWalletHeadGrad)"
+                  />
+                  <path
+                    d="M0 0 H205 C175 18 140 34 0 38 Z"
+                    fill="#FF4A53"
+                    fillOpacity="0.22"
+                  />
+                </svg>
+
+                <div className="relative z-10 flex h-full items-center justify-between px-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid h-9 w-9 place-items-center rounded-full border border-white/40 bg-gradient-to-br from-[#FF3B45] to-[#B00015] shadow-[0_3px_10px_rgba(120,0,14,0.35)]">
+                      <Wallet className="h-[19px] w-[19px] text-white" strokeWidth={2.2} />
+                    </span>
+                    <span className="text-[16px] font-bold tracking-tight text-white">My Wallet</span>
+                  </div>
+                  <Link
+                    to="/wallet"
+                    className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-white/95 hover:text-white"
+                  >
+                    View Details
+                    <ChevronRight className="h-4 w-4" />
+                  </Link>
+                </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 bg-gradient-to-b from-[#FFF4F6]/90 to-[#FFF9FA]/95 p-2.5">
-                {walletStats.map(({ label, value, icon: Icon }) => (
+              {/* 3x2 Grid of 6 Individual White/Pink Stat Cards */}
+              <div className="grid grid-cols-3 gap-2 bg-gradient-to-b from-[#FFF1F3]/85 to-[#FFF9FA]/95 p-2.5">
+                {walletStats.map(({ label, value, icon: Icon, fill }) => (
                   <div
                     key={label}
-                    className="rounded-xl border border-[#FF101B]/10 bg-gradient-to-b from-white to-[#FFF7F8] px-2 py-2.5 shadow-[0_2px_10px_rgba(169,0,22,0.06)]"
+                    className="flex min-h-[76px] flex-col justify-between rounded-[15px] border border-[#FFCED5]/65 bg-white/95 px-2 py-2.5 shadow-[0_3px_10px_rgba(169,0,22,0.06)]"
                   >
                     <div className="flex items-center gap-1.5">
-                      <Icon className="h-5 w-5 shrink-0 text-[#D9001B]" strokeWidth={2.2} />
-                      <span className="text-[10px] font-semibold leading-tight text-neutral-900">{label}</span>
+                      <Icon
+                        className={`h-[21px] w-[21px] shrink-0 text-[#DF0016] ${fill ? "fill-[#DF0016]/15" : ""}`}
+                        strokeWidth={2.1}
+                      />
+                      <span className="whitespace-pre-line text-[10.5px] font-medium leading-[1.15] text-[#17171a]">
+                        {label}
+                      </span>
                     </div>
-                    <p className="mt-1.5 truncate text-[14px] font-extrabold tracking-tight text-neutral-950 tabular-nums">
+                    <p className="mt-1.5 truncate text-center text-[15.5px] font-extrabold leading-none tracking-tight text-[#0e0e11] tabular-nums">
                       {inr(value)}
                     </p>
                   </div>
@@ -282,24 +353,24 @@ export function Me() {
               </div>
             </section>
 
-            {/* Withdraw and Recharge Equal Pill Buttons */}
-            <div className="grid grid-cols-2 gap-2.5">
+            {/* Equal-Width Withdraw & Recharge Buttons */}
+            <div className="grid grid-cols-2 gap-3">
               <Button
                 asChild
-                className="h-11 rounded-full border-0 bg-gradient-to-r from-[#FF101B] to-[#A90016] text-[13.5px] font-bold text-white shadow-[0_6px_16px_rgba(255,16,27,0.32)] hover:opacity-95"
+                className="pb-me-withdraw-btn h-[44px] rounded-full border-0 text-[14px] font-bold text-white hover:opacity-95"
               >
                 <Link to="/withdraw">
-                  <ArrowUpFromLine className="h-4 w-4" strokeWidth={2.5} />
+                  <ArrowUpFromLine className="h-[18px] w-[18px]" strokeWidth={2.5} />
                   Withdraw
                 </Link>
               </Button>
               <Button
                 asChild
                 variant="outline"
-                className="h-11 rounded-full border-[1.5px] border-[#C9001A] bg-white text-[13.5px] font-bold text-[#B80018] shadow-[0_4px_12px_rgba(169,0,22,0.07)] hover:bg-[#FFF2F4] hover:text-[#A90016]"
+                className="h-[44px] rounded-full border-[1.5px] border-[#A80014] bg-white text-[14px] font-bold text-[#B80015] shadow-[0_4px_12px_rgba(169,0,22,0.08)] hover:bg-[#FFF2F4] hover:text-[#900010]"
               >
                 <Link to="/deposit">
-                  <Smartphone className="h-4 w-4" strokeWidth={2.3} />
+                  <Smartphone className="h-[18px] w-[18px]" strokeWidth={2.2} />
                   Recharge
                 </Link>
               </Button>
@@ -308,22 +379,22 @@ export function Me() {
             {/* White Glass Menu Card */}
             <nav
               aria-label="Account Menu"
-              className="divide-y divide-[#FF101B]/10 overflow-hidden rounded-[20px] border border-[#FF101B]/15 bg-white/88 shadow-[0_8px_22px_rgba(169,0,22,0.07)] backdrop-blur-md"
+              className="divide-y divide-[#F3DCE0] overflow-hidden rounded-[22px] border border-white bg-white/90 shadow-[0_10px_28px_rgba(169,0,22,0.09)] backdrop-blur-md"
             >
               <Link to="/investments" className="pb-me-menu-row">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#FF101B] to-[#A90016] text-white shadow-xs">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#FF2A32] to-[#B00015] text-white shadow-[0_2px_8px_rgba(220,0,22,0.3)]">
                   <Gift className="h-4 w-4" />
                 </span>
                 <span className="flex-1 text-left">My Investments</span>
-                <ChevronRight className="h-4 w-4 text-neutral-900" />
+                <ChevronRight className="h-4 w-4 text-[#16161a]" />
               </Link>
 
               <Link to="/gift-code" className="pb-me-menu-row">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#FF101B] to-[#A90016] text-white shadow-xs">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#FF2A32] to-[#B00015] text-white shadow-[0_2px_8px_rgba(220,0,22,0.3)]">
                   <Gift className="h-4 w-4" />
                 </span>
                 <span className="flex-1 text-left">Gift Code</span>
-                <ChevronRight className="h-4 w-4 text-neutral-900" />
+                <ChevronRight className="h-4 w-4 text-[#16161a]" />
               </Link>
 
               <button
@@ -334,35 +405,35 @@ export function Me() {
                 }}
                 className="pb-me-menu-row"
               >
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#FF101B] to-[#A90016] text-white shadow-xs">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#FF2A32] to-[#B00015] text-white shadow-[0_2px_8px_rgba(220,0,22,0.3)]">
                   <Landmark className="h-4 w-4" />
                 </span>
                 <span className="flex-1 text-left">Bank Accounts</span>
-                <ChevronRight className="h-4 w-4 text-neutral-900" />
+                <ChevronRight className="h-4 w-4 text-[#16161a]" />
               </button>
 
               <Link to="/notifications" className="pb-me-menu-row">
-                <span className="grid h-7 w-7 shrink-0 place-items-center text-[#D9001B]">
-                  <Bell className="h-5 w-5" strokeWidth={2.1} />
+                <span className="grid h-7 w-7 shrink-0 place-items-center text-[#D40018]">
+                  <Bell className="h-[21px] w-[21px]" strokeWidth={2.1} />
                 </span>
                 <span className="flex-1 text-left">Notifications</span>
-                <ChevronRight className="h-4 w-4 text-neutral-900" />
+                <ChevronRight className="h-4 w-4 text-[#16161a]" />
               </Link>
 
               <Link to="/profile" className="pb-me-menu-row">
-                <span className="grid h-7 w-7 shrink-0 place-items-center text-[#D9001B]">
-                  <KeyRound className="h-5 w-5" strokeWidth={2.1} />
+                <span className="grid h-7 w-7 shrink-0 place-items-center text-[#D40018]">
+                  <KeyRound className="h-[21px] w-[21px]" strokeWidth={2.1} />
                 </span>
                 <span className="flex-1 text-left">Profile & Password</span>
-                <ChevronRight className="h-4 w-4 text-neutral-900" />
+                <ChevronRight className="h-4 w-4 text-[#16161a]" />
               </Link>
 
               <button type="button" onClick={logout} className="pb-me-menu-row">
-                <span className="grid h-7 w-7 shrink-0 place-items-center text-[#D9001B]">
-                  <LogOut className="h-5 w-5" strokeWidth={2.1} />
+                <span className="grid h-7 w-7 shrink-0 place-items-center text-[#D40018]">
+                  <LogOut className="h-[21px] w-[21px]" strokeWidth={2.1} />
                 </span>
                 <span className="flex-1 text-left">Logout</span>
-                <ChevronRight className="h-4 w-4 text-neutral-900" />
+                <ChevronRight className="h-4 w-4 text-[#16161a]" />
               </button>
             </nav>
           </main>
@@ -382,3 +453,4 @@ export function Me() {
     </MobileShell>
   );
 }
+

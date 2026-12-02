@@ -28,7 +28,7 @@ import { AvatarUploadDialog } from "@/components/pb/avatar-upload-dialog";
 import { MobileShell, meta } from "@/components/pb/shell";
 import { BankAccountsManager } from "@/components/panel/bank-accounts";
 import { ApiError, api, apiConfigured, type ApiBankAccount, type ApiDashboard, type ApiTransaction, type ApiWallet } from "@/lib/api";
-import { resolveAvatarSrc } from "@/lib/avatar";
+import { avatarImgClass, resolveAvatarSrc } from "@/lib/avatar";
 import { inr, user } from "@/lib/demo-data";
 import { useDemo } from "@/lib/demo-store";
 import { useGoBack } from "@/lib/navigation";
@@ -97,7 +97,7 @@ export function Me() {
   const demoUser = !real && d.currentUserId ? d.users.find(u => u.id === d.currentUserId) : undefined;
   const displayName = real ? (dashQ.data?.user.name ?? "Member") : (demoUser?.name ?? user.name);
   const displayId = real ? (dashQ.data?.user.id ?? "—") : (demoUser?.id ?? user.id);
-  const { avatarSrc, rawAvatarSrc, customAvatarUrl } = resolveAvatarSrc({
+  const { avatarSrc, rawAvatarSrc, customAvatarUrl, isDefault } = resolveAvatarSrc({
     real,
     apiAvatarUrl: dashQ.data?.profile.avatarUrl ?? null,
     demoAvatarUrl: demoUser?.avatarUrl ?? (demoPreviewAvatar || null),
@@ -278,7 +278,7 @@ export function Me() {
                       src={avatarSrc}
                       alt={displayName}
                       onError={() => setFailedAvatarSrc(rawAvatarSrc)}
-                      className="h-full w-full object-cover object-top"
+                      className={avatarImgClass(isDefault)}
                     />
                   </div>
                 </div>

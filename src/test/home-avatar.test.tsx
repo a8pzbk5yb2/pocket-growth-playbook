@@ -54,16 +54,26 @@ afterEach(() => {
 
 describe("Home Welcome Back avatar", () => {
   it("resolves custom and fallback avatar sources cleanly", () => {
-    expect(resolveAvatarSrc({ real: true, apiAvatarUrl: "https://i.ibb.co/custom/pic.png" }).avatarSrc).toBe("https://i.ibb.co/custom/pic.png");
-    expect(resolveAvatarSrc({ real: true, apiAvatarUrl: "" }).avatarSrc).toBe(DEFAULT_AVATAR_URL);
+    expect(DEFAULT_AVATAR_URL).toBe("/fruitgo-default-avatar.jpg");
+    expect(resolveAvatarSrc({ real: true, apiAvatarUrl: "https://i.ibb.co/custom/pic.png" })).toMatchObject({
+      avatarSrc: "https://i.ibb.co/custom/pic.png",
+      isDefault: false,
+    });
+    expect(resolveAvatarSrc({ real: true, apiAvatarUrl: "" })).toMatchObject({
+      avatarSrc: DEFAULT_AVATAR_URL,
+      isDefault: true,
+    });
     expect(
       resolveAvatarSrc({
         real: true,
         apiAvatarUrl: "https://i.ibb.co/broken/pic.png",
         failedSrc: "https://i.ibb.co/broken/pic.png",
-      }).avatarSrc,
-    ).toBe(DEFAULT_AVATAR_URL);
-    expect(resolveAvatarSrc({ real: false, demoAvatarUrl: "data:image/png;base64,abc" }).avatarSrc).toBe("data:image/png;base64,abc");
+      }),
+    ).toMatchObject({ avatarSrc: DEFAULT_AVATAR_URL, isDefault: true });
+    expect(resolveAvatarSrc({ real: false, demoAvatarUrl: "data:image/png;base64,abc" })).toMatchObject({
+      avatarSrc: "data:image/png;base64,abc",
+      isDefault: false,
+    });
   });
 
   it("displays the user's ImgBB profile photo next to Welcome back on Home and falls back on error", async () => {

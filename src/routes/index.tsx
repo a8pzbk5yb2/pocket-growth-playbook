@@ -13,7 +13,7 @@ import growth from "@/assets/fruitgo-home-growth.webp.asset.json";
 import { JoiningBonusBanner } from "@/components/pb/joining-bonus";
 import { Logo, MobileShell, meta } from "@/components/pb/shell";
 import { ApiError, api, apiConfigured, type ApiDashboard } from "@/lib/api";
-import { resolveAvatarSrc } from "@/lib/avatar";
+import { avatarImgClass, resolveAvatarSrc } from "@/lib/avatar";
 import { inr, user } from "@/lib/demo-data";
 import { useOptionalDemo } from "@/lib/demo-store";
 import { usePreservedState } from "@/lib/navigation";
@@ -47,7 +47,7 @@ export function Home() {
   };
   const demoUser = !real && d?.currentUserId ? d.users.find(u => u.id === d.currentUserId) : undefined;
   const displayName = real ? (dash?.user.name ?? (guest ? "Guest" : "Member")) : (demoUser?.name ?? user.name);
-  const { avatarSrc, rawAvatarSrc } = resolveAvatarSrc({
+  const { avatarSrc, rawAvatarSrc, isDefault } = resolveAvatarSrc({
     real,
     apiAvatarUrl: dash?.profile.avatarUrl ?? null,
     demoAvatarUrl: demoUser?.avatarUrl ?? null,
@@ -102,7 +102,7 @@ export function Home() {
                   src={avatarSrc}
                   alt={displayName}
                   onError={() => setFailedAvatarSrc(rawAvatarSrc)}
-                  className="h-full w-full object-cover object-top"
+                  className={avatarImgClass(isDefault)}
                 />
               </div>
             )}

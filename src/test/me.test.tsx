@@ -120,6 +120,7 @@ describe("Me page redesign", () => {
     renderWithQuery(<Me />);
 
     expect(await screen.findByText("Riyaj")).toBeTruthy();
+    expect(screen.getByAltText("Riyaj").getAttribute("src")).toBe("/fruitgo-default-avatar.jpg");
     expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/profile");
     expect(screen.getByText("User ID: PB315592")).toBeTruthy();
@@ -191,6 +192,7 @@ describe("Me page redesign", () => {
 
     renderWithQuery(<Me />);
     expect(await screen.findByText("Riyaj")).toBeTruthy();
+    expect(screen.getByAltText("Riyaj").getAttribute("src")).toBe("/fruitgo-default-avatar.jpg");
 
     fireEvent.click(screen.getByRole("button", { name: "Change profile photo" }));
     expect(await screen.findByText("Profile Photo")).toBeTruthy();
@@ -262,7 +264,7 @@ describe("Me page redesign", () => {
       expect(delMock).toHaveBeenCalledWith("/me/avatar");
     });
     await vi.waitFor(() => {
-      expect(screen.getByAltText("Riyaj").getAttribute("src")).not.toBe(existingUrl);
+      expect(screen.getByAltText("Riyaj").getAttribute("src")).toBe("/fruitgo-default-avatar.jpg");
     });
   });
 

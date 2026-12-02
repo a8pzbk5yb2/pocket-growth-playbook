@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { api, errMessage } from "@/lib/api";
+import { DEFAULT_AVATAR_URL, avatarImgClass } from "@/lib/avatar";
 
 /** Modal dialog for picking, previewing, uploading (ImgBB via backend), or removing a user profile photo. */
 export function AvatarUploadDialog({
@@ -169,7 +170,11 @@ export function AvatarUploadDialog({
         <div className="flex flex-col items-center gap-4 pt-1">
           <div className="pb-me-avatar-ring rounded-full p-[3.5px]">
             <div className="h-24 w-24 overflow-hidden rounded-full border-[2.5px] border-white bg-[#FDECEF]">
-              <img src={localPreview || currentSrc} alt={`${displayName} preview`} className="h-full w-full object-cover object-top" />
+              <img
+                src={localPreview || currentSrc}
+                alt={`${displayName} preview`}
+                className={avatarImgClass(!localPreview && currentSrc === DEFAULT_AVATAR_URL)}
+              />
             </div>
           </div>
 

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, Bell, ChevronLeft, ChevronRight, Crown, Gift, Handshake, Headphones, Menu, TrendingUp, UserRound } from "lucide-react";
+import { BadgeCheck, Bell, ChevronLeft, ChevronRight, Crown, Gift, Handshake, Headphones, TrendingUp, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import hero from "@/assets/fruitgo-home-hero.webp.asset.json";
 import apples from "@/assets/fruitgo-home-apples.webp.asset.json";
@@ -29,10 +29,7 @@ function Home() {
   const showJoiningOffer = !real || guest || dash?.joiningBonusEligible === true;
 
   return <MobileShell className="pb-home-reference">
-    <header className="fg-home-top"><Logo /><div className="flex gap-1">
-      <Button asChild variant="ghost" size="icon" className="fg-header-icon" aria-label="Notifications"><Link to={guest ? "/login" : "/notifications"}><Bell />{(dash?.unreadNotifications ?? 0) > 0 && <span className="fg-notification-dot" />}</Link></Button>
-      <Button asChild variant="ghost" size="icon" className="fg-header-icon" aria-label="Account menu"><Link to={guest ? "/login" : "/me"}><Menu /></Link></Button>
-    </div></header>
+    <header className="fg-home-top"><Logo /><Button asChild variant="ghost" size="icon" className="fg-header-icon" aria-label="Notifications"><Link to={guest ? "/login" : "/notifications"}><Bell />{(dash?.unreadNotifications ?? 0) > 0 && <span className="fg-notification-dot" />}</Link></Button></header>
     <main className="fg-home-content">
       <section className="fg-home-hero">
         <img src={hero.url} alt="Fresh fruit basket in an orchard with a woman holding an apple" fetchPriority="high" />

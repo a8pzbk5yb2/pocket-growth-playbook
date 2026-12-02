@@ -37,6 +37,27 @@ function user_invite_code(int $userId, string $fallback): string {
   return is_string($code) && $code !== '' ? $code : $fallback;
 }
 
+function referral_income_breakdown(PDO $p, int $uid, ?int $directBonusPaise = null): array {
+  if ($directBonusPaise === null) {
+    $bs = $p->prepare('SELECT COALESCE(SUM(r.reward_paise), 0) FROM referrals r JOIN users u ON u.id = r.referred_user_id WHERE r.referrer_user_id = ? AND u.deleted_at IS NULL');
+    $bs->execute([$uid]);
+    $directBonusPaise = (int)$bs->fetchColumn();
+  }
+  $levels = ['B' => 0, 'C' => 0, 'D' => 0];
+  $c = $p->prepare('SELECT level, COALESCE(SUM(amount_paise),0) AS total FROM referral_commissions WHERE beneficiary_user_id = ? GROUP BY level');
+  $c->execute([$uid]);
+  foreach ($c->fetchAll() as $row) {
+    if (isset($levels[$row['level']])) $levels[$row['level']] = (int)$row['total'];
+  }
+  $commissionPaise = array_sum($levels);
+  return [
+    'bonusPaise' => $directBonusPaise,
+    'commissionPaise' => $commissionPaise,
+    'levels' => $levels,
+    'teamIncome' => paise_to_inr($directBonusPaise + $commissionPaise),
+  ];
+}
+
 function user_plans(): never {
   $rows = db()->query("SELECT * FROM plans WHERE status = 'active' AND deleted_at IS NULL ORDER BY sort_order ASC, id ASC")->fetchAll();
   ok(['plans' => array_map('plan_out', $rows)]);
@@ -86,11 +107,15 @@ function user_dashboard(): never {
   $recentTx = array_map('tx_out', $ts->fetchAll());
 
   $plans = array_map('plan_out', $p->query("SELECT * FROM plans WHERE status = 'active' AND deleted_at IS NULL ORDER BY sort_order ASC, id ASC")->fetchAll());
+  $referralIncome = referral_income_breakdown($p, $uid);
+  $todayIncome = paise_to_inr(user_today_income_paise($p, $uid, time()));
 
   ok([
     'user' => user_out($u),
     'wallet' => wallet_out($wallet),
     'totalInvested' => $totalInvested,
+    'todayIncome' => $todayIncome,
+    'teamIncome' => $referralIncome['teamIncome'],
     'investments' => $investments,
     'recentTransactions' => $recentTx,
     'profile' => [
@@ -181,24 +206,17 @@ function user_referrals(): never {
   $downline = referral_downline($p, $uid);
   $list = $downline['members']['B'];
   $bonusPaise = (int)round(array_sum(array_column($list, 'reward')) * 100);
-
-  $levels = ['B' => 0, 'C' => 0, 'D' => 0];
-  $c = $p->prepare('SELECT level, COALESCE(SUM(amount_paise),0) AS total FROM referral_commissions WHERE beneficiary_user_id = ? GROUP BY level');
-  $c->execute([$uid]);
-  foreach ($c->fetchAll() as $row) {
-    if (isset($levels[$row['level']])) $levels[$row['level']] = (int)$row['total'];
-  }
-  $commissionPaise = array_sum($levels);
+  $income = referral_income_breakdown($p, $uid, $bonusPaise);
   $counts = ['B' => 0, 'C' => 0, 'D' => 0];
   foreach (['B', 'C', 'D'] as $lv) $counts[$lv] = $downline['stats'][$lv]['total'];
 
   ok([
     'inviteCode' => $inviteCode,
-    'commissionEarned' => paise_to_inr($commissionPaise),
-    'commissionByLevel' => array_map('paise_to_inr', $levels),
+    'commissionEarned' => paise_to_inr($income['commissionPaise']),
+    'commissionByLevel' => array_map('paise_to_inr', $income['levels']),
     'membersByLevel' => $counts,
     'downline' => $downline,
-    'teamIncome' => paise_to_inr($bonusPaise + $commissionPaise),
+    'teamIncome' => $income['teamIncome'],
     'invitedBy' => $invRow ? ['code' => $invRow['code'], 'name' => $invRow['referrer_name'] ?? 'Fruitgo'] : null,
     'bonusEarned' => paise_to_inr($bonusPaise),
     'referrals' => $list,

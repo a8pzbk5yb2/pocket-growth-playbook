@@ -1,0 +1,152 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+import { Me } from "@/routes/me";
+
+const getMock = vi.fn();
+const postMock = vi.fn();
+const navMock = vi.fn();
+
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => () => ({}),
+  useNavigate: () => navMock,
+  Link: ({ children, to, className }: { children: ReactNode; to: string; className?: string }) => (
+    <a href={to} className={className}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("@/components/pb/shell", () => ({
+  MobileShell: ({ children, activeTab }: { children: ReactNode; activeTab?: string }) => (
+    <div data-active-tab={activeTab}>{children}</div>
+  ),
+  PageBar: ({ title }: { title: string }) => <header>{title}</header>,
+  meta: () => ({}),
+}));
+
+vi.mock("@/components/panel/bank-accounts", () => ({
+  BankAccountsManager: () => <div data-testid="bank-accounts-manager">Bank Accounts Manager</div>,
+}));
+
+vi.mock("@/lib/api", () => ({
+  ApiError: class extends Error {
+    constructor(public status: number, public code: string, message: string) {
+      super(message);
+    }
+  },
+  apiConfigured: () => true,
+  api: {
+    get: (...args: unknown[]) => getMock(...args),
+    post: (...args: unknown[]) => postMock(...args),
+  },
+}));
+
+vi.mock("@/lib/demo-store", () => ({
+  useDemo: () => ({
+    currentUserId: null,
+    users: [],
+    logout: vi.fn(),
+  }),
+}));
+
+vi.mock("sonner", () => ({
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
+}));
+
+function renderWithQuery(ui: ReactNode) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("Me page redesign", () => {
+  it("renders profile identity, all six My Wallet stats, action links, and all menu items", async () => {
+    getMock.mockImplementation((path: string) => {
+      if (path === "/me/dashboard") {
+        return Promise.resolve({
+          user: { id: "PB315592", name: "Riyaj", mobile: "9876543210", status: "active", joined: "2026-12-01T00:00:00Z" },
+          wallet: {
+            depositBalance: 1000,
+            withdrawableBalance: 420,
+            availableBalance: 1420,
+            totalDeposited: 1500,
+            totalEarned: 640,
+            totalWithdrawn: 220,
+          },
+          totalInvested: 1500,
+          todayIncome: 85,
+          teamIncome: 190,
+          investments: [],
+          recentTransactions: [],
+          profile: { displayName: "Riyaj", city: "Mumbai", avatarUrl: "" },
+          settings: { notifyPush: true, notifySms: false, language: "en" },
+          inviteCode: "PB50RK",
+          referralCount: 3,
+          unreadNotifications: 0,
+          plans: [],
+          recentNotifications: [],
+        });
+      }
+      return Promise.resolve({
+        wallet: {
+          depositBalance: 1000,
+          withdrawableBalance: 420,
+          availableBalance: 1420,
+          totalDeposited: 1500,
+          totalEarned: 640,
+          totalWithdrawn: 220,
+        },
+        bankAccounts: [],
+        recentTransactions: [],
+      });
+    });
+
+    renderWithQuery(<Me />);
+
+    expect(await screen.findByText("Riyaj")).toBeTruthy();
+    expect(screen.getByText("User ID: PB315592")).toBeTruthy();
+    expect(screen.getByText("Active Member")).toBeTruthy();
+
+    expect(screen.getByText("My Wallet").closest("a")?.getAttribute("href")).toBe("/wallet");
+    expect(screen.getByText("Withdraw Balance")).toBeTruthy();
+    expect(screen.getByText("₹420")).toBeTruthy();
+    expect(screen.getByText("Today Income")).toBeTruthy();
+    expect(screen.getByText("₹85")).toBeTruthy();
+    expect(screen.getByText("Recharge Balance")).toBeTruthy();
+    expect(screen.getByText("₹1,000")).toBeTruthy();
+    expect(screen.getByText("Team Income")).toBeTruthy();
+    expect(screen.getByText("₹190")).toBeTruthy();
+    expect(screen.getByText("Total Products")).toBeTruthy();
+    expect(screen.getByText("₹1,500")).toBeTruthy();
+    expect(screen.getByText("Total Income")).toBeTruthy();
+    expect(screen.getByText("₹640")).toBeTruthy();
+
+    expect(screen.getByRole("link", { name: /Withdraw/i }).getAttribute("href")).toBe("/withdraw");
+    expect(screen.getByRole("link", { name: /Recharge/i }).getAttribute("href")).toBe("/deposit");
+
+    expect(screen.getByRole("link", { name: /My Investments/i }).getAttribute("href")).toBe("/investments");
+    expect(screen.getByRole("link", { name: /Gift Code/i }).getAttribute("href")).toBe("/gift-code");
+    expect(screen.getByRole("link", { name: /Notifications/i }).getAttribute("href")).toBe("/notifications");
+    expect(screen.getByRole("link", { name: /Profile & Password/i }).getAttribute("href")).toBe("/profile");
+    expect(screen.getByRole("button", { name: /Logout/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Bank Accounts/i }));
+    expect(await screen.findByTestId("bank-accounts-manager")).toBeTruthy();
+  });
+
+  it("shows sign-in card when API returns 401 unauthorized", async () => {
+    const { ApiError } = await import("@/lib/api");
+    getMock.mockRejectedValue(new ApiError(401, "unauthorized", "Please log in"));
+
+    renderWithQuery(<Me />);
+
+    expect(await screen.findByText("Sign in to Fruitgo")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Log In" }).getAttribute("href")).toBe("/login");
+  });
+});

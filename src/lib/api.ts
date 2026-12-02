@@ -98,6 +98,8 @@ export type ApiDashboard = {
   user: ApiUser;
   wallet: ApiWallet;
   totalInvested: number;
+  todayIncome?: number;
+  teamIncome?: number;
   investments: ApiInvestment[];
   recentTransactions: ApiTransaction[];
   profile: { displayName: string; city: string; avatarUrl: string };

@@ -1,4 +1,4 @@
-export const user = { name: "Riyaj Khan", id: "PB123456", balance: 0, earnings: 0, team: 0, inviteCode: "PB50RK" };
+export const user = { name: "Riyaj", id: "PB315592", balance: 0, earnings: 0, todayIncome: 0, teamIncome: 0, totalProducts: 0, team: 0, inviteCode: "PB50RK" };
 
 export const plans = [
   { name: "Basic Plan", price: 100, daily: 10, tag: "all", icon: "zap" },

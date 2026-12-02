@@ -41,12 +41,12 @@ function Home() {
         <Button variant="outline" size="icon" className="fg-carousel-arrow fg-carousel-next" aria-label="Next fruits" onClick={() => setSlide(s => (s + 1) % 3)}><ChevronRight /></Button>
         <div className="fg-carousel-dots">{fruits.map((f, i) => <Button key={f.name} variant="ghost" size="icon" aria-label={`Fruit slide ${i + 1}`} aria-pressed={slide === i} className={slide === i ? "is-selected" : ""} onClick={() => setSlide(i)} />)}</div>
       </section>
+      <nav className="fg-home-shortcuts" aria-label="Quick actions">{shortcuts.map(({ label, icon: Icon, to }) => <Button asChild variant="outline" key={to} className="fg-shortcut"><Link to={guest && to !== "/support" ? "/login" : to}><Icon /><span>{label}<ChevronRight /></span></Link></Button>)}</nav>
       <section className="fg-welcome" aria-label="Wallet overview">
         <div className="fg-welcome-main"><div className="fg-member-avatar"><Crown /><UserRound /></div><div className="fg-member-copy"><p>Welcome back,</p><h2>{displayName}<BadgeCheck /></h2><span>Keep Growing with Fruitgo…</span></div><div className="fg-available"><p>Available Balance</p><strong>{inr(avail)}</strong><TrendingUp /></div></div>
         <div className="fg-wallet-actions"><span>Deposits <b>{inr(dep)}</b></span><span>Earnings <b>{inr(wdr)}</b></span></div>
       </section>
       {showJoiningOffer && <JoiningBonusBanner to={guest ? "/login" : "/plans"} />}
-      <nav className="fg-home-shortcuts" aria-label="Quick actions">{shortcuts.map(({ label, icon: Icon, to }) => <Button asChild variant="outline" key={to} className="fg-shortcut"><Link to={guest && to !== "/support" ? "/login" : to}><Icon /><span>{label}<ChevronRight /></span></Link></Button>)}</nav>
       <Link to={guest ? "/login" : "/plans"} className="fg-growth"><img src={growth.url} alt="Gold growth chart, coins and a growing seedling" /><div><h2>Fruit<span>go</span></h2><p>Better Opportunity<br /><em>Brighter Future…</em></p></div></Link>
     </main>
   </MobileShell>;

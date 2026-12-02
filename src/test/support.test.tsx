@@ -62,7 +62,8 @@ describe("Customer SupportPage", () => {
     expect(screen.getByText("Telegram Support")).toBeTruthy();
     expect(screen.getByText("@FruitgoHelp")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Message on Telegram/i }).getAttribute("href")).toBe("https://t.me/FruitgoHelp");
-    expect(screen.getByText("support@fruitgo.in")).toBeTruthy();
+    expect(screen.queryByText("support@fruitgo.in")).toBeNull();
+    expect(screen.queryByText("Support Contact")).toBeNull();
   });
 
   it("shows fallback message when support channels are not configured yet", async () => {

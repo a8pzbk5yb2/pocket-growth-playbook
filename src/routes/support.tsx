@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, ExternalLink, Headphones, Mail, MessageCircle, Send, ShieldAlert } from "lucide-react";
+import { Copy, ExternalLink, Headphones, MessageCircle, Send, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MobileShell, PageBar, meta } from "@/components/pb/shell";
@@ -57,7 +57,7 @@ export function SupportPage() {
         supportContact: demo?.support.supportContact ?? "support@fruitgo.in",
       };
 
-  const hasChannels = Boolean(data.whatsappUrl || data.telegramUrl || data.supportContact);
+  const hasChannels = Boolean(data.whatsappUrl || data.telegramUrl);
 
   return (
     <MobileShell nav={false}>
@@ -155,32 +155,6 @@ export function SupportPage() {
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 </Button>
-              </section>
-            )}
-
-            {data.supportContact && (
-              <section className="rounded-2xl border border-[#FF2538]/15 bg-card p-4 shadow-card">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#FF2538]/10 text-[#D90B35]">
-                      <Mail className="h-5 w-5" />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-foreground">Support Contact</h3>
-                      <p className="truncate text-xs text-muted-foreground">{data.supportContact}</p>
-                    </div>
-                  </div>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="h-8 w-8 shrink-0"
-                    aria-label="Copy Support Contact"
-                    onClick={() => copyText("Support contact", data.supportContact)}
-                  >
-                    <Copy className="h-4 w-4" />
-                  </Button>
-                </div>
               </section>
             )}
 

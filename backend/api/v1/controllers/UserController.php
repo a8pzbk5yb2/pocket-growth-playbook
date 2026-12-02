@@ -250,3 +250,8 @@ function user_notifications_read_all(): never {
   ok(['readAll' => true]);
 }
 
+function user_support(): never {
+  header('Cache-Control: no-store');
+  ok(public_support_channels());
+}
+

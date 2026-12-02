@@ -22,6 +22,7 @@ import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PlansRouteImport } from './routes/plans'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as TeamLevelsRouteImport } from './routes/team-levels'
 import { Route as WalletRouteImport } from './routes/wallet'
@@ -104,6 +105,11 @@ const ProfileRoute = ProfileRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TeamRoute = TeamRouteImport.update({
@@ -211,6 +217,7 @@ export interface FileRoutesByFullPath {
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
   '/signup': typeof SignupRoute
+  '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
   '/signup': typeof SignupRoute
+  '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
@@ -277,6 +285,7 @@ export interface FileRoutesById {
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
   '/signup': typeof SignupRoute
+  '/support': typeof SupportRoute
   '/team': typeof TeamRoute
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
@@ -312,6 +321,7 @@ export interface FileRouteTypes {
     | '/plans'
     | '/profile'
     | '/signup'
+    | '/support'
     | '/team'
     | '/team-levels'
     | '/wallet'
@@ -344,6 +354,7 @@ export interface FileRouteTypes {
     | '/plans'
     | '/profile'
     | '/signup'
+    | '/support'
     | '/team'
     | '/team-levels'
     | '/wallet'
@@ -377,6 +388,7 @@ export interface FileRouteTypes {
     | '/plans'
     | '/profile'
     | '/signup'
+    | '/support'
     | '/team'
     | '/team-levels'
     | '/wallet'
@@ -411,6 +423,7 @@ export interface RootRouteChildren {
   PlansRoute: typeof PlansRoute
   ProfileRoute: typeof ProfileRoute
   SignupRoute: typeof SignupRoute
+  SupportRoute: typeof SupportRoute
   TeamRoute: typeof TeamRoute
   TeamLevelsRoute: typeof TeamLevelsRoute
   WalletRoute: typeof WalletRoute
@@ -509,6 +522,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/team': {
@@ -688,6 +708,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlansRoute: PlansRoute,
   ProfileRoute: ProfileRoute,
   SignupRoute: SignupRoute,
+  SupportRoute: SupportRoute,
   TeamRoute: TeamRoute,
   TeamLevelsRoute: TeamLevelsRoute,
   WalletRoute: WalletRoute,

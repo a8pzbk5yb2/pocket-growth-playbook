@@ -49,7 +49,8 @@ function seed() {
     { id: "N2", title: "New sample plan added", body: "Diamond Plan is now visible in the plans list.", to: "all", date: day(1), readBy: [] },
     { id: "N3", title: "Deposit request update", body: "Your demo deposit request DEP5001 is pending review.", to: [me.id], date: day(0), readBy: [] },
   ];
-  return { users, plans, investments, transactions, requests, giftCodes, notifications, currentUserId: null as string | null, adminUnread: 3 };
+  const support = { whatsapp: "+91 9876543210", telegram: "@FruitgoSupport", supportContact: "support@fruitgo.in" };
+  return { users, plans, investments, transactions, requests, giftCodes, notifications, support, currentUserId: null as string | null, adminUnread: 3 };
 }
 
 export type DemoState = ReturnType<typeof seed>;
@@ -112,6 +113,7 @@ function useDemoCore() {
     notify: (title: string, body: string, to: "all" | string[]) => up(d => ({ ...d, notifications: [{ id: uid("N"), title, body, to, date: new Date().toISOString(), readBy: [] }, ...d.notifications] })),
     markRead: (id: string, who: string) => up(d => ({ ...d, notifications: d.notifications.map(x => x.id === id && !x.readBy.includes(who) ? { ...x, readBy: [...x.readBy, who] } : x) })),
     markAllRead: (who: string) => up(d => ({ ...d, notifications: d.notifications.map(x => x.readBy.includes(who) ? x : { ...x, readBy: [...x.readBy, who] }), adminUnread: who === "admin" ? 0 : d.adminUnread })),
+    saveSupport: (v: { whatsapp: string; telegram: string }) => up(d => ({ ...d, support: { ...d.support, whatsapp: v.whatsapp, telegram: v.telegram } })),
   };
   return { ...s, ...actions };
 }
@@ -120,6 +122,7 @@ type Ctx = ReturnType<typeof useDemoCore>;
 const DemoCtx = createContext<Ctx | null>(null);
 export function DemoProvider({ children }: { children: ReactNode }) { const v = useDemoCore(); return <DemoCtx.Provider value={v}>{children}</DemoCtx.Provider>; }
 export function useDemo() { const c = useContext(DemoCtx); if (!c) throw new Error("useDemo outside DemoProvider"); return c; }
+export function useOptionalDemo() { return useContext(DemoCtx); }
 
 export function useLookups() {
   const d = useDemo();

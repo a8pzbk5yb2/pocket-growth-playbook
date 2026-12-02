@@ -96,3 +96,65 @@ function platform_settings_response_payload(?array $rows = null): array {
   return ['settings' => $settings, 'secrets' => $secrets];
 }
 
+/** Validates and normalizes an optional support WhatsApp number or wa.me link. */
+function validate_support_whatsapp(string $raw): array {
+  $t = trim($raw);
+  if ($t === '') return ['ok' => true, 'value' => null, 'error' => null];
+  if (preg_match('#^https?://(?:wa\.me/|api\.whatsapp\.com/send\?phone=)(\d{7,15})(?:[/?&].*)?$#i', $t, $m)) {
+    return ['ok' => true, 'value' => 'https://wa.me/' . $m[1], 'error' => null];
+  }
+  $compact = preg_replace('/[\s()-]+/', '', $t) ?? '';
+  if (preg_match('/^\+?[1-9]\d{6,14}$/', $compact)) {
+    return ['ok' => true, 'value' => $compact, 'error' => null];
+  }
+  return ['ok' => false, 'value' => null, 'error' => 'Enter a valid WhatsApp mobile number or wa.me link'];
+}
+
+/** Validates and normalizes an optional support Telegram @username or t.me link. */
+function validate_support_telegram(string $raw): array {
+  $t = trim($raw);
+  if ($t === '') return ['ok' => true, 'value' => null, 'error' => null];
+  if (preg_match('#^https?://(?:t\.me|telegram\.me)/(\+[A-Za-z0-9_-]{4,64}|[A-Za-z][A-Za-z0-9_]{3,63})/?(?:\?.*)?$#i', $t, $m)) {
+    $part = $m[1];
+    return ['ok' => true, 'value' => str_starts_with($part, '+') ? 'https://t.me/' . $part : '@' . $part, 'error' => null];
+  }
+  $handle = ltrim($t, '@');
+  if (preg_match('/^[A-Za-z][A-Za-z0-9_]{3,63}$/', $handle)) {
+    return ['ok' => true, 'value' => '@' . $handle, 'error' => null];
+  }
+  return ['ok' => false, 'value' => null, 'error' => 'Enter a valid Telegram @username or t.me link'];
+}
+
+function support_whatsapp_url(string $val): ?string {
+  $t = trim($val);
+  if ($t === '') return null;
+  if (preg_match('#^https?://#i', $t)) return $t;
+  $digits = preg_replace('/\D/', '', $t) ?? '';
+  if ($digits === '') return null;
+  if (strlen($digits) === 10) $digits = '91' . $digits;
+  return 'https://wa.me/' . $digits;
+}
+
+function support_telegram_url(string $val): ?string {
+  $t = trim($val);
+  if ($t === '') return null;
+  if (preg_match('#^https?://#i', $t)) return $t;
+  $handle = ltrim($t, '@');
+  return $handle === '' ? null : 'https://t.me/' . $handle;
+}
+
+/** Public-safe support channel configuration read from platform_settings. */
+function public_support_channels(?array $rows = null): array {
+  $map = $rows ?? platform_settings_raw_map();
+  $whatsapp = trim((string)($map['support_whatsapp'] ?? ''));
+  $telegram = trim((string)($map['support_telegram'] ?? ''));
+  $contact = trim((string)($map['support_contact'] ?? ''));
+  return [
+    'whatsapp' => $whatsapp,
+    'whatsappUrl' => support_whatsapp_url($whatsapp),
+    'telegram' => $telegram,
+    'telegramUrl' => support_telegram_url($telegram),
+    'supportContact' => $contact,
+  ];
+}
+

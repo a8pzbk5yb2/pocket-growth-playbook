@@ -1,5 +1,6 @@
 <?php
 return [
+  'GET /support' => fn() => user_support(),
   'GET /plans' => fn() => user_plans(),
   'GET /me/dashboard' => fn() => user_dashboard(),
   'PUT /me/profile' => fn() => user_profile_update(),

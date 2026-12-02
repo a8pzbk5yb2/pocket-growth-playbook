@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { api, apiConfigured, type ApiDashboard } from "@/lib/api";
 import { useDemo } from "@/lib/demo-store";
 
-const PUBLIC = ["/login", "/signup", "/forgot-password", "/admin", "/api"];
+const PUBLIC = ["/login", "/signup", "/forgot-password", "/support", "/admin", "/api"];
 export const isPublicPath = (path: string) => PUBLIC.some(p => path === p || path.startsWith(p + "/"));
 
 /** Sends signed-out visitors of any user screen to /login. */

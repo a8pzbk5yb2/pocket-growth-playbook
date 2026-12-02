@@ -115,5 +115,15 @@ describe("Admin SettingsPage encrypted gateway & SMS controls", () => {
     expect(resetButtons).toHaveLength(2);
     fireEvent.click(resetButtons[0]!);
     await waitFor(() => expect(putMock).toHaveBeenCalledWith("/admin/settings", { clear_secrets: ["mxpay_api_key"] }));
+
+    fireEvent.change(screen.getByLabelText("WhatsApp ID"), { target: { value: "+91 99887 76655" } });
+    fireEvent.change(screen.getByLabelText("Telegram ID"), { target: { value: "@FruitgoHelp" } });
+    fireEvent.click(document.querySelector('button[form="support-form"]') as HTMLButtonElement);
+    await waitFor(() =>
+      expect(putMock).toHaveBeenCalledWith("/admin/settings", {
+        support_whatsapp: "+91 99887 76655",
+        support_telegram: "@FruitgoHelp",
+      }),
+    );
   });
 });

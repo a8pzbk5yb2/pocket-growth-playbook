@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, CreditCard, Eye, EyeOff, Globe, History, Info as Info2, KeyRound, LayoutGrid, Lock, Mail, MessageSquare, RotateCcw, Save, Server, Settings, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, CreditCard, Eye, EyeOff, Globe, Headphones, History, Info as Info2, KeyRound, LayoutGrid, Lock, Mail, MessageCircle, MessageSquare, RotateCcw, Save, Send, Server, Settings, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import laptop from "@/assets/powerbank-home.webp.asset.json";
 import wallet from "@/assets/pb-wallet.webp.asset.json";
@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { meta } from "@/components/pb/shell";
 import { Section, Table } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, type ApiActivityLog, type ApiAdminSecretMeta, type ApiAdminSettingsResponse } from "@/lib/api";
-import { fmtDate } from "@/lib/demo-store";
+import { fmtDate, useOptionalDemo } from "@/lib/demo-store";
 
 export const Route = createFileRoute("/admin/settings")({ head: () => meta("Settings", "Fruitgo platform settings and activity logs."), component: SettingsPage });
 
@@ -25,7 +25,7 @@ function randomHex48(): string {
 }
 
 export function SettingsPage() {
-  const qc = useQueryClient(); const real = apiConfigured();
+  const qc = useQueryClient(); const real = apiConfigured(); const demo = useOptionalDemo();
   const [logPage, setLogPage] = useState(1);
   const settQ = useQuery({ queryKey: ["admin-settings"], queryFn: () => api.get<ApiAdminSettingsResponse>("/admin/settings"), enabled: real, staleTime: 30_000 });
   const logsQ = useQuery({ queryKey: ["admin-activity-logs", logPage], queryFn: () => api.get<{ items: ApiActivityLog[]; total: number; page: number; perPage: number }>(`/admin/activity-logs?page=${logPage}&perPage=10`), enabled: real, staleTime: 15_000 });
@@ -33,6 +33,8 @@ export function SettingsPage() {
   const [siteName, setSiteName] = useState("Fruitgo");
   const [logoText, setLogoText] = useState("Fruitgo");
   const [supportContact, setSupportContact] = useState("support@fruitgo.in");
+  const [supportWhatsapp, setSupportWhatsapp] = useState(() => (real ? "" : (demo?.support.whatsapp ?? "")));
+  const [supportTelegram, setSupportTelegram] = useState(() => (real ? "" : (demo?.support.telegram ?? "")));
   const [websiteUrl, setWebsiteUrl] = useState("https://fruitgo.in");
   const [policyVersion, setPolicyVersion] = useState("2026-11");
   const [regOpen, setRegOpen] = useState(true);
@@ -50,7 +52,7 @@ export function SettingsPage() {
 
   const [savingToggle, setSavingToggle] = useState(false);
   const [curPw, setCurPw] = useState(""); const [newPw, setNewPw] = useState(""); const [confirmPw, setConfirmPw] = useState("");
-  const [busySection, setBusySection] = useState<null | "general" | "gateway" | "sms" | "pw">(null);
+  const [busySection, setBusySection] = useState<null | "general" | "support" | "gateway" | "sms" | "pw">(null);
 
   useEffect(() => {
     const s = settQ.data?.settings;
@@ -58,6 +60,8 @@ export function SettingsPage() {
     if (s["site_name"]) setSiteName(s["site_name"]);
     if (s["logo_text"]) setLogoText(s["logo_text"]);
     if (s["support_contact"]) setSupportContact(s["support_contact"]);
+    setSupportWhatsapp(s["support_whatsapp"] ?? "");
+    setSupportTelegram(s["support_telegram"] ?? "");
     if (s["website_url"]) setWebsiteUrl(s["website_url"]);
     if (s["policy_version"]) setPolicyVersion(s["policy_version"]);
     if (s["registration_open"] !== undefined) setRegOpen(s["registration_open"] === "1");
@@ -69,7 +73,7 @@ export function SettingsPage() {
     if (s["sms_route"]) setSmsRoute(s["sms_route"]);
   }, [settQ.data]);
 
-  const applySettingsSave = async (section: "general" | "gateway" | "sms", payload: Record<string, unknown>, onOk?: () => void, successMsg = "Platform settings saved") => {
+  const applySettingsSave = async (section: "general" | "support" | "gateway" | "sms", payload: Record<string, unknown>, onOk?: () => void, successMsg = "Platform settings saved") => {
     if (!real) { toast.success("Saved locally — prototype controls don't change any real service"); return; }
     setBusySection(section);
     try {
@@ -91,6 +95,24 @@ export function SettingsPage() {
       website_url: websiteUrl.trim(),
       policy_version: policyVersion.trim(),
     });
+  };
+
+  const saveSupport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!real) {
+      demo?.saveSupport({ whatsapp: supportWhatsapp.trim(), telegram: supportTelegram.trim() });
+      toast.success("Customer support contacts saved (demo)");
+      return;
+    }
+    await applySettingsSave(
+      "support",
+      {
+        support_whatsapp: supportWhatsapp.trim(),
+        support_telegram: supportTelegram.trim(),
+      },
+      () => void qc.invalidateQueries({ queryKey: ["public-support"] }),
+      "Customer support contacts saved",
+    );
   };
 
   const saveGateway = async (e: React.FormEvent) => {
@@ -175,6 +197,23 @@ export function SettingsPage() {
           <Row label="Site URL"><IconInput icon={Globe}><Input className="pl-9" value={websiteUrl} onChange={e => setWebsiteUrl(e.target.value)} /></IconInput></Row>
           <Row label="Support Contact"><IconInput icon={Mail}><Input className="pl-9" value={supportContact} onChange={e => setSupportContact(e.target.value)} /></IconInput></Row>
           <Row label="Policy Version"><Input value={policyVersion} onChange={e => setPolicyVersion(e.target.value)} /></Row>
+        </form>
+      </Card>
+      <Card title="Customer Support" icon={Headphones} art={<Headphones className="h-28 w-28 fill-primary/10 text-primary" strokeWidth={1.6} />} action={<SaveBtn form="support-form" busy={busySection === "support"} />}>
+        <form id="support-form" onSubmit={e => void saveSupport(e)} className="space-y-2.5">
+          <div className="rounded-xl bg-muted px-3 py-1.5 text-[11px] font-medium text-muted-foreground">
+            Shown live on the mobile <strong className="text-foreground">Customer Support</strong> page. Leave blank to hide a channel.
+          </div>
+          <Row label="WhatsApp ID">
+            <IconInput icon={MessageCircle}>
+              <Input aria-label="WhatsApp ID" className="pl-9" placeholder="+91 9876543210 or https://wa.me/..." value={supportWhatsapp} onChange={e => setSupportWhatsapp(e.target.value)} />
+            </IconInput>
+          </Row>
+          <Row label="Telegram ID">
+            <IconInput icon={Send}>
+              <Input aria-label="Telegram ID" className="pl-9" placeholder="@FruitgoSupport or https://t.me/..." value={supportTelegram} onChange={e => setSupportTelegram(e.target.value)} />
+            </IconInput>
+          </Row>
         </form>
       </Card>
       <Card title="Payment Gateway" icon={CreditCard} art={<img src={wallet.url} alt="" className="h-32 object-contain" />} action={<SaveBtn form="gateway-form" busy={busySection === "gateway"} />}>

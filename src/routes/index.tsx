@@ -15,7 +15,7 @@ import { usePreservedState } from "@/lib/navigation";
 
 export const Route = createFileRoute("/")({ head: () => meta("Home", "Your Fruitgo balance, plans, rewards and team at a glance."), component: Home });
 const fruits = [{ image: apples, name: "Fresh apples" }, { image: bananas, name: "Golden bananas" }, { image: oranges, name: "Fresh oranges" }];
-const shortcuts = [{ label: "Our Plans", icon: Crown, to: "/plans" }, { label: "Gift Code", icon: Gift, to: "/gift-code" }, { label: "Our Team", icon: Handshake, to: "/team" }, { label: "My Account", icon: Headphones, to: "/me" }] as const;
+const shortcuts = [{ label: "Our Plans", icon: Crown, to: "/plans" }, { label: "Gift Code", icon: Gift, to: "/gift-code" }, { label: "Our Team", icon: Handshake, to: "/team" }, { label: "Customer Support", icon: Headphones, to: "/support" }] as const;
 function Home() {
   const real = apiConfigured();
   const q = useQuery({ queryKey: ["me-dashboard"], queryFn: () => api.get<ApiDashboard>("/me/dashboard"), enabled: real, retry: false, staleTime: 30_000 });
@@ -49,7 +49,7 @@ function Home() {
         <div className="fg-wallet-actions"><span>Deposits <b>{inr(dep)}</b></span><span>Earnings <b>{inr(wdr)}</b></span></div>
       </section>
       {showJoiningOffer && <JoiningBonusBanner to={guest ? "/login" : "/plans"} />}
-      <nav className="fg-home-shortcuts" aria-label="Quick actions">{shortcuts.map(({ label, icon: Icon, to }) => <Button asChild variant="outline" key={to} className="fg-shortcut"><Link to={guest ? "/login" : to}><Icon /><span>{label}<ChevronRight /></span></Link></Button>)}</nav>
+      <nav className="fg-home-shortcuts" aria-label="Quick actions">{shortcuts.map(({ label, icon: Icon, to }) => <Button asChild variant="outline" key={to} className="fg-shortcut"><Link to={guest && to !== "/support" ? "/login" : to}><Icon /><span>{label}<ChevronRight /></span></Link></Button>)}</nav>
       <Link to={guest ? "/login" : "/plans"} className="fg-growth"><img src={growth.url} alt="Gold growth chart, coins and a growing seedling" /><div><h2>Fruit<span>go</span></h2><p>Better Opportunity<br /><em>Brighter Future…</em></p></div></Link>
       <div className="fg-fund-buttons"><Button asChild><Link to={guest ? "/login" : "/deposit"}><Plus />Add Funds</Link></Button><Button asChild variant="outline"><Link to={guest ? "/login" : "/withdraw"}>Withdraw<ChevronRight /></Link></Button></div>
     </main>

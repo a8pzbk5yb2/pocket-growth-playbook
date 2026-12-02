@@ -169,6 +169,13 @@ export type ApiAdminSettingsResponse = {
   settings: Record<string, string>;
   secrets?: Partial<Record<"mxpay_api_key" | "mxpay_webhook_token" | "sms_api_key", ApiAdminSecretMeta>>;
 };
+export type ApiPublicSupport = {
+  whatsapp: string;
+  whatsappUrl: string | null;
+  telegram: string;
+  telegramUrl: string | null;
+  supportContact: string;
+};
 
 export const errMessage = (e: unknown, fallback = "Something went wrong. Please try again.") => (e instanceof ApiError ? e.message : fallback);
 

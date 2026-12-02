@@ -179,6 +179,20 @@ function admin_settings_update(): never {
     $updates['sms_provider'] = $v->oneOf('sms_provider', ['log', 'blacksms']);
   }
   $clearKeys = [];
+  if (array_key_exists('support_whatsapp', $b)) {
+    $rawWa = is_string($b['support_whatsapp']) ? $b['support_whatsapp'] : '';
+    $wa = validate_support_whatsapp($rawWa);
+    if (!$wa['ok']) $v->error('support_whatsapp', (string)$wa['error']);
+    elseif ($wa['value'] === null) $clearKeys[] = 'support_whatsapp';
+    else $updates['support_whatsapp'] = $wa['value'];
+  }
+  if (array_key_exists('support_telegram', $b)) {
+    $rawTg = is_string($b['support_telegram']) ? $b['support_telegram'] : '';
+    $tg = validate_support_telegram($rawTg);
+    if (!$tg['ok']) $v->error('support_telegram', (string)$tg['error']);
+    elseif ($tg['value'] === null) $clearKeys[] = 'support_telegram';
+    else $updates['support_telegram'] = $tg['value'];
+  }
   if (array_key_exists('sms_sender_id', $b)) {
     $sid = $v->optStr('sms_sender_id', 64, '/^[A-Za-z0-9_-]+$/', 'Sender ID can use letters, numbers, - and _');
     if ($sid === null) $clearKeys[] = 'sms_sender_id';

@@ -193,6 +193,13 @@ function admin_settings_update(): never {
     elseif ($tg['value'] === null) $clearKeys[] = 'support_telegram';
     else $updates['support_telegram'] = $tg['value'];
   }
+  if (array_key_exists('pdf_url', $b)) {
+    $rawPdf = is_string($b['pdf_url']) ? $b['pdf_url'] : '';
+    $pdf = validate_pdf_url($rawPdf);
+    if (!$pdf['ok']) $v->error('pdf_url', (string)$pdf['error']);
+    elseif ($pdf['value'] === null) $clearKeys[] = 'pdf_url';
+    else $updates['pdf_url'] = $pdf['value'];
+  }
   if (array_key_exists('sms_sender_id', $b)) {
     $sid = $v->optStr('sms_sender_id', 64, '/^[A-Za-z0-9_-]+$/', 'Sender ID can use letters, numbers, - and _');
     if ($sid === null) $clearKeys[] = 'sms_sender_id';

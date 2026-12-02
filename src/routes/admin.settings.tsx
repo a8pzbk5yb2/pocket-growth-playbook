@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, CreditCard, Eye, EyeOff, Globe, Headphones, History, Info as Info2, KeyRound, LayoutGrid, Lock, Mail, MessageCircle, MessageSquare, RotateCcw, Save, Send, Server, Settings, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, CreditCard, Eye, EyeOff, FileText, Globe, Headphones, History, Info as Info2, KeyRound, LayoutGrid, Lock, Mail, MessageCircle, MessageSquare, RotateCcw, Save, Send, Server, Settings, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import laptop from "@/assets/powerbank-home.webp.asset.json";
 import wallet from "@/assets/pb-wallet.webp.asset.json";
@@ -13,6 +13,7 @@ import { meta } from "@/components/pb/shell";
 import { Section, Table } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, type ApiActivityLog, type ApiAdminSecretMeta, type ApiAdminSettingsResponse } from "@/lib/api";
 import { fmtDate, useOptionalDemo } from "@/lib/demo-store";
+import { sanitizeHttpUrl } from "@/lib/public-pdf";
 
 export const Route = createFileRoute("/admin/settings")({ head: () => meta("Settings", "Fruitgo platform settings and activity logs."), component: SettingsPage });
 
@@ -37,6 +38,7 @@ export function SettingsPage() {
   const [supportTelegram, setSupportTelegram] = useState(() => (real ? "" : (demo?.support.telegram ?? "")));
   const [websiteUrl, setWebsiteUrl] = useState("https://fruitgo.in");
   const [policyVersion, setPolicyVersion] = useState("2026-11");
+  const [pdfUrl, setPdfUrl] = useState(() => (real ? "" : (demo?.support.pdfUrl ?? "")));
   const [regOpen, setRegOpen] = useState(true);
   const [maint, setMaint] = useState(false);
 
@@ -64,6 +66,7 @@ export function SettingsPage() {
     setSupportTelegram(s["support_telegram"] ?? "");
     if (s["website_url"]) setWebsiteUrl(s["website_url"]);
     if (s["policy_version"]) setPolicyVersion(s["policy_version"]);
+    setPdfUrl(s["pdf_url"] ?? "");
     if (s["registration_open"] !== undefined) setRegOpen(s["registration_open"] === "1");
     if (s["maintenance_mode"] !== undefined) setMaint(s["maintenance_mode"] === "1");
     if (s["mxpay_chid"] !== undefined) setMxpayChid(s["mxpay_chid"]);
@@ -88,13 +91,28 @@ export function SettingsPage() {
 
   const saveGeneral = async (e: React.FormEvent) => {
     e.preventDefault();
-    await applySettingsSave("general", {
-      site_name: siteName.trim(),
-      logo_text: logoText.trim(),
-      support_contact: supportContact.trim(),
-      website_url: websiteUrl.trim(),
-      policy_version: policyVersion.trim(),
-    });
+    const trimmedPdf = pdfUrl.trim();
+    if (trimmedPdf && !sanitizeHttpUrl(trimmedPdf)) {
+      toast.error("Enter a valid http:// or https:// PDF link");
+      return;
+    }
+    if (!real) {
+      demo?.saveSupport({ pdfUrl: trimmedPdf });
+      toast.success("General settings saved (demo)");
+      return;
+    }
+    await applySettingsSave(
+      "general",
+      {
+        site_name: siteName.trim(),
+        logo_text: logoText.trim(),
+        support_contact: supportContact.trim(),
+        website_url: websiteUrl.trim(),
+        policy_version: policyVersion.trim(),
+        pdf_url: trimmedPdf,
+      },
+      () => void qc.invalidateQueries({ queryKey: ["public-support"] }),
+    );
   };
 
   const saveSupport = async (e: React.FormEvent) => {
@@ -197,6 +215,17 @@ export function SettingsPage() {
           <Row label="Site URL"><IconInput icon={Globe}><Input className="pl-9" value={websiteUrl} onChange={e => setWebsiteUrl(e.target.value)} /></IconInput></Row>
           <Row label="Support Contact"><IconInput icon={Mail}><Input className="pl-9" value={supportContact} onChange={e => setSupportContact(e.target.value)} /></IconInput></Row>
           <Row label="Policy Version"><Input value={policyVersion} onChange={e => setPolicyVersion(e.target.value)} /></Row>
+          <Row label="Download PDF Link" htmlFor="general-pdf-url">
+            <IconInput icon={FileText}>
+              <Input
+                id="general-pdf-url"
+                className="pl-9"
+                placeholder="https://example.com/fruitgo-guide.pdf"
+                value={pdfUrl}
+                onChange={e => setPdfUrl(e.target.value)}
+              />
+            </IconInput>
+          </Row>
         </form>
       </Card>
       <Card title="Customer Support" icon={Headphones} art={<Headphones className="h-28 w-28 fill-primary/10 text-primary" strokeWidth={1.6} />} action={<SaveBtn form="support-form" busy={busySection === "support"} />}>
@@ -357,6 +386,6 @@ function Card({ title, icon: Icon, art, action, children }: { title: string; ico
     <div className="grid gap-4 p-4 sm:grid-cols-[150px_minmax(0,1fr)]"><div className="hidden place-items-center rounded-2xl bg-primary/5 sm:grid">{art}</div><div className="min-w-0">{children}</div></div>
   </section>;
 }
-function Row({ label, children }: { label: string; children: ReactNode }) { return <div className="grid items-center gap-1 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-3"><Label className="text-sm font-semibold">{label}</Label>{children}</div>; }
+function Row({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) { return <div className="grid items-center gap-1 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-3"><Label htmlFor={htmlFor} className="text-sm font-semibold">{label}</Label>{children}</div>; }
 function IconInput({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) { return <div className="relative"><Icon className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-primary" />{children}</div>; }
 function SaveBtn({ form, busy, label = "Save Changes" }: { form: string; busy: boolean; label?: string }) { return <button type="submit" form={form} disabled={busy} className="flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground shadow-soft hover:bg-primary/90 disabled:opacity-60"><Save className="h-4 w-4" />{busy ? "Saving…" : label}</button>; }

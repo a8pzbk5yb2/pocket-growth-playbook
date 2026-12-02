@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Copy,
   Crown,
+  FileDown,
   Gift,
   KeyRound,
   Landmark,
@@ -32,6 +33,7 @@ import { avatarImgClass, resolveAvatarSrc } from "@/lib/avatar";
 import { inr, user } from "@/lib/demo-data";
 import { useDemo } from "@/lib/demo-store";
 import { useGoBack } from "@/lib/navigation";
+import { usePublicPdfUrl } from "@/lib/public-pdf";
 
 export const Route = createFileRoute("/me")({
   head: () => meta("Profile", "Your Fruitgo profile, wallet stats and account settings."),
@@ -93,6 +95,7 @@ export function Me() {
     staleTime: 15_000,
   });
   const unauth = real && dashQ.isError && dashQ.error instanceof ApiError && dashQ.error.status === 401;
+  const pdfUrl = usePublicPdfUrl(d.support?.pdfUrl);
 
   const demoUser = !real && d.currentUserId ? d.users.find(u => u.id === d.currentUserId) : undefined;
   const displayName = real ? (dashQ.data?.user.name ?? "Member") : (demoUser?.name ?? user.name);
@@ -447,6 +450,22 @@ export function Me() {
                 <span className="flex-1 text-left">Profile & Password</span>
                 <ChevronRight className="h-4 w-4 text-[#16161a]" />
               </Link>
+
+              {pdfUrl && (
+                <a
+                  href={pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download
+                  className="pb-me-menu-row"
+                >
+                  <span className="grid h-7 w-7 shrink-0 place-items-center text-[#D40018]">
+                    <FileDown className="h-[21px] w-[21px]" strokeWidth={2.1} />
+                  </span>
+                  <span className="flex-1 text-left">Download PDF</span>
+                  <ChevronRight className="h-4 w-4 text-[#16161a]" />
+                </a>
+              )}
 
               <button type="button" onClick={logout} className="pb-me-menu-row">
                 <span className="grid h-7 w-7 shrink-0 place-items-center text-[#D40018]">

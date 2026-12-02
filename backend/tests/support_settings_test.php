@@ -52,15 +52,31 @@ $pub = public_support_channels([
   'support_whatsapp' => '9876543210',
   'support_telegram' => '@FruitgoHelp',
   'support_contact' => 'help@fruitgo.in',
+  'pdf_url' => 'https://cdn.fruitgo.in/docs/fruitgo-guide.pdf',
   'mxpay_api_key' => 'enc:v1:shouldneverleak',
 ]);
 check(
   $pub['whatsappUrl'] === 'https://wa.me/919876543210'
   && $pub['telegramUrl'] === 'https://t.me/FruitgoHelp'
   && $pub['supportContact'] === 'help@fruitgo.in'
+  && $pub['pdfUrl'] === 'https://cdn.fruitgo.in/docs/fruitgo-guide.pdf'
   && !array_key_exists('mxpay_api_key', $pub),
-  'Public support payload includes only safe support fields'
+  'Public support payload includes only safe support fields and pdfUrl'
 );
+
+// Pure PDF download URL validation
+$pdfBlank = validate_pdf_url('   ');
+check($pdfBlank['ok'] && $pdfBlank['value'] === null, 'Blank PDF URL clears setting');
+$pdfValid = validate_pdf_url('  https://example.com/files/brochure.pdf?v=2  ');
+check($pdfValid['ok'] && $pdfValid['value'] === 'https://example.com/files/brochure.pdf?v=2', 'Trims valid HTTPS PDF URL');
+$pdfJs = validate_pdf_url('javascript:alert(1)');
+check(!$pdfJs['ok'], 'Rejects javascript: URI for PDF link');
+$pdfNoScheme = validate_pdf_url('example.com/guide.pdf');
+check(!$pdfNoScheme['ok'], 'Rejects PDF link without http/https scheme');
+$pdfSpaces = validate_pdf_url('https://example.com/my guide.pdf');
+check(!$pdfSpaces['ok'], 'Rejects PDF link with spaces');
+$pubBadPdf = public_support_channels(['pdf_url' => 'javascript:alert(1)']);
+check($pubBadPdf['pdfUrl'] === null, 'Public payload drops invalid stored PDF URL');
 
 echo "ALL $passed SUPPORT SETTINGS ASSERTIONS PASSED\n";
 

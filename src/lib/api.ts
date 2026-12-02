@@ -175,6 +175,7 @@ export type ApiPublicSupport = {
   telegram: string;
   telegramUrl: string | null;
   supportContact: string;
+  pdfUrl?: string | null;
 };
 
 export const errMessage = (e: unknown, fallback = "Something went wrong. Please try again.") => (e instanceof ApiError ? e.message : fallback);

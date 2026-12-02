@@ -143,18 +143,33 @@ function support_telegram_url(string $val): ?string {
   return $handle === '' ? null : 'https://t.me/' . $handle;
 }
 
-/** Public-safe support channel configuration read from platform_settings. */
+/** Validates an optional public PDF download URL (http/https only; blank clears it). */
+function validate_pdf_url(string $raw): array {
+  $t = trim($raw);
+  if ($t === '') return ['ok' => true, 'value' => null, 'error' => null];
+  if (strlen($t) > 500 || preg_match('/\s/', $t)) {
+    return ['ok' => false, 'value' => null, 'error' => 'PDF link must be a valid URL without spaces (max 500 characters)'];
+  }
+  if (!preg_match('#^https?://#i', $t) || filter_var($t, FILTER_VALIDATE_URL) === false || !is_string(parse_url($t, PHP_URL_HOST))) {
+    return ['ok' => false, 'value' => null, 'error' => 'Enter a valid http:// or https:// PDF link'];
+  }
+  return ['ok' => true, 'value' => $t, 'error' => null];
+}
+
+/** Public-safe support channel and PDF link configuration read from platform_settings. */
 function public_support_channels(?array $rows = null): array {
   $map = $rows ?? platform_settings_raw_map();
   $whatsapp = trim((string)($map['support_whatsapp'] ?? ''));
   $telegram = trim((string)($map['support_telegram'] ?? ''));
   $contact = trim((string)($map['support_contact'] ?? ''));
+  $pdfCheck = validate_pdf_url((string)($map['pdf_url'] ?? ''));
   return [
     'whatsapp' => $whatsapp,
     'whatsappUrl' => support_whatsapp_url($whatsapp),
     'telegram' => $telegram,
     'telegramUrl' => support_telegram_url($telegram),
     'supportContact' => $contact,
+    'pdfUrl' => $pdfCheck['ok'] ? $pdfCheck['value'] : null,
   ];
 }
 

@@ -149,10 +149,56 @@ describe("Me page redesign", () => {
     expect(screen.getByRole("link", { name: /Gift Code/i }).getAttribute("href")).toBe("/gift-code");
     expect(screen.getByRole("link", { name: /Notifications/i }).getAttribute("href")).toBe("/notifications");
     expect(screen.getByRole("link", { name: /Profile & Password/i }).getAttribute("href")).toBe("/profile");
+    expect(screen.queryByRole("link", { name: /Download PDF/i })).toBeNull();
     expect(screen.getByRole("button", { name: /Logout/i })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Bank Accounts/i }));
     expect(await screen.findByTestId("bank-accounts-manager")).toBeTruthy();
+  });
+
+  it("shows Download PDF menu row on /me when admin configures a valid PDF link", async () => {
+    getMock.mockImplementation((path: string) => {
+      if (path === "/me/dashboard") {
+        return Promise.resolve({
+          user: { id: "PB315592", name: "Riyaj", mobile: "9876543210", status: "active", joined: "2026-12-01T00:00:00Z" },
+          wallet: { depositBalance: 0, withdrawableBalance: 0, availableBalance: 0, totalDeposited: 0, totalEarned: 0, totalWithdrawn: 0 },
+          totalInvested: 0,
+          todayIncome: 0,
+          teamIncome: 0,
+          investments: [],
+          recentTransactions: [],
+          profile: { displayName: "Riyaj", city: "Mumbai", avatarUrl: "" },
+          settings: { notifyPush: true, notifySms: false, language: "en" },
+          inviteCode: "PB50RK",
+          referralCount: 0,
+          unreadNotifications: 0,
+          plans: [],
+          recentNotifications: [],
+        });
+      }
+      if (path === "/support") {
+        return Promise.resolve({
+          whatsapp: "",
+          whatsappUrl: null,
+          telegram: "",
+          telegramUrl: null,
+          supportContact: "support@fruitgo.in",
+          pdfUrl: "https://cdn.fruitgo.in/fruitgo-guide.pdf",
+        });
+      }
+      return Promise.resolve({
+        wallet: { depositBalance: 0, withdrawableBalance: 0, availableBalance: 0, totalDeposited: 0, totalEarned: 0, totalWithdrawn: 0 },
+        bankAccounts: [],
+        recentTransactions: [],
+      });
+    });
+
+    renderWithQuery(<Me />);
+
+    const pdfLink = await screen.findByRole("link", { name: /Download PDF/i });
+    expect(pdfLink.getAttribute("href")).toBe("https://cdn.fruitgo.in/fruitgo-guide.pdf");
+    expect(pdfLink.getAttribute("target")).toBe("_blank");
+    expect(pdfLink.hasAttribute("download")).toBe(true);
   });
 
   it("lets user upload and update profile photo via ImgBB /me/avatar", async () => {

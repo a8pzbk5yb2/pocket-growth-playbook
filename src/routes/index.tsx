@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, Bell, CheckCircle2, ChevronLeft, ChevronRight, Crown, Download, Gift, Headphones, MoreVertical, Share, Smartphone, TrendingUp, UserRound } from "lucide-react";
+import { BadgeCheck, Bell, CheckCircle2, ChevronLeft, ChevronRight, Crown, Download, FileDown, Gift, Headphones, MoreVertical, Share, Smartphone, TrendingUp, UserRound } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { avatarImgClass, resolveAvatarSrc } from "@/lib/avatar";
 import { inr, user } from "@/lib/demo-data";
 import { useOptionalDemo } from "@/lib/demo-store";
 import { usePreservedState } from "@/lib/navigation";
+import { usePublicPdfUrl } from "@/lib/public-pdf";
 import { usePwaInstall } from "@/lib/pwa";
 
 export const Route = createFileRoute("/")({ head: () => meta("Home", "Your Fruitgo balance, plans, rewards and team at a glance."), component: Home });
@@ -57,6 +58,7 @@ export function Home() {
   const wdr = real ? (dash?.wallet.withdrawableBalance ?? 0) : user.earnings;
   const dep = real ? (dash?.wallet.depositBalance ?? 0) : user.balance;
   const showJoiningOffer = !real || guest || dash?.joiningBonusEligible === true;
+  const pdfUrl = usePublicPdfUrl(d?.support?.pdfUrl);
 
   return <MobileShell className="pb-home-reference">
     <header className="fg-home-top"><Logo /><Button asChild variant="ghost" size="icon" className="fg-header-icon" aria-label="Notifications"><Link to={guest ? "/login" : "/notifications"}><Bell />{(dash?.unreadNotifications ?? 0) > 0 && <span className="fg-notification-dot" />}</Link></Button></header>
@@ -113,6 +115,27 @@ export function Home() {
         <div className="fg-wallet-actions"><span>Deposits <b>{inr(dep)}</b></span><span>Earnings <b>{inr(wdr)}</b></span></div>
       </section>
       {showJoiningOffer && <JoiningBonusBanner to={guest ? "/login" : "/plans"} />}
+      {pdfUrl && (
+        <a
+          href={pdfUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          download
+          className="flex items-center gap-3 rounded-2xl border border-[#FFD1D6] bg-white px-3.5 py-2.5 shadow-[0_6px_16px_rgba(212,0,20,0.08)] transition-colors hover:bg-[#FFF7F8]"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#FF3B47] to-[#D40018] text-white shadow-sm">
+            <FileDown className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13.5px] font-bold leading-tight text-[#16161a]">Download PDF</p>
+            <p className="mt-0.5 text-[11.5px] text-muted-foreground">Official Fruitgo plan guide &amp; details</p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFE8EA] px-2.5 py-1 text-[11px] font-extrabold text-[#D40018]">
+            <Download className="h-3.5 w-3.5" />
+            PDF
+          </span>
+        </a>
+      )}
       <Link to={guest ? "/login" : "/plans"} className="fg-growth"><img src={growth.url} alt="Gold growth chart, coins and a growing seedling" /><div><h2>Fruit<span>go</span></h2><p>Better Opportunity<br /><em>Brighter Future…</em></p></div></Link>
     </main>
     {appGuideOpen && (

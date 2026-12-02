@@ -126,4 +126,64 @@ describe("Admin SettingsPage encrypted gateway & SMS controls", () => {
       }),
     );
   });
+
+  it("validates, saves, and clears the public Download PDF Link under General Settings", async () => {
+    const initialResp = {
+      settings: {
+        site_name: "Fruitgo",
+        logo_text: "Fruitgo",
+        support_contact: "support@fruitgo.in",
+        website_url: "https://fruitgo.in",
+        policy_version: "2026-11",
+        pdf_url: "https://cdn.fruitgo.in/old.pdf",
+      },
+      secrets: {},
+    };
+    getMock.mockImplementation((path: string) => {
+      if (path === "/admin/settings") return Promise.resolve(initialResp);
+      return Promise.resolve({ items: [], total: 0, page: 1, perPage: 10 });
+    });
+    putMock.mockImplementation((_path: string, body: Record<string, string>) =>
+      Promise.resolve({
+        settings: { ...initialResp.settings, pdf_url: body["pdf_url"] ?? "" },
+        secrets: {},
+      }),
+    );
+
+    renderWithQuery(<SettingsPage />);
+
+    const pdfInput = (await screen.findByLabelText("Download PDF Link")) as HTMLInputElement;
+    await waitFor(() => expect(pdfInput.value).toBe("https://cdn.fruitgo.in/old.pdf"));
+
+    fireEvent.change(pdfInput, { target: { value: "javascript:alert(1)" } });
+    fireEvent.click(document.querySelector('button[form="general-form"]') as HTMLButtonElement);
+    expect(toastError).toHaveBeenCalledWith("Enter a valid http:// or https:// PDF link");
+    expect(putMock).not.toHaveBeenCalled();
+
+    fireEvent.change(pdfInput, { target: { value: "https://cdn.fruitgo.in/fruitgo-guide.pdf" } });
+    fireEvent.click(document.querySelector('button[form="general-form"]') as HTMLButtonElement);
+    await waitFor(() =>
+      expect(putMock).toHaveBeenCalledWith("/admin/settings", {
+        site_name: "Fruitgo",
+        logo_text: "Fruitgo",
+        support_contact: "support@fruitgo.in",
+        website_url: "https://fruitgo.in",
+        policy_version: "2026-11",
+        pdf_url: "https://cdn.fruitgo.in/fruitgo-guide.pdf",
+      }),
+    );
+
+    fireEvent.change(pdfInput, { target: { value: "   " } });
+    fireEvent.click(document.querySelector('button[form="general-form"]') as HTMLButtonElement);
+    await waitFor(() =>
+      expect(putMock).toHaveBeenLastCalledWith("/admin/settings", {
+        site_name: "Fruitgo",
+        logo_text: "Fruitgo",
+        support_contact: "support@fruitgo.in",
+        website_url: "https://fruitgo.in",
+        policy_version: "2026-11",
+        pdf_url: "",
+      }),
+    );
+  });
 });

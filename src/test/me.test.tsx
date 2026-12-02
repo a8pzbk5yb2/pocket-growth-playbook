@@ -10,9 +10,11 @@ const navMock = vi.fn();
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => ({}),
+  useCanGoBack: () => false,
   useNavigate: () => navMock,
-  Link: ({ children, to, className }: { children: ReactNode; to: string; className?: string }) => (
-    <a href={to} className={className}>
+  useRouter: () => ({ history: { canGoBack: () => false, back: vi.fn() } }),
+  Link: ({ children, to, className, "aria-label": ariaLabel }: { children: ReactNode; to: string; className?: string; "aria-label"?: string }) => (
+    <a href={to} className={className} aria-label={ariaLabel}>
       {children}
     </a>
   ),
@@ -107,13 +109,20 @@ describe("Me page redesign", () => {
       });
     });
 
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+
     renderWithQuery(<Me />);
 
     expect(await screen.findByText("Riyaj")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/profile");
     expect(screen.getByText("User ID: PB315592")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy User ID" }));
+    expect(writeText).toHaveBeenCalledWith("PB315592");
     expect(screen.getByText("Active Member")).toBeTruthy();
 
-    expect(screen.getByText("My Wallet").closest("a")?.getAttribute("href")).toBe("/wallet");
+    expect(screen.getByRole("link", { name: /View Details/i }).getAttribute("href")).toBe("/wallet");
     expect(screen.getByText("Withdraw Balance")).toBeTruthy();
     expect(screen.getByText("₹420")).toBeTruthy();
     expect(screen.getByText("Today Income")).toBeTruthy();

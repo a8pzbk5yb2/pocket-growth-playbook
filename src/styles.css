@@ -190,7 +190,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .pb-app.has-nav { padding-bottom: 82px; }
 .pb-logo { display: flex; align-items: center; gap: 8px; color: var(--primary-foreground); font-size: 25px; font-weight: 800; line-height: 1; letter-spacing: 0; }
 .pb-logo > svg { width: 34px; height: 34px; flex-shrink: 0; filter: drop-shadow(0 2px 4px oklch(0.2273 0.0932 355.5 / 0.25)); }
-.pb-bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; z-index: 20; display: grid; grid-template-columns: repeat(6,1fr); background: var(--card); border-top: 1px solid color-mix(in oklab,var(--border) 45%,transparent); padding: 10px 8px max(9px,env(safe-area-inset-bottom)); }
+.pb-bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; z-index: 20; display: grid; grid-template-columns: repeat(5,1fr); background: var(--card); border-top: 1px solid color-mix(in oklab,var(--border) 45%,transparent); padding: 10px 8px max(9px,env(safe-area-inset-bottom)); }
 .pb-bottom-nav a { display: flex; align-items: center; flex-direction: column; gap: 5px; color: var(--muted-foreground); font-size: 10px; font-weight: 500; position: relative; min-height: 42px; }
 .pb-bottom-nav svg { width: 20px; height: 20px; stroke-width: 2.3; }
 .pb-bottom-nav a[data-status=active] { color: var(--primary); font-weight: 700; }

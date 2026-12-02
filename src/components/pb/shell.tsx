@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, Home, Gem, ListChecks, Users, Wallet, User } from "lucide-react";
+import { ChevronLeft, Home, Gem, Users, Wallet, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import emptyImage from "@/assets/powerbank-empty.webp.asset.json";
@@ -22,8 +22,8 @@ export function Logo({ className = "" }: { className?: string }) {
 
 const tabs = [
   { to: "/", label: "Home", icon: Home }, { to: "/plans", label: "Plans", icon: Gem },
-  { to: "/tasks", label: "Task", icon: ListChecks }, { to: "/team", label: "Team", icon: Users },
-  { to: "/wallet", label: "Wallet", icon: Wallet }, { to: "/me", label: "Me", icon: User },
+  { to: "/team", label: "Team", icon: Users }, { to: "/wallet", label: "Wallet", icon: Wallet },
+  { to: "/me", label: "Me", icon: User },
 ] as const;
 
 export function MobileShell({ children, nav = true, className = "", activeTab }: { children: ReactNode; nav?: boolean; className?: string; activeTab?: typeof tabs[number]["to"] }) {

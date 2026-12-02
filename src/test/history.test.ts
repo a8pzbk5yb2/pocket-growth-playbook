@@ -11,6 +11,8 @@ describe("Transaction History filters", () => {
     { id: "6", type: "Investment", rawType: "investment" as const },
     { id: "7", type: "Refund", rawType: "refund" as const },
     { id: "8", type: "Adjustment", rawType: "admin_adjust" as const },
+    { id: "9", type: "Joining Bonus", rawType: "joining_bonus" as const },
+    { id: "10", type: "Gift Code", rawType: "gift_code" as const },
   ];
 
   it("shows only deposits under Deposit", () => {
@@ -21,8 +23,8 @@ describe("Transaction History filters", () => {
     expect(filterHistoryTransactions(apiRows, "Withdrawal").map(r => r.id)).toEqual(["2"]);
   });
 
-  it("shows earnings, tasks, referrals, investments, refunds, and adjustments under Other Income", () => {
-    expect(filterHistoryTransactions(apiRows, "Other Income").map(r => r.id)).toEqual(["3", "4", "5", "6", "7", "8"]);
+  it("shows earnings, tasks, referrals, investments, joining bonus, gift codes, refunds, and adjustments under Other Income", () => {
+    expect(filterHistoryTransactions(apiRows, "Other Income").map(r => r.id)).toEqual(["3", "4", "5", "6", "7", "8", "9", "10"]);
   });
 
   it("handles demo rows without rawType", () => {

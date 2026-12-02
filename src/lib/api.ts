@@ -90,10 +90,10 @@ export type ApiBankAccount = { id: string; bankName: string; accountNumber: stri
 export type ApiDeposit = { id: string; amount: number; method: string; gatewayOrderNo: string | null; platformId: string | null; paymentLink: string | null; status: "pending" | "success" | "failed"; date: string; paidAt: string | null };
 export type ApiWithdrawal = { id: string; amount: number; method: string; bankName: string; accountNumber: string; accountName: string; ifsc: string; status: "pending" | "processing" | "success" | "rejected" | "failed"; note: string; date: string; reviewedAt: string | null };
 export type ApiInvestment = { id: string; planId: string; planName: string; amount: number; daily: number; duration: number; daysCredited: number; start: string; status: "active" | "completed" };
-export type ApiTransaction = { id: string; type: string; rawType: "deposit" | "withdrawal" | "investment" | "earning" | "task" | "referral" | "refund" | "admin_adjust" | "joining_bonus"; bucket: "deposit" | "withdrawable"; direction: "credit" | "debit"; amount: number; balanceAfter: number; ref: string; status: "success" | "pending" | "failed"; note: string | null; date: string };
+export type ApiTransaction = { id: string; type: string; rawType: "deposit" | "withdrawal" | "investment" | "earning" | "task" | "referral" | "refund" | "admin_adjust" | "joining_bonus" | "gift_code"; bucket: "deposit" | "withdrawable"; direction: "credit" | "debit"; amount: number; balanceAfter: number; ref: string; status: "success" | "pending" | "failed"; note: string | null; date: string };
 export type ApiJoiningBonusResult = { credited: boolean; amount: number; txRef?: string };
-export type ApiTask = { id: string; title: string; category: "Daily" | "Social" | "Special"; reward: number; status: "active" | "paused"; completed: boolean };
-export type ApiInviteTask = { date: string; timezone: string; validInvites: number; cycleProgress: number; completedCycles: number; nextReward: number; earnedToday: number };
+export type ApiGiftCodeRedemption = { code: string; title: string; reward: number; txRef: string; redeemedAt: string | null };
+export type ApiGiftCodeRedeemResult = ApiGiftCodeRedemption & { wallet: { depositBalance: number; withdrawableBalance: number; totalBalance: number } };
 export type ApiDashboard = {
   user: ApiUser;
   wallet: ApiWallet;
@@ -135,7 +135,7 @@ export type ApiAdminWithdrawal = ApiWithdrawal & { userId: string; userName: str
 export type ApiAdminWithdrawalsPage = { items: ApiAdminWithdrawal[]; counts: { pending: number; processing: number; success: number; rejected: number; failed: number } };
 export type ApiAdminInvestmentsPage = { items: (ApiInvestment & { userId: string; userName: string })[]; counts: { active: number; completed: number; totalAmount: number }; distribution: { name: string; value: number }[]; monthly: { m: string; count: number; value: number }[] };
 export type ApiAdminTx = ApiTransaction & { userId: string; userName: string };
-export type ApiAdminTask = { id: string; title: string; category: "Daily" | "Social" | "Special"; reward: number; status: "active" | "paused"; assigned: string; assignedName: string; completions: number; totalUsers: number };
+export type ApiAdminGiftCode = { id: string; code: string; title: string; reward: number; maxUses: number | null; uses: number; expiresAt: string | null; status: "active" | "paused"; createdAt: string | null };
 export type ApiAdminReferrals = {
   weekly?: { label: string; users: { id: string; name: string; invited: number; active: number; invested: number }[] };
   codes: { id: string; code: string; owner: string; ownerId: string | null; uses: number; maxUses: number | null; status: "active" | "disabled"; expiresAt: string | null }[];
@@ -170,12 +170,12 @@ export type ApiAdminSettingsResponse = {
 
 export const errMessage = (e: unknown, fallback = "Something went wrong. Please try again.") => (e instanceof ApiError ? e.message : fallback);
 
-const MONEY_KEYS = ["me-wallet", "me-dashboard", "me-investments", "me-transactions", "me-deposits", "me-withdrawals", "me-tasks", "me-referrals"];
+const MONEY_KEYS = ["me-wallet", "me-dashboard", "me-investments", "me-transactions", "me-deposits", "me-withdrawals", "me-gift-codes", "me-referrals"];
 export function invalidateMoneyQueries(qc: QueryClient) {
   for (const key of MONEY_KEYS) void qc.invalidateQueries({ queryKey: [key] });
 }
 
-const ADMIN_MONEY_KEYS = ["admin-overview", "admin-withdrawals", "admin-deposits", "admin-investments", "admin-transactions", "admin-tasks", "admin-reports", "admin-users", "admin-user"];
+const ADMIN_MONEY_KEYS = ["admin-overview", "admin-withdrawals", "admin-deposits", "admin-investments", "admin-transactions", "admin-gift-codes", "admin-reports", "admin-users", "admin-user"];
 export function invalidateAdminMoneyQueries(qc: QueryClient) {
   for (const key of ADMIN_MONEY_KEYS) void qc.invalidateQueries({ queryKey: [key] });
 }

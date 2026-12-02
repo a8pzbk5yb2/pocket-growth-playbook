@@ -22,7 +22,7 @@ function tx_out(array $t): array {
   $labels = [
     'deposit' => 'Deposit', 'withdrawal' => 'Withdrawal', 'investment' => 'Investment',
     'earning' => 'Daily Earning', 'task' => 'Task Reward', 'referral' => 'Referral Bonus',
-    'refund' => 'Refund', 'admin_adjust' => 'Adjustment', 'joining_bonus' => 'Joining Bonus',
+    'refund' => 'Refund', 'admin_adjust' => 'Adjustment', 'joining_bonus' => 'Joining Bonus', 'gift_code' => 'Gift Code',
   ];
   return [
     'id' => $t['tx_ref'],
@@ -270,13 +270,6 @@ function money_investment_create(): never {
     $dailyPaise = (int)$plan['display_daily'] * 100;
     $days = (int)$plan['duration_days'];
 
-    // Use the earnings path's wallet lock order when a purchase also pays its inviter.
-    $owners = $p->prepare('SELECT referrer_user_id FROM referrals WHERE referred_user_id = ?');
-    $owners->execute([$uid]);
-    $owner = (int)$owners->fetchColumn();
-    $walletIds = array_values(array_unique($owner > 0 ? [$uid, $owner] : [$uid]));
-    sort($walletIds, SORT_NUMERIC);
-    foreach ($walletIds as $walletId) lock_wallet($p, $walletId);
     $w = lock_wallet($p, $uid);
     $dep = (int)$w['deposit_paise'];
     $wdr = (int)$w['withdrawable_paise'];
@@ -294,7 +287,6 @@ function money_investment_create(): never {
     $p->prepare("INSERT INTO investments (public_id, user_id, plan_id, amount_paise, daily_paise, duration_days, days_credited, status) VALUES (?,?,?,?,?,?,0,'active')")
       ->execute([$invId, $uid, $planId, $pricePaise, $dailyPaise, $days]);
     record_wallet_tx($p, $uid, 'investment', $bucket, 'debit', $pricePaise, $newDep + $newWdr, $invId, 'success', 'Invested in ' . $plan['name']);
-    award_valid_invite_task($p, $uid, $invId);
     $joiningBonus = award_joining_bonus($p, $uid, $invId);
 
     $is = $p->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.public_id = ?');
@@ -312,7 +304,7 @@ function money_transactions_list(): never {
   $uid = (int)$u['id'];
   accrue_user_earnings($uid);
   $type = is_string($_GET['type'] ?? null) ? strtolower(trim($_GET['type'])) : 'all';
-  $allowed = ['deposit', 'withdrawal', 'investment', 'earning', 'task', 'referral', 'refund', 'admin_adjust', 'joining_bonus'];
+  $allowed = ['deposit', 'withdrawal', 'investment', 'earning', 'task', 'referral', 'refund', 'admin_adjust', 'joining_bonus', 'gift_code'];
   $where = ['user_id = ?'];
   $params = [$uid];
   if (in_array($type, $allowed, true)) {
@@ -324,61 +316,27 @@ function money_transactions_list(): never {
   ok(['transactions' => array_map('tx_out', $s->fetchAll())]);
 }
 
-function money_tasks_list(): never {
+function money_gift_codes_list(): never {
   $u = require_user();
-  $uid = (int)$u['id'];
-  $today = gmdate('Y-m-d');
-  $s = db()->prepare("SELECT t.*,
-    EXISTS(SELECT 1 FROM task_completions tc WHERE tc.task_id = t.id AND tc.user_id = ? AND tc.completed_date = IF(t.category = 'Daily', ?, '1970-01-01')) AS is_done
-    FROM tasks t
-    WHERE t.deleted_at IS NULL AND t.status = 'active' AND (t.assigned_user_id IS NULL OR t.assigned_user_id = ?)
-    ORDER BY t.id ASC");
-  $s->execute([$uid, $today, $uid]);
+  $s = db()->prepare('SELECT code, title, amount_paise, tx_ref, redeemed_at FROM gift_code_redemptions WHERE user_id = ? ORDER BY redeemed_at DESC, id DESC LIMIT 50');
+  $s->execute([(int)$u['id']]);
   $items = array_map(fn($r) => [
-    'id' => (string)$r['id'],
-    'title' => $r['title'],
-    'category' => $r['category'],
-    'reward' => paise_to_inr((int)$r['reward_paise']),
-    'status' => $r['status'],
-    'completed' => (bool)$r['is_done'],
+    'code' => (string)$r['code'],
+    'title' => (string)$r['title'],
+    'reward' => paise_to_inr((int)$r['amount_paise']),
+    'txRef' => (string)$r['tx_ref'],
+    'redeemedAt' => iso_utc($r['redeemed_at'] ?? null),
   ], $s->fetchAll());
-  ok(['tasks' => $items, 'inviteTask' => invite_task_progress(db(), $uid)]);
+  ok(['redemptions' => $items]);
 }
 
-function money_task_complete(string $id): never {
+function money_gift_code_redeem(): never {
   $u = require_user();
-  $uid = (int)$u['id'];
-  if (!ctype_digit($id)) fail(404, 'not_found', 'Task not found');
-  $tid = (int)$id;
-  $today = gmdate('Y-m-d');
-
-  $res = tx(function (PDO $p) use ($uid, $tid, $today) {
-    $ts = $p->prepare("SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL AND status = 'active' AND (assigned_user_id IS NULL OR assigned_user_id = ?)");
-    $ts->execute([$tid, $uid]);
-    $task = $ts->fetch();
-    if (!$task) fail(404, 'not_found', 'Task not found');
-
-    $compDate = $task['category'] === 'Daily' ? $today : '1970-01-01';
-    $rewardPaise = (int)$task['reward_paise'];
-    try {
-      $p->prepare('INSERT INTO task_completions (task_id, user_id, completed_date, reward_paise) VALUES (?, ?, ?, ?)')
-        ->execute([$tid, $uid, $compDate, $rewardPaise]);
-    } catch (PDOException $e) {
-      if ((string)$e->getCode() === '23000') fail(422, 'already_completed', 'Task already completed');
-      throw $e;
-    }
-
-    $w = lock_wallet($p, $uid);
-    $newTotal = (int)$w['deposit_paise'] + (int)$w['withdrawable_paise'] + $rewardPaise;
-    $p->prepare('UPDATE wallets SET withdrawable_paise = withdrawable_paise + ?, total_earned_paise = total_earned_paise + ? WHERE user_id = ?')
-      ->execute([$rewardPaise, $rewardPaise, $uid]);
-    record_wallet_tx($p, $uid, 'task', 'withdrawable', 'credit', $rewardPaise, $newTotal, 'TASK-' . $tid, 'success', 'Task completed: ' . $task['title']);
-
-    $ws = $p->prepare('SELECT * FROM wallets WHERE user_id = ?');
-    $ws->execute([$uid]);
-    return ['reward' => paise_to_inr($rewardPaise), 'wallet' => wallet_out($ws->fetch())];
-  });
-
+  $b = body();
+  $v = new V($b);
+  $code = $v->str('code', 1, 64, null, 'Enter a gift code');
+  $v->done();
+  $res = tx(fn(PDO $p) => redeem_gift_code($p, (int)$u['id'], $code));
   ok($res);
 }
 

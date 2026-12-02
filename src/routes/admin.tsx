@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowLeftRight, Bell, ChartColumnBig, ChartNoAxesCombined, Eye, EyeOff, History, House, ListChecks, Loader2, Lock, Settings, ShieldCheck, SquareCheckBig, Upload, User, UserRound, Users, WalletCards } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Bell, ChartColumnBig, ChartNoAxesCombined, Eye, EyeOff, Gift, History, House, ListChecks, Loader2, Lock, Settings, ShieldCheck, Upload, User, UserRound, Users, WalletCards } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DemoBanner, PanelLayout, type NavItem } from "@/components/panel/layout";
@@ -16,7 +16,7 @@ const items: NavItem[] = [
   { to: "/admin", label: "Overview", icon: House, exact: true, fill: true }, { to: "/admin/users", label: "Users", icon: UserRound, fill: true },
   { to: "/admin/investments", label: "Investments", icon: ChartNoAxesCombined }, { to: "/admin/plans", label: "Plans", icon: ListChecks },
   { to: "/admin/transactions", label: "Transactions", icon: ArrowLeftRight }, { to: "/admin/deposits", label: "Deposits", icon: WalletCards },
-  { to: "/admin/withdrawals", label: "Withdrawals", icon: Upload }, { to: "/admin/tasks", label: "Tasks", icon: SquareCheckBig },
+  { to: "/admin/withdrawals", label: "Withdrawals", icon: Upload }, { to: "/admin/gift-codes", label: "Gift Codes", icon: Gift },
   { to: "/admin/referrals", label: "Referrals", icon: Users, fill: true }, { to: "/admin/reports", label: "Reports", icon: ChartColumnBig },
   { to: "/admin/commission-recovery", label: "Missing Commissions", icon: History },
   { to: "/admin/notifications", label: "Notifications", icon: Bell, fill: true }, { to: "/admin/settings", label: "Settings", icon: Settings },

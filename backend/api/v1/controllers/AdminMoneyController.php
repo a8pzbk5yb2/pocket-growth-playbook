@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/** Admin real-money endpoints: deposits, MXPay withdrawal approvals/rejections, investments, transactions, tasks. */
+/** Admin real-money endpoints: deposits, MXPay withdrawal approvals/rejections, investments, transactions, gift codes. */
 
 function admin_deposits_list(): never {
   require_admin('viewer');
@@ -200,7 +200,7 @@ function admin_transactions_list(): never {
 
   $where = ['1=1'];
   $params = [];
-  $allowed = ['deposit', 'withdrawal', 'investment', 'earning', 'task', 'referral', 'refund', 'admin_adjust', 'joining_bonus'];
+  $allowed = ['deposit', 'withdrawal', 'investment', 'earning', 'task', 'referral', 'refund', 'admin_adjust', 'joining_bonus', 'gift_code'];
   if (in_array($type, $allowed, true)) { $where[] = 't.type = ?'; $params[] = $type; }
   if (in_array($status, ['success', 'pending', 'failed'], true)) { $where[] = 't.status = ?'; $params[] = $status; }
   if ($q !== '') {
@@ -217,85 +217,109 @@ function admin_transactions_list(): never {
   ok(['items' => $items]);
 }
 
-function task_input(PDO $p): array {
+function gift_code_out(array $g): array {
+  return [
+    'id' => (string)$g['public_id'],
+    'code' => (string)$g['code'],
+    'title' => (string)$g['title'],
+    'reward' => paise_to_inr((int)$g['reward_paise']),
+    'maxUses' => $g['max_uses'] !== null ? (int)$g['max_uses'] : null,
+    'uses' => (int)$g['uses'],
+    'expiresAt' => iso_utc($g['expires_at'] ?? null),
+    'status' => (string)$g['status'],
+    'createdAt' => iso_utc($g['created_at'] ?? null),
+  ];
+}
+
+function gift_code_input(PDO $p, ?int $excludeId = null): array {
   $b = body();
   $v = new V($b);
-  $title = $v->str('title', 2, 80, null, 'Title must be 2–80 characters');
-  $category = isset($b['category']) ? $v->oneOf('category', ['Daily', 'Social', 'Special']) : 'Daily';
+  $rawCode = is_string($b['code'] ?? null) ? normalize_gift_code($b['code']) : '';
+  if (!preg_match(GIFT_CODE_PATTERN, $rawCode)) {
+    $v->error('code', 'Code must be 3–40 letters, numbers, - or _');
+  }
+  $title = $v->str('title', 2, 160, null, 'Title must be 2–160 characters');
   $reward = $v->int('reward', 1, 100000);
+  $maxUses = $v->optInt('maxUses', 1, 1000000);
   $status = isset($b['status']) ? $v->oneOf('status', ['active', 'paused']) : 'active';
-  $assigned = is_string($b['assignedUserId'] ?? null) ? trim($b['assignedUserId']) : 'all';
+  $expRaw = $v->optStr('expiresAt', 40);
+  $expiresAt = null;
+  if ($expRaw !== null) {
+    $ts = strtotime($expRaw);
+    if ($ts === false) {
+      $v->error('expiresAt', 'Invalid expiry date');
+    } else {
+      $expiresAt = gmdate('Y-m-d H:i:s', $ts);
+    }
+  }
   $v->done();
 
-  $uid = null;
-  if ($assigned !== '' && $assigned !== 'all') {
-    $us = $p->prepare('SELECT id FROM users WHERE public_id = ? AND deleted_at IS NULL');
-    $us->execute([$assigned]);
-    $uid = $us->fetchColumn();
-    if ($uid === false) fail(422, 'validation', 'Assigned user not found', ['assignedUserId' => 'User not found']);
-    $uid = (int)$uid;
+  $dupSql = $excludeId
+    ? 'SELECT id FROM gift_codes WHERE code = ? AND id <> ? LIMIT 1'
+    : 'SELECT id FROM gift_codes WHERE code = ? LIMIT 1';
+  $ds = $p->prepare($dupSql);
+  $ds->execute($excludeId ? [$rawCode, $excludeId] : [$rawCode]);
+  if ($ds->fetchColumn()) {
+    fail(409, 'duplicate_code', 'Gift code already exists', ['code' => 'Gift code already exists']);
   }
-  return ['title' => $title, 'category' => $category, 'reward_paise' => $reward * 100, 'status' => $status, 'assigned_user_id' => $uid];
+
+  return [
+    'code' => $rawCode,
+    'title' => $title,
+    'reward_paise' => $reward * 100,
+    'max_uses' => $maxUses,
+    'expires_at' => $expiresAt,
+    'status' => $status,
+  ];
 }
 
-function admin_tasks_list(): never {
+function admin_gift_codes_list(): never {
   require_admin('viewer');
-  $p = db();
-  $totalUsers = max(1, (int)$p->query('SELECT COUNT(*) FROM users WHERE deleted_at IS NULL')->fetchColumn());
-  $rows = $p->query('SELECT t.*, u.public_id AS assigned_public_id, u.full_name AS assigned_name,
-    (SELECT COUNT(DISTINCT tc.user_id) FROM task_completions tc WHERE tc.task_id = t.id) AS completions
-    FROM tasks t LEFT JOIN users u ON u.id = t.assigned_user_id
-    WHERE t.deleted_at IS NULL ORDER BY t.id DESC')->fetchAll();
-
-  $items = array_map(fn($t) => [
-    'id' => (string)$t['id'],
-    'title' => $t['title'],
-    'category' => $t['category'],
-    'reward' => paise_to_inr((int)$t['reward_paise']),
-    'status' => $t['status'],
-    'assigned' => $t['assigned_public_id'] ?? 'all',
-    'assignedName' => $t['assigned_name'] ?? 'All users',
-    'completions' => (int)$t['completions'],
-    'totalUsers' => $totalUsers,
-  ], $rows);
-  ok(['tasks' => $items]);
+  $rows = db()->query('SELECT * FROM gift_codes ORDER BY id DESC LIMIT 200')->fetchAll();
+  ok(['giftCodes' => array_map('gift_code_out', $rows)]);
 }
 
-function admin_task_create(): never {
+function admin_gift_code_create(): never {
   $a = require_admin('admin');
   $p = db();
-  $in = task_input($p);
-  $p->prepare('INSERT INTO tasks (title, category, reward_paise, status, assigned_user_id) VALUES (?,?,?,?,?)')
-    ->execute([$in['title'], $in['category'], $in['reward_paise'], $in['status'], $in['assigned_user_id']]);
-  $id = (int)$p->lastInsertId();
-  admin_log($a, 'task_create', 'task', $id, ['title' => $in['title']]);
-  ok(['id' => (string)$id], 201);
+  $in = gift_code_input($p);
+  $publicId = 'GC_' . bin2hex(random_bytes(8));
+  $p->prepare('INSERT INTO gift_codes (public_id, code, title, reward_paise, max_uses, expires_at, status) VALUES (?,?,?,?,?,?,?)')
+    ->execute([$publicId, $in['code'], $in['title'], $in['reward_paise'], $in['max_uses'], $in['expires_at'], $in['status']]);
+  $s = $p->prepare('SELECT * FROM gift_codes WHERE public_id = ? LIMIT 1');
+  $s->execute([$publicId]);
+  $row = $s->fetch();
+  admin_log($a, 'gift_code_create', 'gift_code', $publicId, ['code' => $in['code'], 'reward' => paise_to_inr($in['reward_paise'])]);
+  ok(['giftCode' => gift_code_out($row)], 201);
 }
 
-function admin_task_update(string $id): never {
+function admin_gift_code_update(string $id): never {
   $a = require_admin('admin');
-  if (!ctype_digit($id)) fail(404, 'not_found', 'Task not found');
-  $tid = (int)$id;
   $p = db();
-  $chk = $p->prepare('SELECT id FROM tasks WHERE id = ? AND deleted_at IS NULL');
-  $chk->execute([$tid]);
-  if (!$chk->fetch()) fail(404, 'not_found', 'Task not found');
+  $chk = $p->prepare('SELECT * FROM gift_codes WHERE public_id = ? LIMIT 1');
+  $chk->execute([$id]);
+  $cur = $chk->fetch();
+  if (!$cur) fail(404, 'not_found', 'Gift code not found');
 
-  $in = task_input($p);
-  $p->prepare('UPDATE tasks SET title = ?, category = ?, reward_paise = ?, status = ?, assigned_user_id = ? WHERE id = ?')
-    ->execute([$in['title'], $in['category'], $in['reward_paise'], $in['status'], $in['assigned_user_id'], $tid]);
-  admin_log($a, 'task_update', 'task', $tid, ['title' => $in['title']]);
-  ok(['updated' => true]);
+  $in = gift_code_input($p, (int)$cur['id']);
+  if ($in['max_uses'] !== null && $in['max_uses'] < (int)$cur['uses']) {
+    fail(422, 'validation', 'Max uses cannot be lower than redemptions already claimed', ['maxUses' => 'Must be at least ' . (int)$cur['uses']]);
+  }
+  $p->prepare('UPDATE gift_codes SET code = ?, title = ?, reward_paise = ?, max_uses = ?, expires_at = ?, status = ? WHERE id = ?')
+    ->execute([$in['code'], $in['title'], $in['reward_paise'], $in['max_uses'], $in['expires_at'], $in['status'], (int)$cur['id']]);
+  $s = $p->prepare('SELECT * FROM gift_codes WHERE id = ? LIMIT 1');
+  $s->execute([(int)$cur['id']]);
+  $row = $s->fetch();
+  admin_log($a, 'gift_code_update', 'gift_code', $id, ['code' => $in['code'], 'status' => $in['status']]);
+  ok(['giftCode' => gift_code_out($row)]);
 }
 
-function admin_task_delete(string $id): never {
+function admin_gift_code_delete(string $id): never {
   $a = require_admin('admin');
-  if (!ctype_digit($id)) fail(404, 'not_found', 'Task not found');
-  $tid = (int)$id;
-  $s = db()->prepare('UPDATE tasks SET deleted_at = UTC_TIMESTAMP() WHERE id = ? AND deleted_at IS NULL');
-  $s->execute([$tid]);
-  if ($s->rowCount() === 0) fail(404, 'not_found', 'Task not found');
-  admin_log($a, 'task_delete', 'task', $tid);
+  $s = db()->prepare('DELETE FROM gift_codes WHERE public_id = ?');
+  $s->execute([$id]);
+  if ($s->rowCount() === 0) fail(404, 'not_found', 'Gift code not found');
+  admin_log($a, 'gift_code_delete', 'gift_code', $id);
   ok(['deleted' => true]);
 }
 

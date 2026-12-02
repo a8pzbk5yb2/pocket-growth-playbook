@@ -13,7 +13,7 @@ export type TxStatus = "success" | "pending" | "failed";
 export type DemoTx = { id: string; userId: string; type: TxType; amount: number; ref: string; status: TxStatus; date: string };
 export type ReqStatus = "pending" | "approved" | "rejected";
 export type DemoRequest = { id: string; kind: "deposit" | "withdrawal"; userId: string; amount: number; method: string; date: string; status: ReqStatus; note?: string };
-export type DemoTask = { id: string; title: string; reward: number; status: "active" | "paused"; assigned: "all" | string; completedBy: string[] };
+export type DemoGiftCode = { id: string; code: string; title: string; reward: number; maxUses: number | null; expiresAt: string | null; status: "active" | "paused"; redeemedBy: { userId: string; code: string; title: string; reward: number; txRef: string; date: string }[] };
 export type DemoNotification = { id: string; title: string; body: string; to: "all" | string[]; date: string; readBy: string[] };
 
 const NAMES = ["Rohit Sharma","Priya Verma","Amit Singh","Sneha Patel","Vikas Kumar","Neha Gupta","Arjun Mehta","Kavya Nair","Rahul Joshi","Pooja Reddy","Sanjay Yadav","Anjali Das","Karan Malhotra","Meera Iyer","Deepak Chauhan","Ritu Kapoor","Manish Tiwari","Divya Menon","Suresh Pillai","Isha Bansal","Nikhil Rao","Tanvi Shah","Gaurav Saxena","Riyaj Khan"];
@@ -39,19 +39,17 @@ function seed() {
   const types: TxType[] = ["Withdrawal","Deposit","Investment","Withdrawal","Deposit","Refund","Other"];
   const transactions: DemoTx[] = Array.from({ length: 48 }, (_, i) => ({ id: `TXN2026112500${(i + 1).toString().padStart(2, "0")}`, userId: pick(users, i * 7).id, type: pick(types, i), amount: pick([2000,5000,1000,3000,10000,500,1500], i), ref: `REF${(874512 + i * 331).toString()}`, status: pick<TxStatus>(["success","success","pending","success","pending","failed"], i), date: new Date(Date.UTC(2026, 10, 25, 9, 42) - i * 3.7 * 3600000).toISOString() }));
   const requests: DemoRequest[] = Array.from({ length: 28 }, (_, i) => ({ id: `${i % 2 ? "WDR" : "DEP"}${(5001 + i).toString()}`, kind: i % 2 ? "withdrawal" : "deposit", userId: pick(users, i * 3 + (i < 2 ? 23 : 0)).id, amount: pick([10000,5000,2000,1000,3000,500], i), method: i % 2 ? pick(["Bank •••• 4521","UPI demo@okaxis"], i) : pick(["UPI","Bank Transfer","Card","Wallet"], i), date: new Date(Date.UTC(2026, 10, 25, 9, 18) - i * 5 * 3600000).toISOString(), status: pick<ReqStatus>(["pending","pending","approved","rejected","approved"], i) }));
-  const tasks: DemoTask[] = [
-    { id: "T1", title: "Daily Login", reward: 5, status: "active", assigned: "all", completedBy: users.slice(0, 14).map(u => u.id) },
-    { id: "T2", title: "Watch Video", reward: 10, status: "active", assigned: "all", completedBy: users.slice(0, 9).map(u => u.id) },
-    { id: "T3", title: "Share App", reward: 15, status: "active", assigned: "all", completedBy: users.slice(0, 6).map(u => u.id) },
-    { id: "T4", title: "Read News", reward: 5, status: "active", assigned: "all", completedBy: users.slice(0, 11).map(u => u.id) },
-    { id: "T5", title: "Complete Survey", reward: 20, status: "paused", assigned: "all", completedBy: users.slice(0, 3).map(u => u.id) },
+  const giftCodes: DemoGiftCode[] = [
+    { id: "GC1", code: "FRUIT50", title: "Welcome Gift", reward: 50, maxUses: 100, expiresAt: null, status: "active", redeemedBy: [] },
+    { id: "GC2", code: "FRESH100", title: "Weekend Bonus", reward: 100, maxUses: 25, expiresAt: null, status: "active", redeemedBy: [] },
+    { id: "GC3", code: "VIP25", title: "Early Member Drop", reward: 25, maxUses: 10, expiresAt: null, status: "paused", redeemedBy: [] },
   ];
   const notifications: DemoNotification[] = [
     { id: "N1", title: "Welcome to Fruitgo Demo", body: "Explore every screen — all figures are sample data.", to: "all", date: day(2), readBy: [] },
     { id: "N2", title: "New sample plan added", body: "Diamond Plan is now visible in the plans list.", to: "all", date: day(1), readBy: [] },
     { id: "N3", title: "Deposit request update", body: "Your demo deposit request DEP5001 is pending review.", to: [me.id], date: day(0), readBy: [] },
   ];
-  return { users, plans, investments, transactions, requests, tasks, notifications, currentUserId: null as string | null, adminUnread: 3 };
+  return { users, plans, investments, transactions, requests, giftCodes, notifications, currentUserId: null as string | null, adminUnread: 3 };
 }
 
 export type DemoState = ReturnType<typeof seed>;
@@ -96,9 +94,20 @@ function useDemoCore() {
         return { ...d, requests: d.requests.map(x => x.id === id ? { ...x, status } : x), notifications: [note, ...d.notifications], transactions: [tx, ...d.transactions] };
       });
     },
-    saveTask: (t: DemoTask) => up(d => ({ ...d, tasks: d.tasks.some(x => x.id === t.id) ? d.tasks.map(x => x.id === t.id ? t : x) : [...d.tasks, t] })),
-    deleteTask: (id: string) => up(d => ({ ...d, tasks: d.tasks.filter(t => t.id !== id) })),
-    completeTask: (id: string, userId: string) => up(d => ({ ...d, tasks: d.tasks.map(t => t.id === id && !t.completedBy.includes(userId) ? { ...t, completedBy: [...t.completedBy, userId] } : t) })),
+    saveGiftCode: (g: DemoGiftCode) => up(d => ({ ...d, giftCodes: d.giftCodes.some(x => x.id === g.id) ? d.giftCodes.map(x => x.id === g.id ? g : x) : [g, ...d.giftCodes] })),
+    deleteGiftCode: (id: string) => up(d => ({ ...d, giftCodes: d.giftCodes.filter(g => g.id !== id) })),
+    redeemGiftCode: (id: string, userId: string, txRef: string) => up(d => {
+      const g = d.giftCodes.find(x => x.id === id);
+      if (!g || g.redeemedBy.some(r => r.userId === userId)) return d;
+      const date = new Date().toISOString();
+      const tx: DemoTx = { id: txRef, userId, type: "Other", amount: g.reward, ref: g.code, status: "success", date };
+      return {
+        ...d,
+        giftCodes: d.giftCodes.map(x => x.id === id ? { ...x, redeemedBy: [{ userId, code: g.code, title: g.title, reward: g.reward, txRef, date }, ...x.redeemedBy] } : x),
+        users: d.users.map(u => u.id === userId ? { ...u, balance: u.balance + g.reward } : u),
+        transactions: [tx, ...d.transactions],
+      };
+    }),
     newId: uid,
     notify: (title: string, body: string, to: "all" | string[]) => up(d => ({ ...d, notifications: [{ id: uid("N"), title, body, to, date: new Date().toISOString(), readBy: [] }, ...d.notifications] })),
     markRead: (id: string, who: string) => up(d => ({ ...d, notifications: d.notifications.map(x => x.id === id && !x.readBy.includes(who) ? { ...x, readBy: [...x.readBy, who] } : x) })),

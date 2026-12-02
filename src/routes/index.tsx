@@ -15,7 +15,7 @@ import { inr, user } from "@/lib/demo-data";
 
 export const Route = createFileRoute("/")({ head: () => meta("Home", "Your Fruitgo balance, plans, rewards and team at a glance."), component: Home });
 const fruits = [{ image: apples, name: "Fresh apples" }, { image: bananas, name: "Golden bananas" }, { image: oranges, name: "Fresh oranges" }];
-const shortcuts = [{ label: "Our Plans", icon: Crown, to: "/plans" }, { label: "Rewards", icon: Gift, to: "/tasks" }, { label: "Our Team", icon: Handshake, to: "/team" }, { label: "My Account", icon: Headphones, to: "/me" }] as const;
+const shortcuts = [{ label: "Our Plans", icon: Crown, to: "/plans" }, { label: "Gift Code", icon: Gift, to: "/gift-code" }, { label: "Our Team", icon: Handshake, to: "/team" }, { label: "My Account", icon: Headphones, to: "/me" }] as const;
 function Home() {
   const real = apiConfigured();
   const q = useQuery({ queryKey: ["me-dashboard"], queryFn: () => api.get<ApiDashboard>("/me/dashboard"), enabled: real, retry: false, staleTime: 30_000 });

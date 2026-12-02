@@ -49,7 +49,7 @@ check(!joining_bonus_eligible_for_purchase(1, 'active', 10000, true), 'Already a
 if (in_array('--with-db', $argv, true)) {
   $p = db();
   if ($p->query('SHOW TABLES')->fetchColumn()) throw new RuntimeException('Test database must be empty');
-  foreach (['001_schema.sql', '005_money_mxpay.sql', '010_daily_invite_task.sql', '011_joining_bonus.sql'] as $file) {
+  foreach (['001_schema.sql', '005_money_mxpay.sql', '011_joining_bonus.sql', '012_gift_codes.sql'] as $file) {
     $p->exec((string)file_get_contents(dirname(__DIR__) . '/database/migrations/' . $file));
   }
   $p->exec("INSERT INTO plans (id, name, display_price, display_daily, duration_days) VALUES (1, 'Test', 100, 10, 5)");

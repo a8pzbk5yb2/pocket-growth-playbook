@@ -10,7 +10,7 @@ import { api, apiConfigured, type ApiAdminTx } from "@/lib/api";
 import { downloadCsv, fmtDate, useDemo, useLookups } from "@/lib/demo-store";
 
 export const Route = createFileRoute("/admin/transactions")({ head: () => meta("Transactions", "Search and export Fruitgo transaction records."), component: Tx });
-const REAL_TYPES = ["Deposit", "Withdrawal", "Investment", "Daily Earning", "Task Reward", "Referral Bonus", "Joining Bonus", "Refund", "Adjustment"];
+const REAL_TYPES = ["Deposit", "Withdrawal", "Investment", "Daily Earning", "Task Reward", "Referral Bonus", "Joining Bonus", "Gift Code", "Refund", "Adjustment"];
 const DEMO_TYPES = ["Deposit", "Withdrawal", "Investment", "Refund", "Other"];
 
 type RowTx = { id: string; userName: string; type: string; amount: number; ref: string; status: string; date: string; direction?: string; note?: string | null };

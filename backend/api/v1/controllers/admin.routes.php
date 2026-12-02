@@ -40,9 +40,9 @@ return [
   'GET /admin/investments' => fn() => admin_investments_list(),
   'PUT /admin/investments/{id}' => fn(array $p) => admin_investment_update($p['id'] ?? ''),
   'GET /admin/transactions' => fn() => admin_transactions_list(),
-  'GET /admin/tasks' => fn() => admin_tasks_list(),
-  'POST /admin/tasks' => fn() => admin_task_create(),
-  'PUT /admin/tasks/{id}' => fn(array $p) => admin_task_update($p['id'] ?? ''),
-  'DELETE /admin/tasks/{id}' => fn(array $p) => admin_task_delete($p['id'] ?? ''),
+  'GET /admin/gift-codes' => fn() => admin_gift_codes_list(),
+  'POST /admin/gift-codes' => fn() => admin_gift_code_create(),
+  'PUT /admin/gift-codes/{id}' => fn(array $p) => admin_gift_code_update($p['id'] ?? ''),
+  'DELETE /admin/gift-codes/{id}' => fn(array $p) => admin_gift_code_delete($p['id'] ?? ''),
 ];
 

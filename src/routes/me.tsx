@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, Briefcase, ChevronRight, Headphones, KeyRound, Landmark, LogOut, Bell, Trophy, Users } from "lucide-react";
+import { BadgeCheck, Briefcase, ChevronRight, Gift, Headphones, KeyRound, Landmark, LogOut, Bell, Trophy, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -61,6 +61,7 @@ function Me() {
           {real ? (
             <div className="pb-menu">
               <Button variant="ghost" asChild className="pb-menu-row"><Link to="/investments"><Briefcase /><span>My Investments</span><ChevronRight /></Link></Button>
+              <Button variant="ghost" asChild className="pb-menu-row"><Link to="/gift-code"><Gift /><span>Gift Code</span><ChevronRight /></Link></Button>
               <Button variant="ghost" onClick={() => setBankOpen(true)} className="pb-menu-row"><Landmark /><span>Bank Accounts</span><ChevronRight /></Button>
               <Button variant="ghost" asChild className="pb-menu-row"><Link to="/notifications"><Bell /><span>Notifications</span><ChevronRight /></Link></Button>
               <Button variant="ghost" asChild className="pb-menu-row"><Link to="/profile"><KeyRound /><span>Profile & Password</span><ChevronRight /></Link></Button>

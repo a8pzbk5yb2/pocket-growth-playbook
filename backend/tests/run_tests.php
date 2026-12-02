@@ -295,7 +295,7 @@ assert_ok($w2['status'] === 200 && (float)$w2['json']['data']['wallet']['deposit
 $w1 = $c1Fresh->req('GET', '/me/wallet');
 assert_ok($w1['status'] === 200 && (float)$w1['json']['data']['wallet']['withdrawableBalance'] === 0.0, 'Deposit alone pays no invite bonus: ' . $w1['raw']);
 
-// User 2 invests ₹100 in plan 1 -> gets first-investment ₹110 joining bonus + inviter gets ₹100 valid invite bonus
+// User 2 invests ₹100 in plan 1 -> gets first-investment ₹110 joining bonus; no upfront purchase invite reward
 $plans = $c2->req('GET', '/plans');
 $plan1Id = (int)$plans['json']['data']['plans'][0]['id'];
 $invRes = $c2->req('POST', '/me/investments', ['planId' => $plan1Id]);
@@ -319,23 +319,29 @@ assert_ok(
   'Second investment does not double-credit joining bonus'
 );
 $w1 = $c1Fresh->req('GET', '/me/wallet');
-assert_ok($w1['status'] === 200 && (float)$w1['json']['data']['wallet']['withdrawableBalance'] === 100.0, 'First same-day valid invite pays ₹100');
+assert_ok($w1['status'] === 200 && (float)$w1['json']['data']['wallet']['withdrawableBalance'] === 0.0, 'Referral commissions accrue only on daily earnings, not upfront on purchase');
 
-// Task completion credits withdrawable balance + blocks repeat completion
-$tasks = $c2->req('GET', '/me/tasks');
-assert_ok($tasks['status'] === 200 && count($tasks['json']['data']['tasks']) >= 5, 'User sees seeded tasks');
-$dailyTaskId = $tasks['json']['data']['tasks'][0]['id'];
-$tc1 = $c2->req('POST', "/me/tasks/$dailyTaskId/complete", []);
-assert_ok($tc1['status'] === 200 && (float)$tc1['json']['data']['wallet']['withdrawableBalance'] > 0, 'Task reward credited');
-$tc2 = $c2->req('POST', "/me/tasks/$dailyTaskId/complete", []);
-assert_ok($tc2['status'] === 422, 'Duplicate task completion blocked');
+// Admin creates Gift Code + User 2 redeems to withdrawableBalance + blocks repeat redemption
+$admGift = $adm->req('POST', '/admin/gift-codes', ['code' => 'fruit120', 'title' => 'Launch Gift', 'reward' => 120, 'maxUses' => 2, 'status' => 'active']);
+assert_ok($admGift['status'] === 201 && ($admGift['json']['data']['giftCode']['code'] ?? '') === 'FRUIT120', 'Admin created gift code');
+$giftId = $admGift['json']['data']['giftCode']['id'];
 
-// Complete Survey (₹15) + Share App (₹10) + Watch Video (₹5) + Read News (₹3), or admin creates ₹100 task so user 2 has >= ₹100 withdrawable!
-$admTask = $adm->req('POST', '/admin/tasks', ['title' => 'Bonus Task', 'category' => 'Special', 'reward' => 120, 'status' => 'active', 'assignedUserId' => 'all']);
-assert_ok($admTask['status'] === 201, 'Admin created task');
-$bonusTaskId = $admTask['json']['data']['id'];
-$tcBonus = $c2->req('POST', "/me/tasks/$bonusTaskId/complete", []);
-assert_ok($tcBonus['status'] === 200 && (float)$tcBonus['json']['data']['wallet']['withdrawableBalance'] >= 122.0, 'User 2 earned >= ₹122 withdrawable');
+$gr1 = $c2->req('POST', '/me/gift-codes/redeem', ['code' => ' fruit120 ']);
+assert_ok($gr1['status'] === 200 && (float)$gr1['json']['data']['reward'] === 120.0 && (float)$gr1['json']['data']['wallet']['withdrawableBalance'] === 230.0, 'Gift code credited ₹120 to withdrawableBalance');
+$grDup = $c2->req('POST', '/me/gift-codes/redeem', ['code' => 'FRUIT120']);
+assert_ok($grDup['status'] === 409, 'Duplicate gift code redemption blocked');
+
+$gList = $c2->req('GET', '/me/gift-codes');
+assert_ok($gList['status'] === 200 && count($gList['json']['data']['redemptions'] ?? []) === 1, 'Gift code redemption history listed');
+
+$txAfterGift = $c2->req('GET', '/me/transactions');
+$gcTx = array_values(array_filter($txAfterGift['json']['data']['transactions'] ?? [], fn($x) => ($x['rawType'] ?? '') === 'gift_code'));
+assert_ok(count($gcTx) === 1 && (float)$gcTx[0]['amount'] === 120.0 && ($gcTx[0]['type'] ?? '') === 'Gift Code', 'Gift code recorded in transaction history');
+
+$admGiftPause = $adm->req('PUT', "/admin/gift-codes/$giftId", ['code' => 'FRUIT120', 'title' => 'Launch Gift', 'reward' => 120, 'maxUses' => 2, 'status' => 'paused']);
+assert_ok($admGiftPause['status'] === 200 && ($admGiftPause['json']['data']['giftCode']['status'] ?? '') === 'paused', 'Admin paused gift code');
+$grPaused = $c1Fresh->req('POST', '/me/gift-codes/redeem', ['code' => 'FRUIT120']);
+assert_ok($grPaused['status'] === 409, 'Paused gift code cannot be redeemed');
 
 // Bank account add + withdrawal request + admin reject refunds + admin approve calls MXPay payout + payout webhook
 $bankOk = $c2->req('POST', '/me/bank-accounts', ['bankName' => 'State Bank of India', 'accountNumber' => '123456789012', 'accountName' => 'Ravi Kumar', 'ifsc' => 'SBIN0001234']);

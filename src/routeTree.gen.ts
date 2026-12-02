@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DepositRouteImport } from './routes/deposit'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as GiftCodeRouteImport } from './routes/gift-code'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as InvestmentsRouteImport } from './routes/investments'
 import { Route as LoginRouteImport } from './routes/login'
@@ -21,7 +22,6 @@ import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PlansRouteImport } from './routes/plans'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SignupRouteImport } from './routes/signup'
-import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as TeamLevelsRouteImport } from './routes/team-levels'
 import { Route as WalletRouteImport } from './routes/wallet'
@@ -29,13 +29,13 @@ import { Route as WithdrawRouteImport } from './routes/withdraw'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminCommissionRecoveryRouteImport } from './routes/admin.commission-recovery'
 import { Route as AdminDepositsRouteImport } from './routes/admin.deposits'
+import { Route as AdminGiftCodesRouteImport } from './routes/admin.gift-codes'
 import { Route as AdminInvestmentsRouteImport } from './routes/admin.investments'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminPlansRouteImport } from './routes/admin.plans'
 import { Route as AdminReferralsRouteImport } from './routes/admin.referrals'
 import { Route as AdminReportsRouteImport } from './routes/admin.reports'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
-import { Route as AdminTasksRouteImport } from './routes/admin.tasks'
 import { Route as AdminTransactionsRouteImport } from './routes/admin.transactions'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminWithdrawalsRouteImport } from './routes/admin.withdrawals'
@@ -59,6 +59,11 @@ const DepositRoute = DepositRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GiftCodeRoute = GiftCodeRouteImport.update({
+  id: '/gift-code',
+  path: '/gift-code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HistoryRoute = HistoryRouteImport.update({
@@ -101,11 +106,6 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TasksRoute = TasksRouteImport.update({
-  id: '/tasks',
-  path: '/tasks',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TeamRoute = TeamRouteImport.update({
   id: '/team',
   path: '/team',
@@ -141,6 +141,11 @@ const AdminDepositsRoute = AdminDepositsRouteImport.update({
   path: '/deposits',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminGiftCodesRoute = AdminGiftCodesRouteImport.update({
+  id: '/gift-codes',
+  path: '/gift-codes',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminInvestmentsRoute = AdminInvestmentsRouteImport.update({
   id: '/investments',
   path: '/investments',
@@ -171,11 +176,6 @@ const AdminSettingsRoute = AdminSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminTasksRoute = AdminTasksRouteImport.update({
-  id: '/tasks',
-  path: '/tasks',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminTransactionsRoute = AdminTransactionsRouteImport.update({
   id: '/transactions',
   path: '/transactions',
@@ -202,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/deposit': typeof DepositRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/gift-code': typeof GiftCodeRoute
   '/history': typeof HistoryRoute
   '/investments': typeof InvestmentsRoute
   '/login': typeof LoginRoute
@@ -210,20 +211,19 @@ export interface FileRoutesByFullPath {
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
   '/signup': typeof SignupRoute
-  '/tasks': typeof TasksRoute
   '/team': typeof TeamRoute
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/commission-recovery': typeof AdminCommissionRecoveryRoute
   '/admin/deposits': typeof AdminDepositsRoute
+  '/admin/gift-codes': typeof AdminGiftCodesRoute
   '/admin/investments': typeof AdminInvestmentsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/plans': typeof AdminPlansRoute
   '/admin/referrals': typeof AdminReferralsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
-  '/admin/tasks': typeof AdminTasksRoute
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
@@ -234,6 +234,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/deposit': typeof DepositRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/gift-code': typeof GiftCodeRoute
   '/history': typeof HistoryRoute
   '/investments': typeof InvestmentsRoute
   '/login': typeof LoginRoute
@@ -242,20 +243,19 @@ export interface FileRoutesByTo {
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
   '/signup': typeof SignupRoute
-  '/tasks': typeof TasksRoute
   '/team': typeof TeamRoute
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/commission-recovery': typeof AdminCommissionRecoveryRoute
   '/admin/deposits': typeof AdminDepositsRoute
+  '/admin/gift-codes': typeof AdminGiftCodesRoute
   '/admin/investments': typeof AdminInvestmentsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/plans': typeof AdminPlansRoute
   '/admin/referrals': typeof AdminReferralsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
-  '/admin/tasks': typeof AdminTasksRoute
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
@@ -268,6 +268,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/deposit': typeof DepositRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/gift-code': typeof GiftCodeRoute
   '/history': typeof HistoryRoute
   '/investments': typeof InvestmentsRoute
   '/login': typeof LoginRoute
@@ -276,20 +277,19 @@ export interface FileRoutesById {
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
   '/signup': typeof SignupRoute
-  '/tasks': typeof TasksRoute
   '/team': typeof TeamRoute
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
   '/admin/commission-recovery': typeof AdminCommissionRecoveryRoute
   '/admin/deposits': typeof AdminDepositsRoute
+  '/admin/gift-codes': typeof AdminGiftCodesRoute
   '/admin/investments': typeof AdminInvestmentsRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/plans': typeof AdminPlansRoute
   '/admin/referrals': typeof AdminReferralsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
-  '/admin/tasks': typeof AdminTasksRoute
   '/admin/transactions': typeof AdminTransactionsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/withdrawals': typeof AdminWithdrawalsRoute
@@ -303,6 +303,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/deposit'
     | '/forgot-password'
+    | '/gift-code'
     | '/history'
     | '/investments'
     | '/login'
@@ -311,20 +312,19 @@ export interface FileRouteTypes {
     | '/plans'
     | '/profile'
     | '/signup'
-    | '/tasks'
     | '/team'
     | '/team-levels'
     | '/wallet'
     | '/withdraw'
     | '/admin/commission-recovery'
     | '/admin/deposits'
+    | '/admin/gift-codes'
     | '/admin/investments'
     | '/admin/notifications'
     | '/admin/plans'
     | '/admin/referrals'
     | '/admin/reports'
     | '/admin/settings'
-    | '/admin/tasks'
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/withdrawals'
@@ -335,6 +335,7 @@ export interface FileRouteTypes {
     | '/'
     | '/deposit'
     | '/forgot-password'
+    | '/gift-code'
     | '/history'
     | '/investments'
     | '/login'
@@ -343,20 +344,19 @@ export interface FileRouteTypes {
     | '/plans'
     | '/profile'
     | '/signup'
-    | '/tasks'
     | '/team'
     | '/team-levels'
     | '/wallet'
     | '/withdraw'
     | '/admin/commission-recovery'
     | '/admin/deposits'
+    | '/admin/gift-codes'
     | '/admin/investments'
     | '/admin/notifications'
     | '/admin/plans'
     | '/admin/referrals'
     | '/admin/reports'
     | '/admin/settings'
-    | '/admin/tasks'
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/withdrawals'
@@ -368,6 +368,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/deposit'
     | '/forgot-password'
+    | '/gift-code'
     | '/history'
     | '/investments'
     | '/login'
@@ -376,20 +377,19 @@ export interface FileRouteTypes {
     | '/plans'
     | '/profile'
     | '/signup'
-    | '/tasks'
     | '/team'
     | '/team-levels'
     | '/wallet'
     | '/withdraw'
     | '/admin/commission-recovery'
     | '/admin/deposits'
+    | '/admin/gift-codes'
     | '/admin/investments'
     | '/admin/notifications'
     | '/admin/plans'
     | '/admin/referrals'
     | '/admin/reports'
     | '/admin/settings'
-    | '/admin/tasks'
     | '/admin/transactions'
     | '/admin/users'
     | '/admin/withdrawals'
@@ -402,6 +402,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   DepositRoute: typeof DepositRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  GiftCodeRoute: typeof GiftCodeRoute
   HistoryRoute: typeof HistoryRoute
   InvestmentsRoute: typeof InvestmentsRoute
   LoginRoute: typeof LoginRoute
@@ -410,7 +411,6 @@ export interface RootRouteChildren {
   PlansRoute: typeof PlansRoute
   ProfileRoute: typeof ProfileRoute
   SignupRoute: typeof SignupRoute
-  TasksRoute: typeof TasksRoute
   TeamRoute: typeof TeamRoute
   TeamLevelsRoute: typeof TeamLevelsRoute
   WalletRoute: typeof WalletRoute
@@ -446,6 +446,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gift-code': {
+      id: '/gift-code'
+      path: '/gift-code'
+      fullPath: '/gift-code'
+      preLoaderRoute: typeof GiftCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/history': {
@@ -504,13 +511,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tasks': {
-      id: '/tasks'
-      path: '/tasks'
-      fullPath: '/tasks'
-      preLoaderRoute: typeof TasksRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/team': {
       id: '/team'
       path: '/team'
@@ -560,6 +560,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDepositsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/gift-codes': {
+      id: '/admin/gift-codes'
+      path: '/gift-codes'
+      fullPath: '/admin/gift-codes'
+      preLoaderRoute: typeof AdminGiftCodesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/investments': {
       id: '/admin/investments'
       path: '/investments'
@@ -602,13 +609,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/tasks': {
-      id: '/admin/tasks'
-      path: '/tasks'
-      fullPath: '/admin/tasks'
-      preLoaderRoute: typeof AdminTasksRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/transactions': {
       id: '/admin/transactions'
       path: '/transactions'
@@ -643,13 +643,13 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminCommissionRecoveryRoute: typeof AdminCommissionRecoveryRoute
   AdminDepositsRoute: typeof AdminDepositsRoute
+  AdminGiftCodesRoute: typeof AdminGiftCodesRoute
   AdminInvestmentsRoute: typeof AdminInvestmentsRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
   AdminPlansRoute: typeof AdminPlansRoute
   AdminReferralsRoute: typeof AdminReferralsRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
-  AdminTasksRoute: typeof AdminTasksRoute
   AdminTransactionsRoute: typeof AdminTransactionsRoute
   AdminUsersRoute: typeof AdminUsersRoute
   AdminWithdrawalsRoute: typeof AdminWithdrawalsRoute
@@ -659,13 +659,13 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminCommissionRecoveryRoute: AdminCommissionRecoveryRoute,
   AdminDepositsRoute: AdminDepositsRoute,
+  AdminGiftCodesRoute: AdminGiftCodesRoute,
   AdminInvestmentsRoute: AdminInvestmentsRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
   AdminPlansRoute: AdminPlansRoute,
   AdminReferralsRoute: AdminReferralsRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
-  AdminTasksRoute: AdminTasksRoute,
   AdminTransactionsRoute: AdminTransactionsRoute,
   AdminUsersRoute: AdminUsersRoute,
   AdminWithdrawalsRoute: AdminWithdrawalsRoute,
@@ -679,6 +679,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   DepositRoute: DepositRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  GiftCodeRoute: GiftCodeRoute,
   HistoryRoute: HistoryRoute,
   InvestmentsRoute: InvestmentsRoute,
   LoginRoute: LoginRoute,
@@ -687,7 +688,6 @@ const rootRouteChildren: RootRouteChildren = {
   PlansRoute: PlansRoute,
   ProfileRoute: ProfileRoute,
   SignupRoute: SignupRoute,
-  TasksRoute: TasksRoute,
   TeamRoute: TeamRoute,
   TeamLevelsRoute: TeamLevelsRoute,
   WalletRoute: WalletRoute,

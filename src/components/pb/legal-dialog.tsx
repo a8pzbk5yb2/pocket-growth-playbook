@@ -28,7 +28,7 @@ const LEGAL_DOCS: Record<LegalDocType, LegalDocument> = {
       },
       {
         heading: "2. Deposits, Plans & Rewards",
-        body: "Confirmed deposits are credited to your deposit wallet and used to activate available plans. Eligible daily plan returns, task rewards, and referral bonuses are credited to your withdrawable wallet according to the active plan and task schedule.",
+        body: "Confirmed deposits are credited to your deposit wallet and used to activate available plans. Eligible daily plan returns, gift code rewards, joining bonuses, and referral commissions are credited to your withdrawable wallet according to active plan and referral rules.",
       },
       {
         heading: "3. Withdrawals & Fair Use",

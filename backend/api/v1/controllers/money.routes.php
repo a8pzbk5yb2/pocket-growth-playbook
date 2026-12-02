@@ -15,8 +15,8 @@ return [
   'POST /me/investments' => fn() => money_investment_create(),
 
   'GET /me/transactions' => fn() => money_transactions_list(),
-  'GET /me/tasks' => fn() => money_tasks_list(),
-  'POST /me/tasks/{id}/complete' => fn(array $p) => money_task_complete($p['id'] ?? ''),
+  'GET /me/gift-codes' => fn() => money_gift_codes_list(),
+  'POST /me/gift-codes/redeem' => fn() => money_gift_code_redeem(),
 
   'POST /webhooks/mxpay/deposit/{token}' => fn(array $p) => webhook_mxpay_deposit($p['token'] ?? ''),
   'POST /webhooks/mxpay/payout/{token}' => fn(array $p) => webhook_mxpay_payout($p['token'] ?? ''),

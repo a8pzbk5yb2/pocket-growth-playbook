@@ -197,31 +197,6 @@ export function Me() {
         <path d="M430 225 C404 256 392 294 416 348 L430 374 Z" fill="#FF4B55" opacity="0.45" />
       </svg>
 
-      {/* Bottom flowing red/white silk waves behind Menu end & Floating Pill Nav */}
-      <svg
-        viewBox="0 0 430 260"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 left-0 -z-10 h-[260px] w-full"
-      >
-        <defs>
-          <linearGradient id="fgBotRed1" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#920010" />
-            <stop offset="55%" stopColor="#FF101B" />
-            <stop offset="100%" stopColor="#7A000C" />
-          </linearGradient>
-          <linearGradient id="fgBotRed2" x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#B80015" />
-            <stop offset="55%" stopColor="#FF2530" />
-            <stop offset="100%" stopColor="#85000E" />
-          </linearGradient>
-        </defs>
-        <path d="M0 16 C42 96 18 148 165 186 C290 218 375 185 430 142 V260 H0 Z" fill="url(#fgBotRed1)" opacity="0.96" />
-        <path d="M0 98 C98 182 252 214 430 164 V260 H0 Z" fill="url(#fgBotRed2)" opacity="0.9" />
-        <path d="M0 168 C130 218 280 228 430 192 V260 H0 Z" fill="#ffffff" opacity="0.22" />
-        <path d="M0 202 C140 245 295 245 430 212 V260 H0 Z" fill="#ffffff" opacity="0.18" />
-      </svg>
-
       {/* Decorative side dot grids */}
       <div className="pb-me-dot-grid-light pointer-events-none absolute left-4 top-[54px] h-9 w-12" aria-hidden="true" />
       <div className="pb-me-dot-grid pointer-events-none absolute right-4 top-[134px] h-11 w-10" aria-hidden="true" />

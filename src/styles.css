@@ -489,11 +489,10 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
   .jb-confetti-piece { display: none; }
 }
 
-/* Exact Me page reference theme & floating pill navigation */
+/* Me page red & gold theme (shares standard bottom navigation bar) */
 .pb-app.pb-me-ref {
   background: linear-gradient(180deg, #fff5f6 0%, #ffffff 38%, #fff3f5 100%);
   overflow-x: hidden;
-  padding-bottom: 92px;
 }
 .pb-me-dot-grid-light {
   background-image: radial-gradient(rgba(255, 255, 255, 0.55) 1.7px, transparent 1.7px);
@@ -531,38 +530,4 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 }
 .pb-me-menu-row:hover {
   background: rgba(255, 16, 27, 0.04);
-}
-.pb-me-ref .pb-bottom-nav {
-  bottom: max(10px, env(safe-area-inset-bottom));
-  width: calc(100% - 20px);
-  max-width: 410px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  border-top: 1px solid rgba(255, 255, 255, 0.92);
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(16px);
-  padding: 8px 10px;
-  box-shadow: 0 10px 28px rgba(169, 0, 22, 0.18), 0 2px 10px rgba(0, 0, 0, 0.06);
-}
-.pb-me-ref .pb-bottom-nav a {
-  color: #1c1c1e;
-  font-weight: 600;
-  min-height: 40px;
-}
-.pb-me-ref .pb-bottom-nav a[data-status="active"],
-.pb-me-ref .pb-bottom-nav a.is-current {
-  color: #d90016;
-  font-weight: 700;
-}
-.pb-me-ref .pb-bottom-nav a[data-status="active"] svg,
-.pb-me-ref .pb-bottom-nav a.is-current svg {
-  fill: #d90016;
-  color: #d90016;
-}
-.pb-me-ref .pb-bottom-nav a[data-status="active"]::after,
-.pb-me-ref .pb-bottom-nav a.is-current::after {
-  background: #d90016;
-  bottom: -4px;
-  width: 34px;
-  height: 3px;
 }

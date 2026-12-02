@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/** User real-money endpoints: wallet, bank accounts, MXPay deposits, withdrawals, investments, transactions, tasks. */
+/** User real-money endpoints: wallet, bank accounts, deposits, withdrawals, investments, daily claims, transactions. */
 
 function mask_acc(string $acc): string {
   $len = strlen($acc);
@@ -24,9 +24,12 @@ function tx_out(array $t): array {
     'earning' => 'Daily Earning', 'task' => 'Task Reward', 'referral' => 'Referral Bonus',
     'refund' => 'Refund', 'admin_adjust' => 'Adjustment', 'joining_bonus' => 'Joining Bonus', 'gift_code' => 'Gift Code',
   ];
+  $typeLabel = $t['type'] === 'referral'
+    ? referral_history_label($t['note'] ?? null)
+    : ($labels[$t['type']] ?? ucfirst($t['type']));
   return [
     'id' => $t['tx_ref'],
-    'type' => $labels[$t['type']] ?? ucfirst($t['type']),
+    'type' => $typeLabel,
     'rawType' => $t['type'],
     'bucket' => $t['bucket'],
     'direction' => $t['direction'],
@@ -69,7 +72,8 @@ function withdrawal_out(array $w): array {
   ];
 }
 
-function investment_out(array $i): array {
+function investment_out(array $i, ?int $nowTs = null): array {
+  $claim = investment_claim_state($i, $nowTs);
   return [
     'id' => $i['public_id'],
     'planId' => (string)$i['plan_id'],
@@ -80,13 +84,14 @@ function investment_out(array $i): array {
     'daysCredited' => (int)$i['days_credited'],
     'start' => iso_utc($i['started_at']),
     'status' => $i['status'],
+    'canClaim' => $claim['canClaim'],
+    'nextClaimAt' => $claim['nextClaimAt'],
   ];
 }
 
 function money_wallet(): never {
   $u = require_user();
   $uid = (int)$u['id'];
-  accrue_user_earnings($uid);
   $p = db();
   ensure_wallet($p, $uid);
 
@@ -195,7 +200,6 @@ function money_deposit_create(): never {
 function money_withdrawals_list(): never {
   $u = require_user();
   $uid = (int)$u['id'];
-  accrue_user_earnings($uid);
   $s = db()->prepare('SELECT * FROM withdrawals WHERE user_id = ? ORDER BY id DESC LIMIT 100');
   $s->execute([$uid]);
   ok(['withdrawals' => array_map('withdrawal_out', $s->fetchAll())]);
@@ -210,7 +214,6 @@ function money_withdrawal_create(): never {
   $bankId = $v->int('bankAccountId', 1, 999999999);
   $v->done();
 
-  accrue_user_earnings($uid);
   $amountPaise = $amount * 100;
   $orderId = make_ref('WDR');
 
@@ -243,10 +246,29 @@ function money_withdrawal_create(): never {
 function money_investments_list(): never {
   $u = require_user();
   $uid = (int)$u['id'];
-  accrue_user_earnings($uid);
-  $s = db()->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.user_id = ? ORDER BY i.id DESC LIMIT 100');
+  $p = db();
+  $nowTs = (int)$p->query('SELECT UNIX_TIMESTAMP(UTC_TIMESTAMP())')->fetchColumn();
+  $s = $p->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.user_id = ? ORDER BY i.id DESC LIMIT 100');
   $s->execute([$uid]);
-  ok(['investments' => array_map('investment_out', $s->fetchAll()), 'joiningBonusEligible' => joining_bonus_eligible(db(), $uid)]);
+  ok([
+    'investments' => array_map(fn($r) => investment_out($r, $nowTs), $s->fetchAll()),
+    'joiningBonusEligible' => joining_bonus_eligible($p, $uid),
+  ]);
+}
+
+function money_investment_claim(string $publicId): never {
+  $u = require_user();
+  $uid = (int)$u['id'];
+  if (!preg_match('/^[A-Za-z0-9_-]{3,24}$/', $publicId)) {
+    fail(404, 'not_found', 'Investment not found');
+  }
+  $res = claim_investment_day($uid, $publicId);
+  ok([
+    'investment' => investment_out($res['investmentRow'], $res['nowTs']),
+    'wallet' => wallet_out($res['walletRow']),
+    'claimedAmount' => paise_to_inr((int)$res['claimedPaise']),
+    'day' => (int)$res['day'],
+  ]);
 }
 
 function money_investment_create(): never {
@@ -257,7 +279,6 @@ function money_investment_create(): never {
   $planId = $v->int('planId', 1, 999999999);
   $v->done();
 
-  accrue_user_earnings($uid);
   $invId = make_ref('INV');
 
   $res = tx(function (PDO $p) use ($uid, $planId, $invId) {
@@ -302,7 +323,6 @@ function money_investment_create(): never {
 function money_transactions_list(): never {
   $u = require_user();
   $uid = (int)$u['id'];
-  accrue_user_earnings($uid);
   $type = is_string($_GET['type'] ?? null) ? strtolower(trim($_GET['type'])) : 'all';
   $allowed = ['deposit', 'withdrawal', 'investment', 'earning', 'task', 'referral', 'refund', 'admin_adjust', 'joining_bonus', 'gift_code'];
   $where = ['user_id = ?'];

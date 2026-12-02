@@ -66,7 +66,6 @@ function user_plans(): never {
 function user_dashboard(): never {
   $u = require_user();
   $uid = (int)$u['id'];
-  accrue_user_earnings($uid);
   $p = db();
   ensure_wallet($p, $uid);
 

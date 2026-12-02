@@ -5,6 +5,15 @@ declare(strict_types=1);
 require_once __DIR__ . '/gift-codes.php';
 require_once __DIR__ . '/joining-bonus.php';
 const DAILY_REFERRAL_RATES = ['B' => 8, 'C' => 4, 'D' => 2];
+const DAILY_CLAIM_INTERVAL_SECONDS = 86400;
+
+/** Formats level-specific referral display label used on History screens. */
+function referral_history_label(?string $note): string {
+  if (is_string($note) && preg_match('/^Level ([BCD])\b/i', trim($note), $m)) {
+    return 'Level ' . strtoupper($m[1]) . ' Income';
+  }
+  return 'Referral Bonus';
+}
 
 /** Round each day's commission to the nearest paise, without floating point. */
 function daily_referral_commission(int $dailyPaise, string $level): int {
@@ -50,7 +59,10 @@ function credit_daily_referral_commissions(PDO $p, array $inv, int $targetDays, 
       ->execute([$amount, $amount, $beneficiaryId]);
     $balance = (int)$w['deposit_paise'] + (int)$w['withdrawable_paise'] + $amount;
     $firstDay = (int)$inv['days_credited'] + 1;
-    record_wallet_tx($p, $beneficiaryId, 'referral', 'withdrawable', 'credit', $amount, $balance, $inv['public_id'], 'success', "Level $level daily earnings commission (" . DAILY_REFERRAL_RATES[$level] . "%), member {$inv['user_id']}, days $firstDay-$targetDays");
+    $rate = DAILY_REFERRAL_RATES[$level];
+    $dayText = $firstDay === $targetDays ? "Day $targetDays" : "Days $firstDay-$targetDays";
+    $planName = trim((string)($inv['plan_name'] ?? 'Plan'));
+    record_wallet_tx($p, $beneficiaryId, 'referral', 'withdrawable', 'credit', $amount, $balance, $inv['public_id'], 'success', "Level $level ($rate%) commission · $planName · $dayText");
   }
 }
 
@@ -108,54 +120,96 @@ function record_wallet_tx(
   return $txRef;
 }
 
-/** Idempotently credits any due daily plan returns for a user. Returns credited paise. */
-function accrue_user_earnings(int $userId): int {
-  $p = db();
-  $chk = $p->prepare("SELECT 1 FROM investments WHERE user_id = ? AND status = 'active' AND TIMESTAMPDIFF(SECOND, started_at, UTC_TIMESTAMP()) >= (days_credited + 1) * 86400 LIMIT 1");
-  $chk->execute([$userId]);
-  if (!$chk->fetch()) return 0;
+/** Computes 24h claim availability and next unlock timestamp for an investment row. */
+function investment_claim_state(array $inv, ?int $nowTs = null): array {
+  $now = $nowTs ?? time();
+  $status = (string)($inv['status'] ?? 'active');
+  $duration = max(0, (int)($inv['duration_days'] ?? 0));
+  $credited = max(0, (int)($inv['days_credited'] ?? 0));
+  if ($status !== 'active' || $duration <= 0 || $credited >= $duration) {
+    return ['canClaim' => false, 'nextClaimAtTs' => null, 'nextClaimAt' => null, 'reason' => 'completed'];
+  }
+  $startTs = strtotime((string)$inv['started_at'] . ' UTC');
+  if ($startTs === false) $startTs = $now;
+  $lastRaw = $inv['last_credited_at'] ?? null;
+  if ($credited > 0 && is_string($lastRaw) && $lastRaw !== '') {
+    $lastTs = strtotime($lastRaw . ' UTC');
+    $unlockTs = ($lastTs !== false ? $lastTs : $startTs) + DAILY_CLAIM_INTERVAL_SECONDS;
+  } else {
+    // Day 1 unlocks 24h after purchase; fallback for legacy rows with null last_credited_at.
+    $unlockTs = $startTs + ($credited + 1) * DAILY_CLAIM_INTERVAL_SECONDS;
+  }
+  $canClaim = $now >= $unlockTs;
+  return [
+    'canClaim' => $canClaim,
+    'nextClaimAtTs' => $unlockTs,
+    'nextClaimAt' => gmdate('c', $unlockTs),
+    'reason' => $canClaim ? null : 'cooldown',
+  ];
+}
 
-  return tx(function (PDO $txp) use ($userId) {
-    $is = $txp->prepare("SELECT * FROM investments WHERE user_id = ? AND status = 'active' ORDER BY id ASC FOR UPDATE");
-    $is->execute([$userId]);
-    $invs = $is->fetchAll();
-    if (!$invs) return 0;
+/**
+ * Atomically claims 1 due daily return for an active investment and credits B/C/D upline commissions.
+ * Resets a 24h cooldown from the claim timestamp; total plan duration days remain claimable without expiry.
+ */
+function claim_investment_day(int $userId, string $publicId): array {
+  return tx(function (PDO $txp) use ($userId, $publicId): array {
+    $is = $txp->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.public_id = ? AND i.user_id = ? FOR UPDATE');
+    $is->execute([$publicId, $userId]);
+    $inv = $is->fetch();
+    if (!$inv) fail(404, 'not_found', 'Investment not found');
 
     $nowTs = (int)$txp->query('SELECT UNIX_TIMESTAMP(UTC_TIMESTAMP())')->fetchColumn();
+    $state = investment_claim_state($inv, $nowTs);
+    if ($state['reason'] === 'completed') {
+      fail(422, 'completed', 'All daily returns for this plan have already been claimed.');
+    }
+    if (!$state['canClaim']) {
+      $waitSec = max(1, (int)$state['nextClaimAtTs'] - $nowTs);
+      $hrs = intdiv($waitSec, 3600);
+      $mins = intdiv($waitSec % 3600, 60);
+      $waitText = $hrs > 0 ? "{$hrs}h {$mins}m" : max(1, $mins) . 'm';
+      fail(409, 'claim_cooldown', "Next claim available in $waitText.");
+    }
+
     $uplines = daily_referral_uplines($txp, $userId);
     // Deterministic ordering prevents concurrent downlines locking shared wallets in reverse order.
     $walletIds = array_values(array_unique(array_merge([$userId], array_values($uplines))));
     sort($walletIds, SORT_NUMERIC);
     foreach ($walletIds as $walletId) lock_wallet($txp, $walletId);
+
     $w = lock_wallet($txp, $userId);
     $dep = (int)$w['deposit_paise'];
     $wdr = (int)$w['withdrawable_paise'];
-    $credited = 0;
 
-    foreach ($invs as $inv) {
-      $startTs = strtotime($inv['started_at'] . ' UTC');
-      $elapsedDays = (int)floor(max(0, $nowTs - $startTs) / 86400);
-      $targetDays = min((int)$inv['duration_days'], $elapsedDays);
-      $dueDays = $targetDays - (int)$inv['days_credited'];
-      if ($dueDays <= 0) continue;
+    $targetDay = (int)$inv['days_credited'] + 1;
+    $dailyPaise = (int)$inv['daily_paise'];
+    $nextStatus = $targetDay >= (int)$inv['duration_days'] ? 'completed' : 'active';
+    $txp->prepare('UPDATE investments SET days_credited = ?, last_credited_at = UTC_TIMESTAMP(), status = ? WHERE id = ?')
+      ->execute([$targetDay, $nextStatus, (int)$inv['id']]);
 
-      $amt = $dueDays * (int)$inv['daily_paise'];
-      $wdr += $amt;
-      $credited += $amt;
-      $nextStatus = $targetDays >= (int)$inv['duration_days'] ? 'completed' : 'active';
-      $txp->prepare('UPDATE investments SET days_credited = ?, last_credited_at = UTC_TIMESTAMP(), status = ? WHERE id = ?')
-        ->execute([$targetDays, $nextStatus, (int)$inv['id']]);
-      if ($amt > 0) {
-        record_wallet_tx($txp, $userId, 'earning', 'withdrawable', 'credit', $amt, $dep + $wdr, $inv['public_id'], 'success', "Daily plan return ($dueDays day(s))");
-        credit_daily_referral_commissions($txp, $inv, $targetDays, $uplines);
-      }
-    }
-
-    if ($credited > 0) {
+    if ($dailyPaise > 0) {
+      $wdr += $dailyPaise;
       $txp->prepare('UPDATE wallets SET withdrawable_paise = withdrawable_paise + ?, total_earned_paise = total_earned_paise + ? WHERE user_id = ?')
-        ->execute([$credited, $credited, $userId]);
+        ->execute([$dailyPaise, $dailyPaise, $userId]);
+      $planName = trim((string)($inv['plan_name'] ?? 'Plan'));
+      record_wallet_tx($txp, $userId, 'earning', 'withdrawable', 'credit', $dailyPaise, $dep + $wdr, $inv['public_id'], 'success', "Daily income claimed · $planName (Day $targetDay/{$inv['duration_days']})");
+      credit_daily_referral_commissions($txp, $inv, $targetDay, $uplines);
     }
-    return $credited;
+
+    $invStmt = $txp->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.id = ?');
+    $invStmt->execute([(int)$inv['id']]);
+    $invRow = $invStmt->fetch();
+    $wStmt = $txp->prepare('SELECT * FROM wallets WHERE user_id = ?');
+    $wStmt->execute([$userId]);
+    $lastTs = strtotime((string)($invRow['last_credited_at'] ?? '') . ' UTC');
+    return [
+      'investmentRow' => $invRow,
+      'walletRow' => $wStmt->fetch(),
+      'claimedPaise' => $dailyPaise,
+      'day' => $targetDay,
+      'nowTs' => $lastTs !== false ? max($nowTs, $lastTs) : $nowTs,
+    ];
   });
 }
 

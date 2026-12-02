@@ -13,6 +13,7 @@ return [
 
   'GET /me/investments' => fn() => money_investments_list(),
   'POST /me/investments' => fn() => money_investment_create(),
+  'POST /me/investments/{id}/claim' => fn(array $p) => money_investment_claim($p['id'] ?? ''),
 
   'GET /me/transactions' => fn() => money_transactions_list(),
   'GET /me/gift-codes' => fn() => money_gift_codes_list(),

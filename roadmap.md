@@ -1,6 +1,6 @@
 # Daily valid invite task
 - [x] Replace deposit-only ₹50 bonus with automatic valid-invite purchase rewards and Task progress.
-- [ ] Verify eligibility, amounts, repeat cycles, daily reset, duplicates, rollback and Task display.
+- [x] Verify 29 PHP invite assertions, 30 daily-commission regressions and 30 frontend tests; real local login/deposit/purchase/Task read-back confirms ₹150 then ₹200 and cycle reset at mobile/desktop sizes. Live Hostinger data is unverified.
 - [ ] Activate on Hostinger (requires migration 010 and four PHP files) and Publish.
 
 # Weekly referrals and Team navigation

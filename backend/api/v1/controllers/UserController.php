@@ -108,6 +108,7 @@ function user_dashboard(): never {
     'unreadNotifications' => $unread,
     'plans' => $plans,
     'recentNotifications' => $recentNotes,
+    'joiningBonusEligible' => joining_bonus_eligible($p, $uid),
   ]);
 }
 

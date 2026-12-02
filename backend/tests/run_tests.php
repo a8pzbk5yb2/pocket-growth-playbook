@@ -295,11 +295,29 @@ assert_ok($w2['status'] === 200 && (float)$w2['json']['data']['wallet']['deposit
 $w1 = $c1Fresh->req('GET', '/me/wallet');
 assert_ok($w1['status'] === 200 && (float)$w1['json']['data']['wallet']['withdrawableBalance'] === 0.0, 'Deposit alone pays no invite bonus: ' . $w1['raw']);
 
-// User 2 invests ₹100 in plan 1
+// User 2 invests ₹100 in plan 1 -> gets first-investment ₹110 joining bonus + inviter gets ₹100 valid invite bonus
 $plans = $c2->req('GET', '/plans');
 $plan1Id = (int)$plans['json']['data']['plans'][0]['id'];
 $invRes = $c2->req('POST', '/me/investments', ['planId' => $plan1Id]);
-assert_ok($invRes['status'] === 201 && (float)$invRes['json']['data']['wallet']['depositBalance'] === 400.0, 'Investment deducted from depositBalance');
+assert_ok(
+  $invRes['status'] === 201
+  && (float)$invRes['json']['data']['wallet']['depositBalance'] === 400.0
+  && (float)$invRes['json']['data']['wallet']['withdrawableBalance'] === 110.0
+  && ($invRes['json']['data']['joiningBonus']['credited'] ?? false) === true
+  && (int)($invRes['json']['data']['joiningBonus']['amount'] ?? 0) === 110,
+  'First investment deducted from depositBalance and credited ₹110 joining bonus'
+);
+$txRes = $c2->req('GET', '/me/transactions');
+$jbTx = array_values(array_filter($txRes['json']['data']['transactions'] ?? [], fn($x) => ($x['rawType'] ?? '') === 'joining_bonus'));
+assert_ok(count($jbTx) === 1 && (float)$jbTx[0]['amount'] === 110.0 && ($jbTx[0]['type'] ?? '') === 'Joining Bonus', 'Joining bonus recorded in transaction history');
+$inv2Res = $c2->req('POST', '/me/investments', ['planId' => $plan1Id]);
+assert_ok(
+  $inv2Res['status'] === 201
+  && (float)$inv2Res['json']['data']['wallet']['depositBalance'] === 300.0
+  && (float)$inv2Res['json']['data']['wallet']['withdrawableBalance'] === 110.0
+  && ($inv2Res['json']['data']['joiningBonus']['credited'] ?? true) === false,
+  'Second investment does not double-credit joining bonus'
+);
 $w1 = $c1Fresh->req('GET', '/me/wallet');
 assert_ok($w1['status'] === 200 && (float)$w1['json']['data']['wallet']['withdrawableBalance'] === 100.0, 'First same-day valid invite pays ₹100');
 

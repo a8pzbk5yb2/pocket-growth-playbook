@@ -447,3 +447,46 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .fg-fund-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
 .fg-fund-buttons a { border-radius:20px; font-weight:800; }
 @media(max-width:359px) { .fg-welcome-main { grid-template-columns:44px minmax(0,1fr) 97px; padding:16px 8px 7px; gap:5px; } .fg-member-avatar { width:42px; height:42px; } .fg-member-copy>p { font-size:12px; } .fg-member-copy h2 { font-size:21px; } .fg-member-copy>span { font-size:8px; } .fg-available { padding-left:7px; } .fg-available strong { font-size:20px; } .fg-available p { font-size:10px; } .fg-shortcut>span { font-size:9px; gap:2px; } .fg-shortcut>span>svg { width:10px; height:10px; } }
+
+/* First-investment joining bonus offer & celebratory green/gold popup */
+.jb-offer-banner {
+  background: linear-gradient(120deg, oklch(0.32 0.095 155), oklch(0.46 0.145 148) 65%, oklch(0.56 0.135 142));
+  border: 1.5px solid oklch(0.8868 0.1470 102.2 / 0.85);
+  color: oklch(1 0 0);
+  box-shadow: 0 8px 22px oklch(0.32 0.095 155 / 0.22);
+}
+.jb-popup-shell {
+  background: linear-gradient(160deg, oklch(0.30 0.095 156) 0%, oklch(0.43 0.135 150) 58%, oklch(0.2448 0.0718 139.6) 100%);
+  border: 2px solid oklch(0.8868 0.1470 102.2);
+  color: oklch(1 0 0);
+  box-shadow: 0 22px 48px oklch(0.20 0.06 150 / 0.45), 0 0 0 1px oklch(0.8868 0.1470 102.2 / 0.28);
+}
+.jb-amount-badge {
+  background: linear-gradient(135deg, oklch(0.92 0.15 98), oklch(0.81 0.17 86));
+  color: oklch(0.2448 0.0718 139.6);
+  box-shadow: 0 10px 24px oklch(0.83 0.17 86 / 0.35), inset 0 1px 0 oklch(1 0 0 / 0.65);
+  animation: jb-pop-in 0.55s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+.jb-confetti-piece {
+  position: absolute;
+  top: -12px;
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+  opacity: 0;
+  animation: jb-confetti-fall 2.6s ease-out infinite;
+}
+@keyframes jb-pop-in {
+  0% { opacity: 0; transform: scale(0.65) translateY(12px); }
+  70% { opacity: 1; transform: scale(1.06) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes jb-confetti-fall {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg) scale(0.8); }
+  15% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate3d(var(--jb-drift, 14px), 230px, 0) rotate(var(--jb-rot, 240deg)) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jb-amount-badge, .jb-confetti-piece { animation: none !important; opacity: 1; }
+  .jb-confetti-piece { display: none; }
+}

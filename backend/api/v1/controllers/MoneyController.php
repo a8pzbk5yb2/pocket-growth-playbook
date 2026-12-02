@@ -22,7 +22,7 @@ function tx_out(array $t): array {
   $labels = [
     'deposit' => 'Deposit', 'withdrawal' => 'Withdrawal', 'investment' => 'Investment',
     'earning' => 'Daily Earning', 'task' => 'Task Reward', 'referral' => 'Referral Bonus',
-    'refund' => 'Refund', 'admin_adjust' => 'Adjustment',
+    'refund' => 'Refund', 'admin_adjust' => 'Adjustment', 'joining_bonus' => 'Joining Bonus',
   ];
   return [
     'id' => $t['tx_ref'],
@@ -102,7 +102,7 @@ function money_wallet(): never {
   $ts->execute([$uid]);
   $txs = array_map('tx_out', $ts->fetchAll());
 
-  ok(['wallet' => wallet_out($w), 'bankAccounts' => $banks, 'recentTransactions' => $txs]);
+  ok(['wallet' => wallet_out($w), 'bankAccounts' => $banks, 'recentTransactions' => $txs, 'joiningBonusEligible' => joining_bonus_eligible(db(), $uid)]);
 }
 
 function money_bank_list(): never {
@@ -246,7 +246,7 @@ function money_investments_list(): never {
   accrue_user_earnings($uid);
   $s = db()->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.user_id = ? ORDER BY i.id DESC LIMIT 100');
   $s->execute([$uid]);
-  ok(['investments' => array_map('investment_out', $s->fetchAll())]);
+  ok(['investments' => array_map('investment_out', $s->fetchAll()), 'joiningBonusEligible' => joining_bonus_eligible(db(), $uid)]);
 }
 
 function money_investment_create(): never {
@@ -295,12 +295,13 @@ function money_investment_create(): never {
       ->execute([$invId, $uid, $planId, $pricePaise, $dailyPaise, $days]);
     record_wallet_tx($p, $uid, 'investment', $bucket, 'debit', $pricePaise, $newDep + $newWdr, $invId, 'success', 'Invested in ' . $plan['name']);
     award_valid_invite_task($p, $uid, $invId);
+    $joiningBonus = award_joining_bonus($p, $uid, $invId);
 
     $is = $p->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.public_id = ?');
     $is->execute([$invId]);
     $ws = $p->prepare('SELECT * FROM wallets WHERE user_id = ?');
     $ws->execute([$uid]);
-    return ['investment' => investment_out($is->fetch()), 'wallet' => wallet_out($ws->fetch())];
+    return ['investment' => investment_out($is->fetch()), 'wallet' => wallet_out($ws->fetch()), 'joiningBonus' => $joiningBonus];
   });
 
   ok($res, 201);
@@ -311,7 +312,7 @@ function money_transactions_list(): never {
   $uid = (int)$u['id'];
   accrue_user_earnings($uid);
   $type = is_string($_GET['type'] ?? null) ? strtolower(trim($_GET['type'])) : 'all';
-  $allowed = ['deposit', 'withdrawal', 'investment', 'earning', 'task', 'referral', 'refund', 'admin_adjust'];
+  $allowed = ['deposit', 'withdrawal', 'investment', 'earning', 'task', 'referral', 'refund', 'admin_adjust', 'joining_bonus'];
   $where = ['user_id = ?'];
   $params = [$uid];
   if (in_array($type, $allowed, true)) {

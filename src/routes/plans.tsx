@@ -10,8 +10,9 @@ import basicImg from "@/assets/powerbank-plan-basic.webp.asset.json";
 import silverImg from "@/assets/powerbank-plan-silver.webp.asset.json";
 import goldImg from "@/assets/powerbank-plan-gold.webp.asset.json";
 import diamondImg from "@/assets/powerbank-plan-diamond.webp.asset.json";
+import { JoiningBonusBanner, JoiningBonusPopup } from "@/components/pb/joining-bonus";
 import { GreenHeader, MobileShell, Pills, meta } from "@/components/pb/shell";
-import { ApiError, api, apiConfigured, errMessage, invalidateMoneyQueries, type ApiInvestment, type ApiPlan, type ApiWallet } from "@/lib/api";
+import { ApiError, api, apiConfigured, errMessage, invalidateMoneyQueries, type ApiDashboard, type ApiInvestment, type ApiJoiningBonusResult, type ApiPlan, type ApiWallet } from "@/lib/api";
 import { inr, plans as demoPlans } from "@/lib/demo-data";
 import { canPurchasePlan } from "@/lib/plan-purchase";
 
@@ -21,7 +22,7 @@ const filters = ["All Plans", "Popular", "Premium"] as const;
 
 type DisplayPlan = { id: string; name: string; description: string; price: number; daily: number; duration: number; icon: "zap" | "star" | "crown" | "gem"; imageUrl: string | null; tag: string };
 
-function Plans() {
+export function Plans() {
   const real = apiConfigured();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -31,10 +32,14 @@ function Plans() {
   const purchaseLock = useRef(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const [activated, setActivated] = useState<ApiInvestment | null>(null);
+  const [bonusAward, setBonusAward] = useState<{ amount: number; planName: string } | null>(null);
 
   const q = useQuery({ queryKey: ["plans"], queryFn: () => api.get<{ plans: ApiPlan[] }>("/plans"), enabled: real, staleTime: 60_000 });
-  const walletQuery = useQuery({ queryKey: ["me-wallet"], queryFn: () => api.get<{ wallet: ApiWallet }>("/me/wallet"), enabled: real && !!confirmPlan, retry: false, staleTime: 0 });
+  const dashQuery = useQuery({ queryKey: ["me-dashboard"], queryFn: () => api.get<ApiDashboard>("/me/dashboard"), enabled: real, retry: false, staleTime: 30_000 });
+  const walletQuery = useQuery({ queryKey: ["me-wallet"], queryFn: () => api.get<{ wallet: ApiWallet; joiningBonusEligible?: boolean }>("/me/wallet"), enabled: real && !!confirmPlan, retry: false, staleTime: 0 });
   const wallet = walletQuery.data?.wallet;
+  const guest = real && dashQuery.isError && dashQuery.error instanceof ApiError && dashQuery.error.status === 401;
+  const bonusEligible = !real || guest || (walletQuery.data?.joiningBonusEligible ?? dashQuery.data?.joiningBonusEligible ?? false);
 
   const allPlans: DisplayPlan[] = real
     ? (q.data?.plans ?? []).filter(p => p.status === "active").map(p => ({
@@ -51,11 +56,16 @@ function Plans() {
     setBusy(true);
     setPurchaseError(null);
     try {
-      const result = await api.post<{ investment: ApiInvestment; wallet: ApiWallet }>("/me/investments", { planId: Number(p.id) });
+      const result = await api.post<{ investment: ApiInvestment; wallet: ApiWallet; joiningBonus?: ApiJoiningBonusResult }>("/me/investments", { planId: Number(p.id) });
       if (result.investment.status !== "active") throw new Error("Purchase was not activated");
-      qc.setQueryData(["me-wallet"], (previous: { wallet: ApiWallet } | undefined) => ({ ...previous, wallet: result.wallet }));
+      qc.setQueryData(["me-wallet"], (previous: { wallet: ApiWallet; joiningBonusEligible?: boolean } | undefined) => ({ ...previous, wallet: result.wallet, joiningBonusEligible: false }));
       invalidateMoneyQueries(qc);
-      setActivated(result.investment);
+      if (result.joiningBonus?.credited) {
+        setConfirmPlan(null);
+        setBonusAward({ amount: result.joiningBonus.amount, planName: result.investment.planName });
+      } else {
+        setActivated(result.investment);
+      }
     } catch (er) {
       if (er instanceof ApiError && er.status === 401) {
         setConfirmPlan(null);
@@ -71,6 +81,7 @@ function Plans() {
   return <MobileShell>
     <GreenHeader pageTitle="Plans" title="Choose Your Plan & Start Earning Today!" image={giftImg.url} />
     <main className="pb-content"><Pills items={filters} value={f} onChange={setF} />
+      {bonusEligible && <JoiningBonusBanner compact />}
       {real && q.isLoading && <p className="py-8 text-center text-sm text-muted-foreground">Loading plans…</p>}
       {real && q.isError && <div className="py-8 text-center"><p className="text-sm text-destructive">Couldn't load plans right now.</p><Button variant="outline" className="mt-3" onClick={() => void q.refetch()}>Try again</Button></div>}
       {(!real || (!q.isLoading && !q.isError)) && <div className="grid grid-cols-2 gap-3">
@@ -106,11 +117,12 @@ function Plans() {
         </div>
         {walletQuery.isError && <div role="alert" className="text-xs text-destructive">{errMessage(walletQuery.error)}<Button variant="ghost" className="h-8 px-2 text-xs" onClick={() => void walletQuery.refetch()}>Retry balance</Button></div>}
         {purchaseError && <p role="alert" className="text-xs text-destructive">{purchaseError}</p>}
-        <p className="flex items-start gap-2 rounded-xl bg-secondary p-3 text-[11px] text-secondary-foreground"><Info className="size-4 shrink-0" /><span>{!real ? "Preview only — purchases are unavailable." : wallet && !canPurchasePlan(confirmPlan.price, wallet) ? `Insufficient balance. Deposit ${inr(Math.max(0, confirmPlan.price - wallet.availableBalance))} to purchase this plan.` : "Paid only from your Fruitgo Wallet. Activation follows successful deduction."}</span></p>
+        <p className="flex items-start gap-2 rounded-xl bg-secondary p-3 text-[11px] text-secondary-foreground"><Info className="size-4 shrink-0" /><span>{!real ? "Preview only — purchases are unavailable." : wallet && !canPurchasePlan(confirmPlan.price, wallet) ? `Insufficient balance. Deposit ${inr(Math.max(0, confirmPlan.price - wallet.availableBalance))} to purchase this plan.` : bonusEligible ? "First-time bonus: you'll receive +₹110 Joining Bonus automatically after activation!" : "Paid only from your Fruitgo Wallet. Activation follows successful deduction."}</span></p>
         <Button disabled={busy || !real || walletQuery.isFetching || walletQuery.isError || !canPurchasePlan(confirmPlan.price, wallet)} onClick={() => void invest(confirmPlan)} className="pb-primary-button h-auto min-h-14 rounded-2xl py-3">
           {busy ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}<span>{busy ? "Processing Purchase…" : "Confirm Purchase"}<span className="block text-[11px] font-medium">{confirmPlan.name} · {inr(confirmPlan.price)}</span></span>
         </Button>
       </>}
     </DialogContent></Dialog>}
+    <JoiningBonusPopup open={!!bonusAward} amount={bonusAward?.amount ?? 110} {...(bonusAward?.planName ? { planName: bonusAward.planName } : {})} onClose={() => setBonusAward(null)} />
   </MobileShell>;
 }

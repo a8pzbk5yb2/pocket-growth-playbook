@@ -200,7 +200,7 @@ function admin_transactions_list(): never {
 
   $where = ['1=1'];
   $params = [];
-  $allowed = ['deposit', 'withdrawal', 'investment', 'earning', 'task', 'referral', 'refund', 'admin_adjust'];
+  $allowed = ['deposit', 'withdrawal', 'investment', 'earning', 'task', 'referral', 'refund', 'admin_adjust', 'joining_bonus'];
   if (in_array($type, $allowed, true)) { $where[] = 't.type = ?'; $params[] = $type; }
   if (in_array($status, ['success', 'pending', 'failed'], true)) { $where[] = 't.status = ?'; $params[] = $status; }
   if ($q !== '') {

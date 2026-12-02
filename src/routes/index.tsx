@@ -8,6 +8,7 @@ import apples from "@/assets/fruitgo-home-apples.webp.asset.json";
 import bananas from "@/assets/fruitgo-home-bananas.webp.asset.json";
 import oranges from "@/assets/fruitgo-home-oranges.webp.asset.json";
 import growth from "@/assets/fruitgo-home-growth.webp.asset.json";
+import { JoiningBonusBanner } from "@/components/pb/joining-bonus";
 import { Logo, MobileShell, meta } from "@/components/pb/shell";
 import { ApiError, api, apiConfigured, type ApiDashboard } from "@/lib/api";
 import { inr, user } from "@/lib/demo-data";
@@ -25,6 +26,7 @@ function Home() {
   const avail = real ? (dash?.wallet.availableBalance ?? 0) : user.balance;
   const wdr = real ? (dash?.wallet.withdrawableBalance ?? 0) : user.earnings;
   const dep = real ? (dash?.wallet.depositBalance ?? 0) : user.balance;
+  const showJoiningOffer = !real || guest || dash?.joiningBonusEligible === true;
 
   return <MobileShell className="pb-home-reference">
     <header className="fg-home-top"><Logo /><div className="flex gap-1">
@@ -46,6 +48,7 @@ function Home() {
         <div className="fg-welcome-main"><div className="fg-member-avatar"><Crown /><UserRound /></div><div className="fg-member-copy"><p>Welcome back,</p><h2>{displayName}<BadgeCheck /></h2><span>Keep Growing with Fruitgo…</span></div><div className="fg-available"><p>Available Balance</p><strong>{inr(avail)}</strong><TrendingUp /></div></div>
         <div className="fg-wallet-actions"><span>Deposits <b>{inr(dep)}</b></span><span>Earnings <b>{inr(wdr)}</b></span></div>
       </section>
+      {showJoiningOffer && <JoiningBonusBanner to={guest ? "/login" : "/plans"} />}
       <nav className="fg-home-shortcuts" aria-label="Quick actions">{shortcuts.map(({ label, icon: Icon, to }) => <Button asChild variant="outline" key={to} className="fg-shortcut"><Link to={guest ? "/login" : to}><Icon /><span>{label}<ChevronRight /></span></Link></Button>)}</nav>
       <Link to={guest ? "/login" : "/plans"} className="fg-growth"><img src={growth.url} alt="Gold growth chart, coins and a growing seedling" /><div><h2>Fruit<span>go</span></h2><p>Better Opportunity<br /><em>Brighter Future…</em></p></div></Link>
       <div className="fg-fund-buttons"><Button asChild><Link to={guest ? "/login" : "/deposit"}><Plus />Add Funds</Link></Button><Button asChild variant="outline"><Link to={guest ? "/login" : "/withdraw"}>Withdraw<ChevronRight /></Link></Button></div>

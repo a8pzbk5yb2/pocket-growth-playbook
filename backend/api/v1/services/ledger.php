@@ -3,6 +3,7 @@ declare(strict_types=1);
 /** Atomic wallet, ledger, daily earnings accrual, and referral bonus helpers. */
 
 require_once __DIR__ . '/invite-task.php';
+require_once __DIR__ . '/joining-bonus.php';
 const DAILY_REFERRAL_RATES = ['B' => 8, 'C' => 4, 'D' => 2];
 
 /** Round each day's commission to the nearest paise, without floating point. */

@@ -90,7 +90,8 @@ export type ApiBankAccount = { id: string; bankName: string; accountNumber: stri
 export type ApiDeposit = { id: string; amount: number; method: string; gatewayOrderNo: string | null; platformId: string | null; paymentLink: string | null; status: "pending" | "success" | "failed"; date: string; paidAt: string | null };
 export type ApiWithdrawal = { id: string; amount: number; method: string; bankName: string; accountNumber: string; accountName: string; ifsc: string; status: "pending" | "processing" | "success" | "rejected" | "failed"; note: string; date: string; reviewedAt: string | null };
 export type ApiInvestment = { id: string; planId: string; planName: string; amount: number; daily: number; duration: number; daysCredited: number; start: string; status: "active" | "completed" };
-export type ApiTransaction = { id: string; type: string; rawType: "deposit" | "withdrawal" | "investment" | "earning" | "task" | "referral" | "refund" | "admin_adjust"; bucket: "deposit" | "withdrawable"; direction: "credit" | "debit"; amount: number; balanceAfter: number; ref: string; status: "success" | "pending" | "failed"; note: string | null; date: string };
+export type ApiTransaction = { id: string; type: string; rawType: "deposit" | "withdrawal" | "investment" | "earning" | "task" | "referral" | "refund" | "admin_adjust" | "joining_bonus"; bucket: "deposit" | "withdrawable"; direction: "credit" | "debit"; amount: number; balanceAfter: number; ref: string; status: "success" | "pending" | "failed"; note: string | null; date: string };
+export type ApiJoiningBonusResult = { credited: boolean; amount: number; txRef?: string };
 export type ApiTask = { id: string; title: string; category: "Daily" | "Social" | "Special"; reward: number; status: "active" | "paused"; completed: boolean };
 export type ApiInviteTask = { date: string; timezone: string; validInvites: number; cycleProgress: number; completedCycles: number; nextReward: number; earnedToday: number };
 export type ApiDashboard = {
@@ -106,6 +107,7 @@ export type ApiDashboard = {
   unreadNotifications: number;
   plans: ApiPlan[];
   recentNotifications: ApiNotification[];
+  joiningBonusEligible?: boolean;
 };
 export type ReferralLevel = "B" | "C" | "D";
 export type DownlineMember = { id: string; name: string; mobile: string; status: "active" | "inactive"; joined: string; invested: number; earned: number; reward: number };

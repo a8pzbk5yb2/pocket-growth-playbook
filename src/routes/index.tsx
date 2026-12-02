@@ -1,7 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, Bell, ChevronLeft, ChevronRight, Crown, Gift, Handshake, Headphones, TrendingUp, UserRound } from "lucide-react";
+import { BadgeCheck, Bell, CheckCircle2, ChevronLeft, ChevronRight, Crown, Download, Gift, Headphones, MoreVertical, Share, Smartphone, TrendingUp, UserRound } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import hero from "@/assets/fruitgo-home-hero.webp.asset.json";
 import apples from "@/assets/fruitgo-home-apples.webp.asset.json";
 import bananas from "@/assets/fruitgo-home-bananas.webp.asset.json";
@@ -12,16 +15,32 @@ import { Logo, MobileShell, meta } from "@/components/pb/shell";
 import { ApiError, api, apiConfigured, type ApiDashboard } from "@/lib/api";
 import { inr, user } from "@/lib/demo-data";
 import { usePreservedState } from "@/lib/navigation";
+import { usePwaInstall } from "@/lib/pwa";
 
 export const Route = createFileRoute("/")({ head: () => meta("Home", "Your Fruitgo balance, plans, rewards and team at a glance."), component: Home });
 const fruits = [{ image: apples, name: "Fresh apples" }, { image: bananas, name: "Golden bananas" }, { image: oranges, name: "Fresh oranges" }];
-const shortcuts = [{ label: "Our Plans", icon: Crown, to: "/plans" }, { label: "Gift Code", icon: Gift, to: "/gift-code" }, { label: "Our Team", icon: Handshake, to: "/team" }, { label: "Customer Support", icon: Headphones, to: "/support" }] as const;
-function Home() {
+const shortcuts = [
+  { label: "Our Plans", icon: Crown, to: "/plans" },
+  { label: "Gift Code", icon: Gift, to: "/gift-code" },
+  { label: "Get App", icon: Download, action: "install-pwa" as const },
+  { label: "Support", icon: Headphones, to: "/support" },
+] as const;
+
+export function Home() {
   const real = apiConfigured();
   const q = useQuery({ queryKey: ["me-dashboard"], queryFn: () => api.get<ApiDashboard>("/me/dashboard"), enabled: real, retry: false, staleTime: 30_000 });
   const guest = real && q.isError && q.error instanceof ApiError && q.error.status === 401;
   const dash = real ? q.data : undefined;
   const [slide, setSlide] = usePreservedState("home-slide", 0);
+  const [appGuideOpen, setAppGuideOpen] = useState(false);
+  const pwa = usePwaInstall();
+
+  const handleInstallApp = async () => {
+    const outcome = await pwa.install();
+    if (outcome === "accepted") toast.success("Fruitgo App installed!");
+    else if (outcome === "already-installed") toast.info("Fruitgo App is already installed");
+    else if (outcome === "manual-guide") setAppGuideOpen(true);
+  };
   const displayName = real ? (dash?.user.name ?? (guest ? "Guest" : "Member")) : user.name;
   const avail = real ? (dash?.wallet.availableBalance ?? 0) : user.balance;
   const wdr = real ? (dash?.wallet.withdrawableBalance ?? 0) : user.earnings;
@@ -41,7 +60,25 @@ function Home() {
         <Button variant="outline" size="icon" className="fg-carousel-arrow fg-carousel-next" aria-label="Next fruits" onClick={() => setSlide(s => (s + 1) % 3)}><ChevronRight /></Button>
         <div className="fg-carousel-dots">{fruits.map((f, i) => <Button key={f.name} variant="ghost" size="icon" aria-label={`Fruit slide ${i + 1}`} aria-pressed={slide === i} className={slide === i ? "is-selected" : ""} onClick={() => setSlide(i)} />)}</div>
       </section>
-      <nav className="fg-home-shortcuts" aria-label="Quick actions">{shortcuts.map(({ label, icon: Icon, to }) => <Button asChild variant="outline" key={to} className="fg-shortcut"><Link to={guest && to !== "/support" ? "/login" : to}><Icon /><span>{label}<ChevronRight /></span></Link></Button>)}</nav>
+      <nav className="fg-home-shortcuts" aria-label="Quick actions">
+        {shortcuts.map(item => {
+          const Icon = item.icon;
+          if ("action" in item) {
+            return (
+              <Button key={item.label} type="button" variant="outline" className="fg-shortcut" onClick={() => void handleInstallApp()}>
+                <Icon /><span>{item.label}<ChevronRight /></span>
+              </Button>
+            );
+          }
+          return (
+            <Button asChild variant="outline" key={item.to} className="fg-shortcut">
+              <Link to={guest && item.to !== "/support" ? "/login" : item.to}>
+                <Icon /><span>{item.label}<ChevronRight /></span>
+              </Link>
+            </Button>
+          );
+        })}
+      </nav>
       <section className="fg-welcome" aria-label="Wallet overview">
         <div className="fg-welcome-main"><div className="fg-member-avatar"><Crown /><UserRound /></div><div className="fg-member-copy"><p>Welcome back,</p><h2>{displayName}<BadgeCheck /></h2><span>Keep Growing with Fruitgo…</span></div><div className="fg-available"><p>Available Balance</p><strong>{inr(avail)}</strong><TrendingUp /></div></div>
         <div className="fg-wallet-actions"><span>Deposits <b>{inr(dep)}</b></span><span>Earnings <b>{inr(wdr)}</b></span></div>
@@ -49,5 +86,48 @@ function Home() {
       {showJoiningOffer && <JoiningBonusBanner to={guest ? "/login" : "/plans"} />}
       <Link to={guest ? "/login" : "/plans"} className="fg-growth"><img src={growth.url} alt="Gold growth chart, coins and a growing seedling" /><div><h2>Fruit<span>go</span></h2><p>Better Opportunity<br /><em>Brighter Future…</em></p></div></Link>
     </main>
+    {appGuideOpen && (
+      <Dialog open onOpenChange={setAppGuideOpen}>
+        <DialogContent className="max-w-[360px] rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <span className="grid h-8 w-8 place-items-center rounded-xl bg-primary/10 text-primary">
+                <Smartphone className="h-4 w-4" />
+              </span>
+              Install Fruitgo App
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Add Fruitgo to your home screen for one-tap access and full-screen app experience.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2.5 text-xs">
+            {pwa.isIos ? (
+              <>
+                <div className="flex items-start gap-2.5 rounded-xl border bg-muted/50 p-3">
+                  <Share className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <p>1. Tap the <strong>Share</strong> icon in Safari&apos;s toolbar.</p>
+                </div>
+                <div className="flex items-start gap-2.5 rounded-xl border bg-muted/50 p-3">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <p>2. Scroll down and select <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-start gap-2.5 rounded-xl border bg-muted/50 p-3">
+                  <MoreVertical className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <p>1. Open your browser menu (<strong>⋮</strong>) in the top corner.</p>
+                </div>
+                <div className="flex items-start gap-2.5 rounded-xl border bg-muted/50 p-3">
+                  <Download className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <p>2. Tap <strong>Install app</strong> or <strong>Add to Home screen</strong> to install Fruitgo.</p>
+                </div>
+              </>
+            )}
+          </div>
+          <Button type="button" className="w-full rounded-full" onClick={() => setAppGuideOpen(false)}>Got it</Button>
+        </DialogContent>
+      </Dialog>
+    )}
   </MobileShell>;
 }

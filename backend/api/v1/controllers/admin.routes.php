@@ -16,6 +16,7 @@ return [
   'POST /admin/users' => fn() => admin_user_create(),
   'GET /admin/users/{id}' => fn(array $p) => admin_user_get($p['id'] ?? ''),
   'PUT /admin/users/{id}' => fn(array $p) => admin_user_update($p['id'] ?? ''),
+  'POST /admin/users/{id}/wallet' => fn(array $p) => admin_user_wallet_adjust($p['id'] ?? ''),
 
   'GET /admin/plans' => fn() => admin_plans_list(),
   'POST /admin/plans/image' => fn() => admin_plan_image_upload(),

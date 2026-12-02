@@ -191,3 +191,45 @@ function admin_user_update(string $publicId): never {
   ok(['user' => admin_user_row($updated)]);
 }
 
+function admin_user_wallet_adjust(string $publicId): never {
+  $a = require_admin('admin');
+  $s = db()->prepare('SELECT id, public_id FROM users WHERE public_id = ? AND deleted_at IS NULL');
+  $s->execute([$publicId]);
+  $cur = $s->fetch();
+  if (!$cur) fail(404, 'not_found', 'User not found');
+
+  $b = body();
+  $v = new V($b);
+  $direction = $v->oneOf('direction', ['credit', 'debit']);
+  $bucket = $v->oneOf('bucket', ['deposit', 'withdrawable']);
+  $note = $v->optStr('note', 120, null, 'Note must be under 120 characters') ?? '';
+
+  $rawAmt = $b['amount'] ?? null;
+  $amountPaise = 0;
+  if (!is_int($rawAmt) && !is_float($rawAmt) && !(is_string($rawAmt) && is_numeric(trim($rawAmt)))) {
+    $v->error('amount', 'Enter a valid amount');
+  } else {
+    $num = (float)$rawAmt;
+    $rounded = round($num, 2);
+    if (!is_finite($num) || $num <= 0 || abs($num - $rounded) > 0.0001) {
+      $v->error('amount', 'Enter a valid positive amount (max 2 decimals)');
+    } else {
+      $amountPaise = inr_to_paise($rounded);
+      if ($amountPaise < 1 || $amountPaise > ADMIN_ADJUST_MAX_PAISE) {
+        $v->error('amount', 'Enter an amount from ₹0.01 to ₹1,00,00,000');
+      }
+    }
+  }
+  $v->done();
+
+  $res = admin_adjust_user_wallet((int)$cur['id'], $direction, $bucket, $amountPaise, $note);
+  admin_log($a, "wallet_$direction", 'user', $publicId, ['bucket' => $bucket, 'amountPaise' => $amountPaise, 'note' => $note]);
+
+  $wallet = wallet_out($res['walletRow']);
+  ok([
+    'wallet' => $wallet,
+    'balance' => $wallet['availableBalance'],
+    'transaction' => tx_out($res['txRow']),
+  ]);
+}
+

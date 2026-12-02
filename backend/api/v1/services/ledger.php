@@ -249,3 +249,63 @@ function user_today_income_paise(PDO $p, int $userId, int $nowTs): int {
   return (int)$s->fetchColumn();
 }
 
+const ADMIN_ADJUST_MAX_PAISE = 1000000000;
+
+/** Pure wallet bucket calculation & validation for admin credit/debit adjustments. */
+function compute_admin_wallet_adjustment(int $depPaise, int $wdrPaise, string $direction, string $bucket, int $amountPaise): array {
+  if (!in_array($direction, ['credit', 'debit'], true)) {
+    return ['ok' => false, 'code' => 'validation', 'message' => 'Select Credit or Debit'];
+  }
+  if (!in_array($bucket, ['deposit', 'withdrawable'], true)) {
+    return ['ok' => false, 'code' => 'validation', 'message' => 'Select Deposit or Withdrawable wallet'];
+  }
+  if ($amountPaise < 1 || $amountPaise > ADMIN_ADJUST_MAX_PAISE) {
+    return ['ok' => false, 'code' => 'validation', 'message' => 'Enter an amount from ₹0.01 to ₹1,00,00,000'];
+  }
+  if ($direction === 'debit') {
+    if ($bucket === 'deposit' && $depPaise < $amountPaise) {
+      return ['ok' => false, 'code' => 'insufficient_balance', 'message' => 'Insufficient deposit balance to debit'];
+    }
+    if ($bucket === 'withdrawable' && $wdrPaise < $amountPaise) {
+      return ['ok' => false, 'code' => 'insufficient_balance', 'message' => 'Insufficient withdrawable balance to debit'];
+    }
+  }
+  $delta = $direction === 'credit' ? $amountPaise : -$amountPaise;
+  return [
+    'ok' => true,
+    'depositPaise' => $bucket === 'deposit' ? $depPaise + $delta : $depPaise,
+    'withdrawablePaise' => $bucket === 'withdrawable' ? $wdrPaise + $delta : $wdrPaise,
+  ];
+}
+
+/** Atomically credits or debits a user's Deposit or Withdrawable wallet bucket and logs the ledger tx. */
+function admin_adjust_user_wallet(int $userId, string $direction, string $bucket, int $amountPaise, string $note = ''): array {
+  return tx(function (PDO $txp) use ($userId, $direction, $bucket, $amountPaise, $note): array {
+    $w = lock_wallet($txp, $userId);
+    $dep = (int)$w['deposit_paise'];
+    $wdr = (int)$w['withdrawable_paise'];
+    $calc = compute_admin_wallet_adjustment($dep, $wdr, $direction, $bucket, $amountPaise);
+    if (!$calc['ok']) {
+      fail(422, $calc['code'], $calc['message'], ['amount' => $calc['message']]);
+    }
+
+    $newDep = $calc['depositPaise'];
+    $newWdr = $calc['withdrawablePaise'];
+    $txp->prepare('UPDATE wallets SET deposit_paise = ?, withdrawable_paise = ? WHERE user_id = ?')
+      ->execute([$newDep, $newWdr, $userId]);
+
+    $refId = make_ref('ADJ');
+    $bucketLabel = $bucket === 'deposit' ? 'Deposit' : 'Withdrawable';
+    $verb = $direction === 'credit' ? 'credited' : 'debited';
+    $cleanNote = trim($note);
+    $txNote = $cleanNote !== '' ? "$bucketLabel $verb: $cleanNote" : "Admin $verb $bucketLabel balance";
+    $txRef = record_wallet_tx($txp, $userId, 'admin_adjust', $bucket, $direction, $amountPaise, $newDep + $newWdr, $refId, 'success', $txNote);
+
+    $ws = $txp->prepare('SELECT * FROM wallets WHERE user_id = ?');
+    $ws->execute([$userId]);
+    $ts = $txp->prepare('SELECT * FROM wallet_transactions WHERE tx_ref = ?');
+    $ts->execute([$txRef]);
+    return ['walletRow' => $ws->fetch(), 'txRow' => $ts->fetch()];
+  });
+}
+

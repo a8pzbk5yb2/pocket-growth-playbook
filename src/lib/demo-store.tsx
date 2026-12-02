@@ -3,7 +3,7 @@ import { DEMO_INVITE_CODES } from "./demo-data";
 
 export type UserStatus = "active" | "inactive" | "blocked";
 export type Kyc = "verified" | "pending" | "rejected";
-export type DemoUser = { id: string; name: string; mobile: string; email?: string; joined: string; balance: number; status: UserStatus; kyc: Kyc; password: string; invite?: string; inviteCode: string; avatarUrl?: string };
+export type DemoUser = { id: string; name: string; mobile: string; email?: string; joined: string; balance: number; depositBalance?: number; withdrawableBalance?: number; status: UserStatus; kyc: Kyc; password: string; invite?: string; inviteCode: string; avatarUrl?: string };
 export type PlanStatus = "active" | "inactive";
 export type DemoPlan = { id: string; name: string; icon: "zap" | "star" | "crown" | "gem"; imageUrl?: string | null; price: number; daily: number; duration: number; validity: string; description: string; status: PlanStatus };
 export type InvStatus = "active" | "completed" | "pending";
@@ -81,6 +81,36 @@ function useDemoCore() {
     },
     addUser: (u: Omit<DemoUser, "id" | "joined" | "password" | "inviteCode">) => up(d => ({ ...d, users: [{ ...u, id: uid("PB"), joined: new Date().toISOString(), password: "demo123", inviteCode: uid("PBX") }, ...d.users] })),
     updateUser: (id: string, p: Partial<DemoUser>) => up(d => ({ ...d, users: d.users.map(u => u.id === id ? { ...u, ...p } : u) })),
+    adjustDemoWallet(userId: string, direction: "credit" | "debit", bucket: "deposit" | "withdrawable", amount: number, note = ""): string | null {
+      const target = s.users.find(u => u.id === userId);
+      if (!target) return "User not found";
+      const curDep = target.depositBalance ?? 0;
+      const curWdr = target.withdrawableBalance ?? target.balance;
+      const activeBal = bucket === "deposit" ? curDep : curWdr;
+      if (direction === "debit" && activeBal < amount) {
+        return `Insufficient ${bucket} balance to debit`;
+      }
+      const nextDep = bucket === "deposit" ? Number((curDep + (direction === "credit" ? amount : -amount)).toFixed(2)) : curDep;
+      const nextWdr = bucket === "withdrawable" ? Number((curWdr + (direction === "credit" ? amount : -amount)).toFixed(2)) : curWdr;
+      const label = bucket === "deposit" ? "Deposit" : "Withdrawable";
+      const tx: DemoTx = {
+        id: uid("TXN"),
+        userId,
+        type: "Other",
+        amount,
+        ref: note.trim() || `Admin ${direction} (${label})`,
+        status: "success",
+        date: new Date().toISOString(),
+      };
+      up(d => ({
+        ...d,
+        users: d.users.map(u =>
+          u.id === userId ? { ...u, depositBalance: nextDep, withdrawableBalance: nextWdr, balance: Number((nextDep + nextWdr).toFixed(2)) } : u,
+        ),
+        transactions: [tx, ...d.transactions],
+      }));
+      return null;
+    },
     savePlan: (p: DemoPlan) => up(d => ({ ...d, plans: d.plans.some(x => x.id === p.id) ? d.plans.map(x => x.id === p.id ? p : x) : [...d.plans, p] })),
     deletePlan: (id: string) => up(d => ({ ...d, plans: d.plans.filter(p => p.id !== id) })),
     newPlanId: () => uid("PL"),

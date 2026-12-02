@@ -1,23 +1,23 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CirclePause, Ban, CheckCircle2, ChevronLeft, ChevronRight, MoreHorizontal, Plus, UserCheck, UserX, Users } from "lucide-react";
+import { CircleCheck, CirclePause, Ban, CheckCircle2, ChevronLeft, ChevronRight, MinusCircle, MoreHorizontal, Plus, PlusCircle, Users, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { meta } from "@/components/pb/shell";
 import { Avatar, DateRange, Demo, Detail, ExportBtn, FilterSelect, SearchBox, Section, StatCard, Status, Table, Toolbar, inRange, money, usePaged } from "@/components/panel/ui";
-import { api, apiConfigured, errMessage, type ApiAdminUser, type ApiAdminUsersPage } from "@/lib/api";
+import { ApiError, api, apiConfigured, errMessage, invalidateAdminMoneyQueries, type ApiAdminUser, type ApiAdminUsersPage, type ApiTransaction, type ApiWallet } from "@/lib/api";
 import { downloadCsv, fmtDate, useDemo, type DemoUser, type Kyc, type UserStatus } from "@/lib/demo-store";
 
 export const Route = createFileRoute("/admin/users")({ head: () => meta("Users", "Manage Fruitgo users and account status."), component: UsersPage });
-type RowUser = { id: string; name: string; mobile: string; status: UserStatus; joined: string; city?: string; inviteCode?: string; email?: string; balance?: number; kyc?: Kyc };
+type RowUser = { id: string; name: string; mobile: string; status: UserStatus; joined: string; city?: string; inviteCode?: string; email?: string; balance?: number; depositBalance?: number; withdrawableBalance?: number; kyc?: Kyc };
 type Mode = { kind: "view" | "edit" | "wallet" | "history" | "add"; u?: RowUser } | null;
 
-function UsersPage() {
+export function UsersPage() {
   const d = useDemo(); const qc = useQueryClient();
   const real = apiConfigured();
   const [q, setQ] = useState(""); const [dq, setDq] = useState("");
@@ -62,7 +62,7 @@ function UsersPage() {
             : <><td className="px-3 text-muted-foreground">{u.email ?? "—"}</td><td className="px-3 whitespace-nowrap">{fmtDate(u.joined)}</td><td className="px-3 font-semibold">{money(u.balance ?? 0)}</td><td className="px-3"><Status s={u.status} /></td><td className="px-3"><Status s={u.kyc ?? "pending"} /></td></>}
           <td className="px-3"><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${u.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => setMode({ kind: "view", u })}>View Profile</DropdownMenuItem><DropdownMenuItem onClick={() => setMode({ kind: "edit", u })}>Edit User</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setMode({ kind: "wallet", u })}>{real ? "View Wallet" : "View Demo Wallet"}</DropdownMenuItem><DropdownMenuItem onClick={() => setMode({ kind: "history", u })}>{real ? "View History" : "View Demo History"}</DropdownMenuItem><DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setMode({ kind: "wallet", u })}>{real ? "Manage Wallet (Credit / Debit)" : "Demo Wallet (Credit / Debit)"}</DropdownMenuItem><DropdownMenuItem onClick={() => setMode({ kind: "history", u })}>{real ? "View History" : "View Demo History"}</DropdownMenuItem><DropdownMenuSeparator />
             {u.status === "blocked" ? <DropdownMenuItem onClick={() => void setStatus(u, "active")}>Unblock User</DropdownMenuItem> : <DropdownMenuItem className="text-destructive" onClick={() => void setStatus(u, "blocked")}>Block User</DropdownMenuItem>}
             {u.status === "active" ? <DropdownMenuItem onClick={() => void setStatus(u, "inactive")}>Deactivate User</DropdownMenuItem> : <DropdownMenuItem onClick={() => void setStatus(u, "active")}>Activate User</DropdownMenuItem>}
           </DropdownMenuContent></DropdownMenu></td></tr>)}</Table>
@@ -75,9 +75,15 @@ function UsersPage() {
   </>;
 }
 
-function UserDialog({ mode, real, close }: { mode: Mode; real: boolean; close: () => void }) {
+export function UserDialog({ mode, real, close }: { mode: Mode; real: boolean; close: () => void }) {
   const d = useDemo(); const qc = useQueryClient();
   const [name, setName] = useState(""); const [mobile, setMobile] = useState(""); const [email, setEmail] = useState(""); const [city, setCity] = useState(""); const [pw, setPw] = useState(""); const [kyc, setKyc] = useState<Kyc>("pending"); const [status, setStatus] = useState<UserStatus>("active"); const [busy, setBusy] = useState(false);
+  const [adjDir, setAdjDir] = useState<"credit" | "debit">("credit");
+  const [adjBucket, setAdjBucket] = useState<"deposit" | "withdrawable">("deposit");
+  const [adjAmt, setAdjAmt] = useState("");
+  const [adjNote, setAdjNote] = useState("");
+  const [adjErr, setAdjErr] = useState("");
+  const [adjBusy, setAdjBusy] = useState(false);
 
   const detailQ = useQuery({
     queryKey: ["admin-user", mode?.u?.id],
@@ -91,6 +97,8 @@ function UserDialog({ mode, real, close }: { mode: Mode; real: boolean; close: (
       setName(mode.u.name); setMobile(mode.u.mobile); setEmail(mode.u.email ?? ""); setCity(mode.u.city ?? ""); setKyc(mode.u.kyc ?? "pending"); setStatus(mode.u.status); setPw("");
     } else if (mode.kind === "add") {
       setName(""); setMobile(""); setEmail(""); setCity(""); setKyc("pending"); setStatus("active"); setPw("");
+    } else if (mode.kind === "wallet") {
+      setAdjDir("credit"); setAdjBucket("deposit"); setAdjAmt(""); setAdjNote(""); setAdjErr("");
     }
   }, [mode]);
 
@@ -138,15 +146,108 @@ function UserDialog({ mode, real, close }: { mode: Mode; real: boolean; close: (
   const u = mode.u;
   if (!u) return null;
   const det = detailQ.data?.user;
+  const liveDemo = !real ? d.users.find(x => x.id === u.id) : undefined;
   const tx = real ? (det?.transactions ?? []) : d.transactions.filter(t => t.userId === u.id).map(t => ({ ...t, direction: "credit" as const }));
   const w = det?.wallet;
-  return <Dialog open onOpenChange={o => !o && close()}><DialogContent className="max-w-lg"><DialogHeader><DialogTitle className="flex items-center gap-3"><Avatar name={u.name} />{u.name}</DialogTitle></DialogHeader>
+  const depBal = real ? (w?.depositBalance ?? 0) : (liveDemo?.depositBalance ?? 0);
+  const wdrBal = real ? (w?.withdrawableBalance ?? 0) : (liveDemo?.withdrawableBalance ?? liveDemo?.balance ?? u.balance ?? 0);
+  const totalBal = real ? (w?.availableBalance ?? u.balance ?? 0) : Number((depBal + wdrBal).toFixed(2));
+
+  const submitWalletAdjust = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adjBusy) return;
+    const parsed = Number(adjAmt);
+    if (!Number.isFinite(parsed) || parsed < 0.01 || parsed > 10_000_000) {
+      setAdjErr("Enter a valid amount from ₹0.01 to ₹1,00,00,000");
+      return;
+    }
+    const cleanAmt = Number(parsed.toFixed(2));
+    if (adjDir === "debit") {
+      const availBucket = adjBucket === "deposit" ? depBal : wdrBal;
+      if (cleanAmt > availBucket) {
+        setAdjErr(`Insufficient ${adjBucket} balance to debit`);
+        return;
+      }
+    }
+    setAdjErr("");
+    if (!real) {
+      const err = d.adjustDemoWallet?.(u.id, adjDir, adjBucket, cleanAmt, adjNote);
+      if (err) { setAdjErr(err); return; }
+      toast.success(`${adjDir === "credit" ? "Credited" : "Debited"} ${money(cleanAmt)} (${adjBucket}) in demo`);
+      setAdjAmt(""); setAdjNote("");
+      return;
+    }
+    setAdjBusy(true);
+    try {
+      const res = await api.post<{ wallet: ApiWallet; balance: number; transaction: ApiTransaction }>(`/admin/users/${u.id}/wallet`, {
+        direction: adjDir,
+        bucket: adjBucket,
+        amount: cleanAmt,
+        ...(adjNote.trim() ? { note: adjNote.trim() } : {}),
+      });
+      qc.setQueryData<{ user: ApiAdminUser & { invitedWith: string | null; referredBy: string | null; referralCount: number } }>(
+        ["admin-user", u.id],
+        prev => (prev ? { ...prev, user: { ...prev.user, balance: res.balance, wallet: res.wallet, transactions: [res.transaction, ...(prev.user.transactions ?? [])] } } : prev),
+      );
+      invalidateAdminMoneyQueries(qc);
+      void qc.invalidateQueries({ queryKey: ["admin-user", u.id] });
+      toast.success(`${adjDir === "credit" ? "Credited" : "Debited"} ${money(cleanAmt)} ${adjDir === "credit" ? "to" : "from"} ${adjBucket === "deposit" ? "Deposit" : "Withdrawable"} wallet`);
+      setAdjAmt(""); setAdjNote("");
+    } catch (er) {
+      const firstField = er instanceof ApiError ? Object.values(er.fields)[0] : undefined;
+      setAdjErr(firstField ?? errMessage(er));
+    } finally {
+      setAdjBusy(false);
+    }
+  };
+
+  return <Dialog open onOpenChange={o => !o && !adjBusy && close()}><DialogContent className="max-h-[88dvh] max-w-lg overflow-y-auto"><DialogHeader><DialogTitle className="flex items-center gap-3"><Avatar name={u.name} />{u.name}</DialogTitle><DialogDescription className="sr-only">User account details and wallet management</DialogDescription></DialogHeader>
     {mode.kind === "view" && (real ? (detailQ.isLoading ? <p className="py-4 text-sm text-muted-foreground">Loading details…</p> : <Detail rows={[["User ID", det?.id ?? u.id], ["Mobile", `+91 ${det?.mobile ?? u.mobile}`], ["City", det?.city || "—"], ["Joined", fmtDate(det?.joined ?? u.joined)], ["Last login", det?.lastLogin ? fmtDate(det.lastLogin, true) : "—"], ["Status", <Status key="s" s={det?.status ?? u.status} />], ["Invited with", det?.invitedWith ?? "—"], ["Own invite code", det?.inviteCode ?? u.inviteCode ?? "—"], ["Referrals", String(det?.referralCount ?? 0)]]} />)
       : <Detail rows={[["User ID", u.id], ["Mobile", `+91 ${u.mobile}`], ["Email", u.email ?? "—"], ["Joined", fmtDate(u.joined)], ["Status", <Status key="s" s={u.status} />], ["KYC", <Status key="k" s={u.kyc ?? "pending"} />], ["Own invite code", u.inviteCode ?? "—"]]} />)}
-    {mode.kind === "wallet" && (real ? (detailQ.isLoading ? <p className="py-4 text-sm text-muted-foreground">Loading wallet…</p> : <>
-      <div className="rounded-2xl bg-banner-gradient p-5 text-primary-foreground"><p className="text-sm">Available Balance</p><p className="text-3xl font-extrabold">{money(w?.availableBalance ?? u.balance ?? 0)}</p><p className="mt-2 text-xs opacity-90">Deposit: {money(w?.depositBalance ?? 0)} · Withdrawable: {money(w?.withdrawableBalance ?? 0)}</p></div>
-      <div className="grid grid-cols-3 gap-2 text-center text-xs"><div className="rounded-xl border p-2.5"><p className="text-muted-foreground">Deposited</p><p className="font-bold">{money(w?.totalDeposited ?? 0)}</p></div><div className="rounded-xl border p-2.5"><p className="text-muted-foreground">Earned</p><p className="font-bold">{money(w?.totalEarned ?? 0)}</p></div><div className="rounded-xl border p-2.5"><p className="text-muted-foreground">Withdrawn</p><p className="font-bold">{money(w?.totalWithdrawn ?? 0)}</p></div></div>
-    </>) : <div className="rounded-2xl bg-banner-gradient p-5 text-primary-foreground"><p className="text-sm">Demo Wallet Balance</p><p className="text-3xl font-extrabold">{money(u.balance ?? 0)}</p><p className="mt-2 text-xs opacity-90">Sample figure only — not a real wallet.</p></div>)}
+    {mode.kind === "wallet" && (real && detailQ.isLoading ? <p className="py-4 text-sm text-muted-foreground">Loading wallet…</p> : <>
+      <div className="rounded-2xl bg-banner-gradient p-5 text-primary-foreground"><p className="text-sm">Available Balance</p><p className="text-3xl font-extrabold">{money(totalBal)}</p><p className="mt-2 text-xs opacity-90">Deposit: {money(depBal)} · Withdrawable: {money(wdrBal)}</p></div>
+      {real && <div className="grid grid-cols-3 gap-2 text-center text-xs"><div className="rounded-xl border p-2.5"><p className="text-muted-foreground">Deposited</p><p className="font-bold">{money(w?.totalDeposited ?? 0)}</p></div><div className="rounded-xl border p-2.5"><p className="text-muted-foreground">Earned</p><p className="font-bold">{money(w?.totalEarned ?? 0)}</p></div><div className="rounded-xl border p-2.5"><p className="text-muted-foreground">Withdrawn</p><p className="font-bold">{money(w?.totalWithdrawn ?? 0)}</p></div></div>}
+      <form onSubmit={e => void submitWalletAdjust(e)} className="space-y-3 rounded-2xl border bg-muted/20 p-4">
+        <div className="flex items-center gap-2 text-sm font-bold"><Wallet className="h-4 w-4 text-primary" />Credit / Debit Wallet</div>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Wallet action">
+          <Button type="button" variant="outline" aria-pressed={adjDir === "credit"} onClick={() => { setAdjDir("credit"); setAdjErr(""); }} className={adjDir === "credit" ? "border-primary bg-primary/10 font-bold text-primary" : ""}>
+            <PlusCircle className="mr-1.5 h-4 w-4" />Credit (+)
+          </Button>
+          <Button type="button" variant="outline" aria-pressed={adjDir === "debit"} onClick={() => { setAdjDir("debit"); setAdjErr(""); }} className={adjDir === "debit" ? "border-destructive bg-destructive/10 font-bold text-destructive" : ""}>
+            <MinusCircle className="mr-1.5 h-4 w-4" />Debit (-)
+          </Button>
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs">Select Wallet Fund</Label>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Select wallet fund">
+            <button type="button" aria-pressed={adjBucket === "deposit"} onClick={() => { setAdjBucket("deposit"); setAdjErr(""); }} className={`rounded-xl border p-2.5 text-left text-xs transition-colors ${adjBucket === "deposit" ? "border-primary bg-primary/10 ring-1 ring-primary" : "bg-card hover:bg-muted/40"}`}>
+              <p className="font-bold">Deposit</p>
+              <p className="mt-0.5 font-semibold text-foreground">{money(depBal)}</p>
+              <p className="text-[10px] text-muted-foreground">Plan purchases only</p>
+            </button>
+            <button type="button" aria-pressed={adjBucket === "withdrawable"} onClick={() => { setAdjBucket("withdrawable"); setAdjErr(""); }} className={`rounded-xl border p-2.5 text-left text-xs transition-colors ${adjBucket === "withdrawable" ? "border-primary bg-primary/10 ring-1 ring-primary" : "bg-card hover:bg-muted/40"}`}>
+              <p className="font-bold">Withdrawable</p>
+              <p className="mt-0.5 font-semibold text-foreground">{money(wdrBal)}</p>
+              <p className="text-[10px] text-muted-foreground">Withdrawals &amp; plans</p>
+            </button>
+          </div>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label htmlFor="wallet-adjust-amount" className="text-xs">Amount (₹)</Label>
+            <Input id="wallet-adjust-amount" inputMode="decimal" placeholder="e.g. 500" value={adjAmt} onChange={e => { const val = e.target.value; if (/^\d*(\.\d{0,2})?$/.test(val)) setAdjAmt(val); }} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="wallet-adjust-note" className="text-xs">Reason / Note (optional)</Label>
+            <Input id="wallet-adjust-note" maxLength={120} placeholder="e.g. Manual top-up" value={adjNote} onChange={e => setAdjNote(e.target.value)} />
+          </div>
+        </div>
+        {adjErr && <p role="alert" className="text-xs font-medium text-destructive">{adjErr}</p>}
+        <Button type="submit" disabled={adjBusy} className={`w-full rounded-full ${adjDir === "debit" ? "bg-destructive text-destructive-foreground hover:bg-destructive/90" : ""}`}>
+          {adjBusy ? "Applying…" : `${adjDir === "credit" ? "Credit" : "Debit"} ${adjBucket === "deposit" ? "Deposit" : "Withdrawable"} Wallet`}
+        </Button>
+      </form>
+    </>)}
     {mode.kind === "history" && (real && detailQ.isLoading ? <p className="py-4 text-sm text-muted-foreground">Loading history…</p> : <ul className="max-h-72 space-y-2 overflow-y-auto">{tx.length ? tx.map(t => <li key={t.id} className="flex items-center justify-between rounded-xl border p-2 text-sm"><span>{t.type} · {fmtDate(t.date, real)}</span><span className="flex items-center gap-2 font-semibold">{real ? (t.direction === "credit" ? "+" : "-") : ""}{money(t.amount)}<Status s={t.status} /></span></li>) : <p className="py-6 text-center text-sm text-muted-foreground"><CheckCircle2 className="mx-auto mb-1" />{real ? "No wallet transactions yet." : "No demo history yet."}</p>}</ul>)}
     {!real && <p className="text-xs text-muted-foreground"><Demo /> Sample financial data only.</p>}
   </DialogContent></Dialog>;

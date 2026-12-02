@@ -98,11 +98,11 @@ try {
   check((int)$p->query('SELECT total_earned_paise FROM wallets WHERE user_id=2')->fetchColumn() === 800, 'Wallet total earnings includes commission');
   $blockedRepeat = false;
   try { claim_investment_day(1, 'TEST-DAILY'); } catch (ApiError $e) { $blockedRepeat = $e->errCode === 'claim_cooldown'; }
-  check($blockedRepeat && balance(2) === 800 && commission_count($inv) === 3, 'Repeat claim within 24h cannot double-credit');
+  check($blockedRepeat && balance(2) === 800 && commission_count($inv) === 3, 'Repeat claim on same IST day cannot double-credit');
 
   $p->prepare('UPDATE investments SET last_credited_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 172860 SECOND) WHERE id=?')->execute([$inv]);
   $r2 = claim_investment_day(1, 'TEST-DAILY');
-  check($r2['claimedPaise'] === 10000 && balance(2) === 1600 && balance(3) === 800 && balance(4) === 400, 'Next click claims 1 day at each rate and resets 24h cooldown');
+  check($r2['claimedPaise'] === 10000 && balance(2) === 1600 && balance(3) === 800 && balance(4) === 400, 'Next click claims 1 day at each rate and locks until 24:00 IST');
   check(commission_count($inv) === 6, 'Day 2 adds one audit record per level');
   for ($step = 3; $step <= 5; $step++) {
     $p->prepare('UPDATE investments SET last_credited_at = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 86460 SECOND) WHERE id=?')->execute([$inv]);

@@ -93,7 +93,7 @@ function user_dashboard(): never {
   $ns->execute([$uid, $uid]);
   $recentNotes = array_map('notification_out', $ns->fetchAll());
 
-  $is = $p->prepare('SELECT i.*, pl.name AS plan_name FROM investments i JOIN plans pl ON pl.id = i.plan_id WHERE i.user_id = ? ORDER BY i.id DESC LIMIT 10');
+  $is = $p->prepare('SELECT i.*, pl.name AS plan_name, pl.icon AS plan_icon, pl.image_url AS plan_image_url FROM investments i JOIN plans pl ON pl.id = i.plan_id WHERE i.user_id = ? ORDER BY i.id DESC LIMIT 10');
   $is->execute([$uid]);
   $investments = array_map('investment_out', $is->fetchAll());
 

@@ -78,6 +78,8 @@ function investment_out(array $i, ?int $nowTs = null): array {
     'id' => $i['public_id'],
     'planId' => (string)$i['plan_id'],
     'planName' => $i['plan_name'] ?? 'Plan',
+    'planIcon' => $i['plan_icon'] ?? 'zap',
+    'planImageUrl' => $i['plan_image_url'] ?? null,
     'amount' => paise_to_inr((int)$i['amount_paise']),
     'daily' => paise_to_inr((int)$i['daily_paise']),
     'duration' => (int)$i['duration_days'],
@@ -248,7 +250,7 @@ function money_investments_list(): never {
   $uid = (int)$u['id'];
   $p = db();
   $nowTs = (int)$p->query('SELECT UNIX_TIMESTAMP(UTC_TIMESTAMP())')->fetchColumn();
-  $s = $p->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.user_id = ? ORDER BY i.id DESC LIMIT 100');
+  $s = $p->prepare('SELECT i.*, p.name AS plan_name, p.icon AS plan_icon, p.image_url AS plan_image_url FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.user_id = ? ORDER BY i.id DESC LIMIT 100');
   $s->execute([$uid]);
   ok([
     'investments' => array_map(fn($r) => investment_out($r, $nowTs), $s->fetchAll()),
@@ -310,7 +312,7 @@ function money_investment_create(): never {
     record_wallet_tx($p, $uid, 'investment', $bucket, 'debit', $pricePaise, $newDep + $newWdr, $invId, 'success', 'Invested in ' . $plan['name']);
     $joiningBonus = award_joining_bonus($p, $uid, $invId);
 
-    $is = $p->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.public_id = ?');
+    $is = $p->prepare('SELECT i.*, p.name AS plan_name, p.icon AS plan_icon, p.image_url AS plan_image_url FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.public_id = ?');
     $is->execute([$invId]);
     $ws = $p->prepare('SELECT * FROM wallets WHERE user_id = ?');
     $ws->execute([$uid]);

@@ -120,7 +120,7 @@ function record_wallet_tx(
   return $txRef;
 }
 
-/** Computes 24h claim availability and next unlock timestamp for an investment row. */
+/** Computes daily claim availability resetting at 24:00 (00:00 Asia/Kolkata) each night. */
 function investment_claim_state(array $inv, ?int $nowTs = null): array {
   $now = $nowTs ?? time();
   $status = (string)($inv['status'] ?? 'active');
@@ -129,32 +129,48 @@ function investment_claim_state(array $inv, ?int $nowTs = null): array {
   if ($status !== 'active' || $duration <= 0 || $credited >= $duration) {
     return ['canClaim' => false, 'nextClaimAtTs' => null, 'nextClaimAt' => null, 'reason' => 'completed'];
   }
-  $startTs = strtotime((string)$inv['started_at'] . ' UTC');
-  if ($startTs === false) $startTs = $now;
+
+  $todayBounds = ist_day_utc_bounds($now);
+  $todayStartTs = (int)strtotime($todayBounds['start'] . ' UTC');
+  $todayEndTs = (int)strtotime($todayBounds['end'] . ' UTC');
+
   $lastRaw = $inv['last_credited_at'] ?? null;
-  if ($credited > 0 && is_string($lastRaw) && $lastRaw !== '') {
-    $lastTs = strtotime($lastRaw . ' UTC');
-    $unlockTs = ($lastTs !== false ? $lastTs : $startTs) + DAILY_CLAIM_INTERVAL_SECONDS;
-  } else {
-    // Day 1 unlocks 24h after purchase; fallback for legacy rows with null last_credited_at.
-    $unlockTs = $startTs + ($credited + 1) * DAILY_CLAIM_INTERVAL_SECONDS;
+  $hasLast = $credited > 0 && is_string($lastRaw) && $lastRaw !== '';
+  $anchorRaw = $hasLast ? $lastRaw : (string)$inv['started_at'];
+  $anchorTs = strtotime($anchorRaw . ' UTC');
+  if ($anchorTs === false) $anchorTs = $now;
+
+  // Legacy fallback if days_credited > 0 with null last_credited_at: require credited IST midnights since started_at.
+  if ($credited > 0 && !$hasLast) {
+    $startIstMidnight = (new DateTimeImmutable('@' . $anchorTs))->setTimezone(new DateTimeZone('Asia/Kolkata'))->setTime(0, 0);
+    $unlockTs = $startIstMidnight->modify('+' . ($credited + 1) . ' days')->getTimestamp();
+    $canClaim = $now >= $unlockTs;
+    $nextClaimAtTs = $canClaim ? $todayEndTs : max($todayEndTs, $unlockTs);
+    return [
+      'canClaim' => $canClaim,
+      'nextClaimAtTs' => $nextClaimAtTs,
+      'nextClaimAt' => gmdate('c', $nextClaimAtTs),
+      'reason' => $canClaim ? null : 'cooldown',
+    ];
   }
-  $canClaim = $now >= $unlockTs;
+
+  // Unlocks once purchase day (days_credited=0) or last claim day is before today's 00:00 IST.
+  $canClaim = $anchorTs < $todayStartTs;
   return [
     'canClaim' => $canClaim,
-    'nextClaimAtTs' => $unlockTs,
-    'nextClaimAt' => gmdate('c', $unlockTs),
+    'nextClaimAtTs' => $todayEndTs,
+    'nextClaimAt' => gmdate('c', $todayEndTs),
     'reason' => $canClaim ? null : 'cooldown',
   ];
 }
 
 /**
  * Atomically claims 1 due daily return for an active investment and credits B/C/D upline commissions.
- * Resets a 24h cooldown from the claim timestamp; total plan duration days remain claimable without expiry.
+ * Resets nightly at 24:00 IST (00:00 Asia/Kolkata); total plan duration days remain claimable without expiry.
  */
 function claim_investment_day(int $userId, string $publicId): array {
   return tx(function (PDO $txp) use ($userId, $publicId): array {
-    $is = $txp->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.public_id = ? AND i.user_id = ? FOR UPDATE');
+    $is = $txp->prepare('SELECT i.*, p.name AS plan_name, p.icon AS plan_icon, p.image_url AS plan_image_url FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.public_id = ? AND i.user_id = ? FOR UPDATE');
     $is->execute([$publicId, $userId]);
     $inv = $is->fetch();
     if (!$inv) fail(404, 'not_found', 'Investment not found');
@@ -169,7 +185,7 @@ function claim_investment_day(int $userId, string $publicId): array {
       $hrs = intdiv($waitSec, 3600);
       $mins = intdiv($waitSec % 3600, 60);
       $waitText = $hrs > 0 ? "{$hrs}h {$mins}m" : max(1, $mins) . 'm';
-      fail(409, 'claim_cooldown', "Next claim available in $waitText.");
+      fail(409, 'claim_cooldown', "Next claim resets at 24:00 (in $waitText).");
     }
 
     $uplines = daily_referral_uplines($txp, $userId);
@@ -197,7 +213,7 @@ function claim_investment_day(int $userId, string $publicId): array {
       credit_daily_referral_commissions($txp, $inv, $targetDay, $uplines);
     }
 
-    $invStmt = $txp->prepare('SELECT i.*, p.name AS plan_name FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.id = ?');
+    $invStmt = $txp->prepare('SELECT i.*, p.name AS plan_name, p.icon AS plan_icon, p.image_url AS plan_image_url FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.id = ?');
     $invStmt->execute([(int)$inv['id']]);
     $invRow = $invStmt->fetch();
     $wStmt = $txp->prepare('SELECT * FROM wallets WHERE user_id = ?');

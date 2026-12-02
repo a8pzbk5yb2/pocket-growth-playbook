@@ -1,7 +1,7 @@
 import { SignedIn } from "@/components/pb/signed-in";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Briefcase, CheckCircle2, Clock, Gift, Loader2 } from "lucide-react";
+import { CheckCircle2, Clock, Gift, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Status } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, invalidateMoneyQueries, type ApiInvestment, type ApiWallet } from "@/lib/api";
 import { inr } from "@/lib/demo-data";
 import { fmtDate, useLookups } from "@/lib/demo-store";
+import { resolvePlanImage } from "@/lib/plan-artwork";
 import { useMe } from "@/lib/use-me";
 
 export const Route = createFileRoute("/investments")({
@@ -20,6 +21,13 @@ export const Route = createFileRoute("/investments")({
     </SignedIn>
   ),
 });
+
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+function nextIstMidnightIso(nowMs = Date.now()): string {
+  const nextMidnightIst = (Math.floor((nowMs + IST_OFFSET_MS) / 86_400_000) + 1) * 86_400_000 - IST_OFFSET_MS;
+  return new Date(nextMidnightIst).toISOString();
+}
 
 export function formatClaimCountdown(nextClaimAt: string | null | undefined, nowMs = Date.now()): string | null {
   if (!nextClaimAt) return null;
@@ -35,6 +43,8 @@ export function formatClaimCountdown(nextClaimAt: string | null | undefined, now
 type DisplayInvestment = {
   id: string;
   planName: string;
+  planIcon?: string | null;
+  planImageUrl?: string | null;
   amount: number;
   daily: number;
   duration: number;
@@ -70,12 +80,15 @@ export function Investments() {
     : d.investments
         .filter(i => i.userId === me.id)
         .map(i => {
+          const plan = L.plan(i.planId);
           const extra = demoClaimedDays[i.id] ?? 0;
           const daysCredited = Math.min(i.duration, extra);
           const completed = i.status === "completed" || daysCredited >= i.duration;
           return {
             id: i.id,
-            planName: L.plan(i.planId)?.name ?? "—",
+            planName: plan?.name ?? "—",
+            planIcon: plan?.icon ?? "zap",
+            planImageUrl: plan?.imageUrl ?? null,
             amount: i.amount,
             daily: i.daily,
             duration: i.duration,
@@ -83,7 +96,7 @@ export function Investments() {
             start: i.start,
             status: completed ? "completed" : i.status,
             canClaim: i.status === "active" && !completed && extra === 0,
-            nextClaimAt: extra > 0 && !completed ? new Date(Date.now() + 86_400_000).toISOString() : null,
+            nextClaimAt: extra > 0 && !completed ? nextIstMidnightIso(nowMs) : null,
           };
         });
 
@@ -140,31 +153,37 @@ export function Investments() {
             const isCompleted = i.status === "completed" || i.daysCredited >= i.duration;
             const ready = i.status === "active" && !isCompleted && (i.canClaim || (Boolean(i.nextClaimAt) && countdown === null));
             const busy = claimingId === i.id;
+            const productImg = resolvePlanImage(i.planImageUrl, i.planIcon);
 
             return (
               <div key={i.id} className="rounded-2xl bg-card p-4 shadow-card">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="flex min-w-0 items-center gap-2 font-bold">
-                    <Briefcase className="h-4 w-4 shrink-0 text-primary" />
-                    <span className="truncate">{i.planName}</span>
-                  </p>
-                  <Status s={i.status} />
-                </div>
-
-                <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                  <div>
-                    <p className="text-muted-foreground">Amount</p>
-                    <p className="font-semibold">{inr(i.amount)}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Daily</p>
-                    <p className="font-semibold text-success">{inr(i.daily)}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Claimed</p>
-                    <p className="font-semibold">
-                      {i.daysCredited}/{i.duration} days
-                    </p>
+                <div className="flex items-center gap-3">
+                  <img
+                    src={productImg}
+                    alt={i.planName}
+                    className="h-14 w-14 shrink-0 rounded-xl border bg-muted/20 object-contain p-1"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate font-bold">{i.planName}</p>
+                      <Status s={i.status} />
+                    </div>
+                    <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                      <div>
+                        <p className="text-muted-foreground">Amount</p>
+                        <p className="font-semibold">{inr(i.amount)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Daily</p>
+                        <p className="font-semibold text-success">{inr(i.daily)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Claimed</p>
+                        <p className="font-semibold">
+                          {i.daysCredited}/{i.duration} days
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -207,7 +226,7 @@ export function Investments() {
                       className="h-9 rounded-full px-3.5 text-xs font-semibold"
                     >
                       <Clock className="mr-1.5 h-3.5 w-3.5" />
-                      {countdown ? `Next claim in ${countdown}` : "Locked for 24h"}
+                      {countdown ? `Resets at 24:00 (${countdown})` : "Resets at 24:00"}
                     </Button>
                   )}
                 </div>

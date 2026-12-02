@@ -6,19 +6,15 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import giftImg from "@/assets/powerbank-gift.webp.asset.json";
-import basicImg from "@/assets/powerbank-plan-basic.webp.asset.json";
-import silverImg from "@/assets/powerbank-plan-silver.webp.asset.json";
-import goldImg from "@/assets/powerbank-plan-gold.webp.asset.json";
-import diamondImg from "@/assets/powerbank-plan-diamond.webp.asset.json";
 import { JoiningBonusBanner, JoiningBonusPopup } from "@/components/pb/joining-bonus";
 import { GreenHeader, MobileShell, Pills, meta } from "@/components/pb/shell";
 import { ApiError, api, apiConfigured, errMessage, invalidateMoneyQueries, type ApiDashboard, type ApiInvestment, type ApiJoiningBonusResult, type ApiPlan, type ApiWallet } from "@/lib/api";
 import { inr, plans as demoPlans } from "@/lib/demo-data";
 import { usePreservedState } from "@/lib/navigation";
+import { resolvePlanImage } from "@/lib/plan-artwork";
 import { canPurchasePlan } from "@/lib/plan-purchase";
 
 export const Route = createFileRoute("/plans")({ head: () => meta("Plans", "Compare Fruitgo Basic, Silver, Gold and Diamond plans."), component: Plans });
-const artwork = { zap: basicImg.url, star: silverImg.url, crown: goldImg.url, gem: diamondImg.url };
 const filters = ["All Plans", "Popular", "Premium"] as const;
 
 type DisplayPlan = { id: string; name: string; description: string; price: number; daily: number; duration: number; icon: "zap" | "star" | "crown" | "gem"; imageUrl: string | null; tag: string };
@@ -87,7 +83,7 @@ export function Plans() {
       {real && q.isError && <div className="py-8 text-center"><p className="text-sm text-destructive">Couldn't load plans right now.</p><Button variant="outline" className="mt-3" onClick={() => void q.refetch()}>Try again</Button></div>}
       {(!real || (!q.isLoading && !q.isError)) && <div className="grid grid-cols-2 gap-3">
         {list.map(p => <article key={p.id} className="pb-plan-card min-w-0">
-          <img src={p.imageUrl || artwork[p.icon]} alt={`${p.name} emblem`} className="pb-plan-art" />
+          <img src={resolvePlanImage(p.imageUrl, p.icon)} alt={`${p.name} emblem`} className="pb-plan-art" />
           <h2 className="text-sm font-extrabold">{p.name}</h2>
           <p className="mt-1 break-words text-2xl font-extrabold leading-tight text-primary-deep">{inr(p.price)}</p>
           <p className="mt-1.5 flex items-center justify-center gap-1 text-xs"><CalendarDays className="size-3.5 shrink-0" />{inr(p.daily)} / day</p>
@@ -104,7 +100,7 @@ export function Plans() {
         <Button asChild className="pb-primary-button"><Link to="/investments">My Investments<ChevronRight /></Link></Button>
       </div> : <>
         <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-3">
-          <img src={confirmPlan.imageUrl || artwork[confirmPlan.icon]} alt="" className="aspect-square w-full rounded-xl object-contain" />
+          <img src={resolvePlanImage(confirmPlan.imageUrl, confirmPlan.icon)} alt="" className="aspect-square w-full rounded-xl object-contain" />
           <div className="min-w-0"><DialogTitle className="!tracking-normal text-lg font-extrabold">{confirmPlan.name}</DialogTitle><p className="my-1 break-words text-3xl font-extrabold text-primary-deep">{inr(confirmPlan.price)}</p><span className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-2.5 py-1 text-sm font-bold text-secondary-foreground"><CalendarDays className="size-4" />{inr(confirmPlan.daily)} / day</span></div>
         </div>
         <DialogDescription className="text-foreground">{confirmPlan.description || `Earn daily rewards with the ${confirmPlan.name}.`}</DialogDescription>

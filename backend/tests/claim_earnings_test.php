@@ -29,37 +29,31 @@ check(referral_history_label('Level C daily earnings commission (4%), member 3')
 check(referral_history_label('Level D (2%) commission · Gold · Day 4') === 'Level D Income', 'Maps Level D commission note to Level D Income');
 check(referral_history_label('Legacy invite reward') === 'Referral Bonus', 'Falls back to Referral Bonus when note lacks level prefix');
 
-// Pure 24h claim-window & cooldown assertions
-$now = strtotime('2026-12-03 12:00:00 UTC');
-$fresh = ['status' => 'active', 'duration_days' => 30, 'days_credited' => 0, 'started_at' => gmdate('Y-m-d H:i:s', $now - 3600), 'last_credited_at' => null];
-$sFresh = investment_claim_state($fresh, $now);
-check($sFresh['canClaim'] === false && $sFresh['reason'] === 'cooldown' && $sFresh['nextClaimAtTs'] === ($now - 3600 + 86400), 'Fresh investment locks Day 1 claim until 24h elapsed');
+// Pure midnight 24:00 IST reset assertions (18:30 UTC == 00:00 IST next day)
+$beforeMidnight = strtotime('2026-12-03 18:29:00 UTC'); // 23:59 IST on Dec 3
+$atMidnight = strtotime('2026-12-03 18:30:00 UTC');     // 00:00 IST on Dec 4
 
-$due = ['status' => 'active', 'duration_days' => 30, 'days_credited' => 0, 'started_at' => gmdate('Y-m-d H:i:s', $now - 259200), 'last_credited_at' => null];
-$sDue = investment_claim_state($due, $now);
-check($sDue['canClaim'] === true && $sDue['reason'] === null, 'Due investment is claimable even after skipped days');
+$boughtToday = ['status' => 'active', 'duration_days' => 30, 'days_credited' => 0, 'started_at' => '2026-12-03 05:00:00', 'last_credited_at' => null];
+$sToday = investment_claim_state($boughtToday, $beforeMidnight);
+check($sToday['canClaim'] === false && $sToday['reason'] === 'cooldown' && $sToday['nextClaimAtTs'] === $atMidnight, 'Fresh purchase locks until 24:00 IST tonight');
+check(investment_claim_state($boughtToday, $atMidnight)['canClaim'] === true, 'Day 1 unlocks right at 24:00 IST midnight');
 
-$cooldownReset = [
+$boughtYesterday = ['status' => 'active', 'duration_days' => 30, 'days_credited' => 0, 'started_at' => '2026-12-01 18:20:00', 'last_credited_at' => null];
+check(investment_claim_state($boughtYesterday, $beforeMidnight)['canClaim'] === true, 'Due investment remains claimable after skipped days');
+
+$claimedLateToday = [
   'status' => 'active',
   'duration_days' => 30,
   'days_credited' => 1,
-  'started_at' => gmdate('Y-m-d H:i:s', $now - 259200),
-  'last_credited_at' => gmdate('Y-m-d H:i:s', $now - 7200),
+  'started_at' => '2026-12-01 05:00:00',
+  'last_credited_at' => '2026-12-03 16:00:00', // 21:30 IST on Dec 3
 ];
-$sReset = investment_claim_state($cooldownReset, $now);
-check($sReset['canClaim'] === false && $sReset['nextClaimAtTs'] === ($now - 7200 + 86400), 'Claiming resets a full 24h cooldown from claim time regardless of started_at');
+$sClaimed = investment_claim_state($claimedLateToday, $beforeMidnight);
+check($sClaimed['canClaim'] === false && $sClaimed['nextClaimAtTs'] === $atMidnight, 'Claiming locks until tonight 24:00 IST');
+check(investment_claim_state($claimedLateToday, $atMidnight)['canClaim'] === true, 'Claim resets right at 24:00 IST even if previous claim was at 21:30 IST');
 
-$nextDayDue = [
-  'status' => 'active',
-  'duration_days' => 30,
-  'days_credited' => 1,
-  'started_at' => gmdate('Y-m-d H:i:s', $now - 259200),
-  'last_credited_at' => gmdate('Y-m-d H:i:s', $now - 86400),
-];
-check(investment_claim_state($nextDayDue, $now)['canClaim'] === true, 'Claim unlocks again after 24h cooldown passes');
-
-$done = ['status' => 'completed', 'duration_days' => 30, 'days_credited' => 30, 'started_at' => gmdate('Y-m-d H:i:s', $now - 3000000), 'last_credited_at' => gmdate('Y-m-d H:i:s', $now - 100)];
-$sDone = investment_claim_state($done, $now);
+$done = ['status' => 'completed', 'duration_days' => 30, 'days_credited' => 30, 'started_at' => '2026-11-01 05:00:00', 'last_credited_at' => '2026-12-03 10:00:00'];
+$sDone = investment_claim_state($done, $atMidnight);
 check($sDone['canClaim'] === false && $sDone['reason'] === 'completed' && $sDone['nextClaimAt'] === null, 'Completed investments have no further claims');
 
 check(daily_referral_commission(10000, 'B') === 800 && daily_referral_commission(10000, 'C') === 400 && daily_referral_commission(10000, 'D') === 200, 'Level B=8%, C=4%, D=2% daily rates stay exact');
@@ -68,10 +62,10 @@ if (in_array('--with-db', $argv, true)) {
   require dirname(__DIR__) . '/api/v1/controllers/MoneyController.php';
   $p = db();
   if ($p->query('SHOW TABLES')->fetchColumn()) throw new RuntimeException('Test database must be empty');
-  foreach (['001_schema.sql', '005_money_mxpay.sql', '007_referral_commissions.sql'] as $file) {
+  foreach (['001_schema.sql', '005_money_mxpay.sql', '007_referral_commissions.sql', '009_plan_image.sql'] as $file) {
     $p->exec((string)file_get_contents(dirname(__DIR__) . '/database/migrations/' . $file));
   }
-  $p->exec("INSERT INTO plans (id, name, display_price, display_daily, duration_days) VALUES (1,'Silver Plan',500,100,2)");
+  $p->exec("INSERT INTO plans (id, name, icon, image_url, display_price, display_daily, duration_days) VALUES (1,'Silver Plan','star','https://i.ibb.co/plan/silver.png',500,100,2)");
   $u = $p->prepare('INSERT INTO users (id, public_id, full_name, mobile, password_hash) VALUES (?, ?, ?, ?, ?)');
   for ($id = 1; $id <= 4; $id++) {
     $u->execute([$id, sprintf('TEST%04d', $id), "User $id", sprintf('90000000%02d', $id), password_hash('local-test-only', PASSWORD_DEFAULT)]);
@@ -85,7 +79,7 @@ if (in_array('--with-db', $argv, true)) {
   $p->prepare("INSERT INTO investments (public_id, user_id, plan_id, amount_paise, daily_paise, duration_days, started_at) VALUES ('INV_CLAIM1',1,1,50000,10000,2,DATE_SUB(UTC_TIMESTAMP(), INTERVAL 90000 SECOND))")->execute();
 
   $res = claim_investment_day(1, 'INV_CLAIM1');
-  check($res['claimedPaise'] === 10000 && (int)$res['day'] === 1 && (int)$res['investmentRow']['days_credited'] === 1, 'First manual claim credits Day 1 daily income');
+  check($res['claimedPaise'] === 10000 && (int)$res['day'] === 1 && $res['investmentRow']['plan_image_url'] === 'https://i.ibb.co/plan/silver.png', 'Claim returns plan image metadata and credits Day 1 daily income');
   check((int)$p->query('SELECT withdrawable_paise FROM wallets WHERE user_id = 2')->fetchColumn() === 800, 'Level B inviter receives 8% on claim');
   check((int)$p->query('SELECT withdrawable_paise FROM wallets WHERE user_id = 3')->fetchColumn() === 400, 'Level C inviter receives 4% on claim');
   check((int)$p->query('SELECT withdrawable_paise FROM wallets WHERE user_id = 4')->fetchColumn() === 200, 'Level D inviter receives 2% on claim');
@@ -102,8 +96,7 @@ if (in_array('--with-db', $argv, true)) {
   try { claim_investment_day(1, 'INV_CLAIM1'); } catch (ApiError $e) {
     $cooldownBlocked = $e->status === 409 && $e->errCode === 'claim_cooldown';
   }
-  check($cooldownBlocked, 'Immediate repeat claim fails with 409 cooldown error');
+  check($cooldownBlocked, 'Immediate repeat claim before 24:00 fails with 409 cooldown error');
 }
 
 echo "OK ($passed assertions)\n";
-

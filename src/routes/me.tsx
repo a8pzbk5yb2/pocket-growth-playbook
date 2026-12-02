@@ -23,7 +23,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AvatarUploadDialog } from "@/components/pb/avatar-upload-dialog";
 import { MobileShell, meta } from "@/components/pb/shell";
 import { BankAccountsManager } from "@/components/panel/bank-accounts";
@@ -460,11 +460,12 @@ export function Me() {
 
           {bankOpen && (
             <Dialog open onOpenChange={setBankOpen}>
-              <DialogContent>
+              <DialogContent className="w-[calc(100%-2rem)] max-w-[390px] max-h-[88dvh] overflow-y-auto rounded-2xl p-5">
                 <DialogHeader>
                   <DialogTitle>Bank Accounts</DialogTitle>
+                  <DialogDescription>Manage your saved bank accounts for withdrawals.</DialogDescription>
                 </DialogHeader>
-                <BankAccountsManager accounts={walletQ.data?.bankAccounts ?? []} />
+                <BankAccountsManager accounts={walletQ.data?.bankAccounts ?? []} inlineAdd />
               </DialogContent>
             </Dialog>
           )}

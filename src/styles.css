@@ -444,8 +444,6 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .fg-growth h2 { font-size:29px; line-height:1; font-weight:900; font-style:italic; }
 .fg-growth p { font-size:16px; font-weight:900; font-style:italic; line-height:1.15; margin-top:5px; }
 .fg-growth em { color:var(--gold); }
-.fg-fund-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
-.fg-fund-buttons a { border-radius:20px; font-weight:800; }
 @media(max-width:359px) { .fg-welcome-main { grid-template-columns:44px minmax(0,1fr) 97px; padding:16px 8px 7px; gap:5px; } .fg-member-avatar { width:42px; height:42px; } .fg-member-copy>p { font-size:12px; } .fg-member-copy h2 { font-size:21px; } .fg-member-copy>span { font-size:8px; } .fg-available { padding-left:7px; } .fg-available strong { font-size:20px; } .fg-available p { font-size:10px; } .fg-shortcut>span { font-size:9px; gap:2px; } .fg-shortcut>span>svg { width:10px; height:10px; } }
 
 /* First-investment joining bonus offer & celebratory green/gold popup */

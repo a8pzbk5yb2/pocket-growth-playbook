@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, Bell, ChevronLeft, ChevronRight, Crown, Gift, Handshake, Headphones, Menu, Plus, TrendingUp, UserRound } from "lucide-react";
+import { BadgeCheck, Bell, ChevronLeft, ChevronRight, Crown, Gift, Handshake, Headphones, Menu, TrendingUp, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import hero from "@/assets/fruitgo-home-hero.webp.asset.json";
 import apples from "@/assets/fruitgo-home-apples.webp.asset.json";
@@ -51,7 +51,6 @@ function Home() {
       {showJoiningOffer && <JoiningBonusBanner to={guest ? "/login" : "/plans"} />}
       <nav className="fg-home-shortcuts" aria-label="Quick actions">{shortcuts.map(({ label, icon: Icon, to }) => <Button asChild variant="outline" key={to} className="fg-shortcut"><Link to={guest && to !== "/support" ? "/login" : to}><Icon /><span>{label}<ChevronRight /></span></Link></Button>)}</nav>
       <Link to={guest ? "/login" : "/plans"} className="fg-growth"><img src={growth.url} alt="Gold growth chart, coins and a growing seedling" /><div><h2>Fruit<span>go</span></h2><p>Better Opportunity<br /><em>Brighter Future…</em></p></div></Link>
-      <div className="fg-fund-buttons"><Button asChild><Link to={guest ? "/login" : "/deposit"}><Plus />Add Funds</Link></Button><Button asChild variant="outline"><Link to={guest ? "/login" : "/withdraw"}>Withdraw<ChevronRight /></Link></Button></div>
     </main>
   </MobileShell>;
 }

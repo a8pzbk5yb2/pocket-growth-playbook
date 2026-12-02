@@ -4,6 +4,7 @@ import {
   ArrowUpFromLine,
   Bell,
   CalendarCheck,
+  Camera,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -24,6 +25,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import avatar from "@/assets/powerbank-avatar.webp.asset.json";
+import { AvatarUploadDialog } from "@/components/pb/avatar-upload-dialog";
 import { MobileShell, meta } from "@/components/pb/shell";
 import { BankAccountsManager } from "@/components/panel/bank-accounts";
 import { ApiError, api, apiConfigured, type ApiBankAccount, type ApiDashboard, type ApiTransaction, type ApiWallet } from "@/lib/api";
@@ -72,6 +74,9 @@ export function Me() {
   const d = useDemo();
   const goBack = useGoBack("/");
   const [bankOpen, setBankOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const [demoPreviewAvatar, setDemoPreviewAvatar] = useState("");
+  const [failedAvatarSrc, setFailedAvatarSrc] = useState<string | null>(null);
 
   const dashQ = useQuery({
     queryKey: ["me-dashboard"],
@@ -92,7 +97,10 @@ export function Me() {
   const demoUser = !real && d.currentUserId ? d.users.find(u => u.id === d.currentUserId) : undefined;
   const displayName = real ? (dashQ.data?.user.name ?? "Member") : (demoUser?.name ?? user.name);
   const displayId = real ? (dashQ.data?.user.id ?? "—") : (demoUser?.id ?? user.id);
-  const avatarSrc = (real && dashQ.data?.profile.avatarUrl) || avatar.url;
+  const customAvatarUrl = real ? (dashQ.data?.profile.avatarUrl ?? "") : (demoUser?.avatarUrl ?? demoPreviewAvatar);
+  const rawAvatarSrc = customAvatarUrl || avatar.url;
+  const avatarSrc = failedAvatarSrc === rawAvatarSrc ? avatar.url : rawAvatarSrc;
+  const hasCustomAvatar = Boolean(customAvatarUrl);
   const rawStatus = real ? (dashQ.data?.user.status ?? "active") : (demoUser?.status ?? "active");
   const statusLabel = `${rawStatus.charAt(0).toUpperCase()}${rawStatus.slice(1)} Member`;
 
@@ -116,6 +124,22 @@ export function Me() {
   const copyUserId = () => {
     void navigator.clipboard?.writeText(displayId);
     toast.success("User ID copied");
+  };
+
+  const handleAvatarSaved = (nextUrl: string) => {
+    setFailedAvatarSrc(null);
+    if (real) {
+      qc.setQueryData<ApiDashboard>(["me-dashboard"], prev =>
+        prev ? { ...prev, profile: { ...prev.profile, avatarUrl: nextUrl } } : prev,
+      );
+      void qc.invalidateQueries({ queryKey: ["me-dashboard"] });
+      return;
+    }
+    if (demoUser) {
+      d.updateUser?.(demoUser.id, { avatarUrl: nextUrl });
+    } else {
+      setDemoPreviewAvatar(nextUrl);
+    }
   };
 
   const logout = () => {
@@ -239,11 +263,29 @@ export function Me() {
           {/* Centered Profile Section */}
           <section className="relative z-10 mt-1 px-4 text-center">
             <div className="relative mx-auto inline-block">
-              <div className="pb-me-avatar-ring rounded-full p-[3.5px]">
-                <div className="h-[88px] w-[88px] overflow-hidden rounded-full border-[2.5px] border-white bg-[#FDECEF]">
-                  <img src={avatarSrc} alt={displayName} className="h-full w-full object-cover object-top" />
+              <button
+                type="button"
+                onClick={() => setAvatarOpen(true)}
+                aria-label="Change profile photo"
+                className="group relative block cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F9BC26]"
+              >
+                <div className="pb-me-avatar-ring rounded-full p-[3.5px]">
+                  <div className="h-[88px] w-[88px] overflow-hidden rounded-full border-[2.5px] border-white bg-[#FDECEF]">
+                    <img
+                      src={avatarSrc}
+                      alt={displayName}
+                      onError={() => setFailedAvatarSrc(rawAvatarSrc)}
+                      className="h-full w-full object-cover object-top"
+                    />
+                  </div>
                 </div>
-              </div>
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-0 right-0 z-20 grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-gradient-to-br from-[#FF101B] to-[#A90016] text-white shadow-md transition-transform group-hover:scale-105"
+                >
+                  <Camera className="h-3.5 w-3.5" strokeWidth={2.3} />
+                </span>
+              </button>
               <GoldCrownSticker />
             </div>
 
@@ -447,6 +489,18 @@ export function Me() {
                 <BankAccountsManager accounts={walletQ.data?.bankAccounts ?? []} />
               </DialogContent>
             </Dialog>
+          )}
+
+          {avatarOpen && (
+            <AvatarUploadDialog
+              open
+              onOpenChange={setAvatarOpen}
+              currentSrc={avatarSrc}
+              hasCustomAvatar={hasCustomAvatar}
+              displayName={displayName}
+              real={real}
+              onAvatarSaved={handleAvatarSaved}
+            />
           )}
         </>
       )}

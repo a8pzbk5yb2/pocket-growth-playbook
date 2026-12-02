@@ -172,6 +172,25 @@ function user_profile_update(): never {
   ok(['user' => user_out($s->fetch()), 'profile' => ['displayName' => $display ?? $name, 'city' => $city ?? '']]);
 }
 
+function user_avatar_upload(): never {
+  $u = require_user();
+  $img = imgbb_validate_and_upload($_FILES['image'] ?? null, 'avatar.png');
+  $url = trim((string)($img['url'] ?? ''));
+  if ($url === '' || !preg_match('#^https?://#i', $url) || filter_var($url, FILTER_VALIDATE_URL) === false || strlen($url) > 500) {
+    fail(502, 'gateway_error', 'ImgBB returned an invalid avatar URL.');
+  }
+  db()->prepare('INSERT INTO user_profiles (user_id, display_name, avatar_url) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE avatar_url = VALUES(avatar_url)')
+    ->execute([(int)$u['id'], (string)$u['full_name'], $url]);
+  ok(['avatarUrl' => $url, 'image' => $img]);
+}
+
+function user_avatar_delete(): never {
+  $u = require_user();
+  db()->prepare('UPDATE user_profiles SET avatar_url = NULL WHERE user_id = ?')
+    ->execute([(int)$u['id']]);
+  ok(['avatarUrl' => '']);
+}
+
 function user_settings_get(): never {
   $u = require_user();
   $s = db()->prepare('SELECT notify_push, notify_sms, language FROM user_settings WHERE user_id = ?');

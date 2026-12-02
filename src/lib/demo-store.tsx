@@ -3,7 +3,7 @@ import { DEMO_INVITE_CODES } from "./demo-data";
 
 export type UserStatus = "active" | "inactive" | "blocked";
 export type Kyc = "verified" | "pending" | "rejected";
-export type DemoUser = { id: string; name: string; mobile: string; email?: string; joined: string; balance: number; status: UserStatus; kyc: Kyc; password: string; invite?: string; inviteCode: string };
+export type DemoUser = { id: string; name: string; mobile: string; email?: string; joined: string; balance: number; status: UserStatus; kyc: Kyc; password: string; invite?: string; inviteCode: string; avatarUrl?: string };
 export type PlanStatus = "active" | "inactive";
 export type DemoPlan = { id: string; name: string; icon: "zap" | "star" | "crown" | "gem"; imageUrl?: string | null; price: number; daily: number; duration: number; validity: string; description: string; status: PlanStatus };
 export type InvStatus = "active" | "completed" | "pending";

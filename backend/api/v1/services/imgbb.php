@@ -57,3 +57,54 @@ function imgbb_upload_image(string $filePath, string $mimeType, string $original
   ];
 }
 
+const IMGBB_MAX_BYTES = 33554432;
+const IMGBB_ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp'];
+
+/**
+ * Inspect an uploaded image file array (matching PHP $_FILES['image'] shape).
+ * Pure validation helper so CLI unit tests can exercise every error case.
+ */
+function imgbb_inspect_upload(?array $file, string $defaultName = 'upload.png', int $maxBytes = IMGBB_MAX_BYTES): array {
+  if (!is_array($file)) {
+    return ['ok' => false, 'code' => 'validation', 'message' => 'Select an image file to upload', 'field' => 'Image file is required'];
+  }
+
+  $err = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+  if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
+    return ['ok' => false, 'code' => 'file_too_large', 'message' => 'Image must be 32 MB or smaller', 'field' => 'Image must be 32 MB or smaller'];
+  }
+  if ($err !== UPLOAD_ERR_OK) {
+    return ['ok' => false, 'code' => 'upload_error', 'message' => 'Image upload failed before processing', 'field' => 'Could not read uploaded file'];
+  }
+
+  $tmp = (string)($file['tmp_name'] ?? '');
+  $size = array_key_exists('size', $file) ? (int)$file['size'] : ($tmp !== '' && is_file($tmp) ? (int)filesize($tmp) : 0);
+  if ($tmp === '' || !is_file($tmp) || $size <= 0) {
+    return ['ok' => false, 'code' => 'validation', 'message' => 'Uploaded image is empty', 'field' => 'Uploaded image is empty'];
+  }
+  if ($size > $maxBytes) {
+    return ['ok' => false, 'code' => 'file_too_large', 'message' => 'Image must be 32 MB or smaller', 'field' => 'Image must be 32 MB or smaller'];
+  }
+
+  $info = @getimagesize($tmp);
+  $mime = is_array($info) ? (string)($info['mime'] ?? '') : '';
+  if (!in_array($mime, IMGBB_ALLOWED_MIMES, true)) {
+    return ['ok' => false, 'code' => 'invalid_type', 'message' => 'Only JPG, PNG, GIF, WebP or BMP images are supported', 'field' => 'Unsupported image type'];
+  }
+
+  $origName = basename((string)($file['name'] ?? ''));
+  if ($origName === '' || $origName === '.' || $origName === '..') $origName = $defaultName;
+
+  return ['ok' => true, 'tmp' => $tmp, 'mime' => $mime, 'name' => $origName, 'size' => $size];
+}
+
+/** Validate a PHP uploaded image file and upload it to ImgBB. */
+function imgbb_validate_and_upload(?array $file, string $defaultName = 'upload.png', int $maxBytes = IMGBB_MAX_BYTES): array {
+  $checked = imgbb_inspect_upload($file, $defaultName, $maxBytes);
+  if (!$checked['ok']) {
+    fail(422, $checked['code'], $checked['message'], ['image' => $checked['field']]);
+  }
+  return imgbb_upload_image($checked['tmp'], $checked['mime'], $checked['name']);
+}
+
+

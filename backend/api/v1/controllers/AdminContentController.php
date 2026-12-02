@@ -28,35 +28,7 @@ function plan_input(): array {
 
 function admin_plan_image_upload(): never {
   $a = require_admin('admin');
-  $file = $_FILES['image'] ?? null;
-  if (!is_array($file)) fail(422, 'validation', 'Select an image file to upload', ['image' => 'Image file is required']);
-
-  $err = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
-  if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
-    fail(422, 'file_too_large', 'Image must be 32 MB or smaller', ['image' => 'Image must be 32 MB or smaller']);
-  }
-  if ($err !== UPLOAD_ERR_OK) {
-    fail(422, 'upload_error', 'Image upload failed before processing', ['image' => 'Could not read uploaded file']);
-  }
-
-  $tmp = (string)($file['tmp_name'] ?? '');
-  $size = (int)($file['size'] ?? 0);
-  if ($tmp === '' || !is_file($tmp) || $size <= 0) {
-    fail(422, 'validation', 'Uploaded image is empty', ['image' => 'Uploaded image is empty']);
-  }
-  if ($size > 32 * 1024 * 1024) {
-    fail(422, 'file_too_large', 'Image must be 32 MB or smaller', ['image' => 'Image must be 32 MB or smaller']);
-  }
-
-  $info = @getimagesize($tmp);
-  $mime = is_array($info) ? ($info['mime'] ?? '') : '';
-  $allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp'];
-  if (!in_array($mime, $allowed, true)) {
-    fail(422, 'invalid_type', 'Only JPG, PNG, GIF, WebP or BMP images are supported', ['image' => 'Unsupported image type']);
-  }
-
-  $origName = basename((string)($file['name'] ?? 'plan-image.png'));
-  $img = imgbb_upload_image($tmp, $mime, $origName);
+  $img = imgbb_validate_and_upload($_FILES['image'] ?? null, 'plan-image.png');
 
   $p = db();
   $p->prepare('INSERT INTO uploaded_images (provider, url, display_url, url_viewer, delete_url, width, height, size_bytes, uploaded_by_admin_id) VALUES (?,?,?,?,?,?,?,?,?)')

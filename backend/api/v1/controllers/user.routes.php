@@ -4,6 +4,8 @@ return [
   'GET /plans' => fn() => user_plans(),
   'GET /me/dashboard' => fn() => user_dashboard(),
   'PUT /me/profile' => fn() => user_profile_update(),
+  'POST /me/avatar' => fn() => user_avatar_upload(),
+  'DELETE /me/avatar' => fn() => user_avatar_delete(),
   'GET /me/settings' => fn() => user_settings_get(),
   'PUT /me/settings' => fn() => user_settings_update(),
   'GET /me/referrals' => fn() => user_referrals(),

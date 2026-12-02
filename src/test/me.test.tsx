@@ -6,6 +6,8 @@ import { Me } from "@/routes/me";
 
 const getMock = vi.fn();
 const postMock = vi.fn();
+const uploadMock = vi.fn();
+const delMock = vi.fn();
 const navMock = vi.fn();
 
 vi.mock("@tanstack/react-router", () => ({
@@ -42,7 +44,10 @@ vi.mock("@/lib/api", () => ({
   api: {
     get: (...args: unknown[]) => getMock(...args),
     post: (...args: unknown[]) => postMock(...args),
+    upload: (...args: unknown[]) => uploadMock(...args),
+    del: (...args: unknown[]) => delMock(...args),
   },
+  errMessage: (e: unknown, fallback = "Something went wrong") => (e instanceof Error ? e.message : fallback),
 }));
 
 vi.mock("@/lib/demo-store", () => ({
@@ -147,6 +152,118 @@ describe("Me page redesign", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Bank Accounts/i }));
     expect(await screen.findByTestId("bank-accounts-manager")).toBeTruthy();
+  });
+
+  it("lets user upload and update profile photo via ImgBB /me/avatar", async () => {
+    let serverAvatarUrl = "";
+    getMock.mockImplementation((path: string) => {
+      if (path === "/me/dashboard") {
+        return Promise.resolve({
+          user: { id: "PB315592", name: "Riyaj", mobile: "9876543210", status: "active", joined: "2026-12-01T00:00:00Z" },
+          wallet: { depositBalance: 0, withdrawableBalance: 0, availableBalance: 0, totalDeposited: 0, totalEarned: 0, totalWithdrawn: 0 },
+          totalInvested: 0,
+          todayIncome: 0,
+          teamIncome: 0,
+          investments: [],
+          recentTransactions: [],
+          profile: { displayName: "Riyaj", city: "Mumbai", avatarUrl: serverAvatarUrl },
+          settings: { notifyPush: true, notifySms: false, language: "en" },
+          inviteCode: "PB50RK",
+          referralCount: 0,
+          unreadNotifications: 0,
+          plans: [],
+          recentNotifications: [],
+        });
+      }
+      return Promise.resolve({
+        wallet: { depositBalance: 0, withdrawableBalance: 0, availableBalance: 0, totalDeposited: 0, totalEarned: 0, totalWithdrawn: 0 },
+        bankAccounts: [],
+        recentTransactions: [],
+      });
+    });
+
+    const uploadedUrl = "https://i.ibb.co/demo/riyaj-avatar.png";
+    uploadMock.mockImplementation((_path: string, _fd: FormData, onProgress?: (pct: number) => void) => {
+      onProgress?.(100);
+      serverAvatarUrl = uploadedUrl;
+      return Promise.resolve({ avatarUrl: uploadedUrl });
+    });
+
+    renderWithQuery(<Me />);
+    expect(await screen.findByText("Riyaj")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change profile photo" }));
+    expect(await screen.findByText("Profile Photo")).toBeTruthy();
+
+    const fileInput = screen.getByLabelText("Choose profile photo file") as HTMLInputElement;
+    const badFile = new File(["nope"], "notes.pdf", { type: "application/pdf" });
+    fireEvent.change(fileInput, { target: { files: [badFile] } });
+    expect(await screen.findByText(/Select a valid image file/i)).toBeTruthy();
+    expect(uploadMock).not.toHaveBeenCalled();
+
+    const pngFile = new File(["pngdata"], "riyaj.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [pngFile] } });
+    expect(await screen.findByText("riyaj.png")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Save Photo/i }));
+    await vi.waitFor(() => {
+      expect(uploadMock).toHaveBeenCalledWith("/me/avatar", expect.any(FormData), expect.any(Function));
+    });
+    const sentForm = uploadMock.mock.calls[0]?.[1] as FormData;
+    expect(sentForm.get("image")).toBe(pngFile);
+
+    await vi.waitFor(() => {
+      expect(screen.getByAltText("Riyaj").getAttribute("src")).toBe(uploadedUrl);
+    });
+  });
+
+  it("lets user remove an existing custom profile photo", async () => {
+    const existingUrl = "https://i.ibb.co/demo/existing.png";
+    let serverAvatarUrl = existingUrl;
+    getMock.mockImplementation((path: string) => {
+      if (path === "/me/dashboard") {
+        return Promise.resolve({
+          user: { id: "PB315592", name: "Riyaj", mobile: "9876543210", status: "active", joined: "2026-12-01T00:00:00Z" },
+          wallet: { depositBalance: 0, withdrawableBalance: 0, availableBalance: 0, totalDeposited: 0, totalEarned: 0, totalWithdrawn: 0 },
+          totalInvested: 0,
+          todayIncome: 0,
+          teamIncome: 0,
+          investments: [],
+          recentTransactions: [],
+          profile: { displayName: "Riyaj", city: "Mumbai", avatarUrl: serverAvatarUrl },
+          settings: { notifyPush: true, notifySms: false, language: "en" },
+          inviteCode: "PB50RK",
+          referralCount: 0,
+          unreadNotifications: 0,
+          plans: [],
+          recentNotifications: [],
+        });
+      }
+      return Promise.resolve({
+        wallet: { depositBalance: 0, withdrawableBalance: 0, availableBalance: 0, totalDeposited: 0, totalEarned: 0, totalWithdrawn: 0 },
+        bankAccounts: [],
+        recentTransactions: [],
+      });
+    });
+    delMock.mockImplementation(() => {
+      serverAvatarUrl = "";
+      return Promise.resolve({ avatarUrl: "" });
+    });
+
+    renderWithQuery(<Me />);
+    await vi.waitFor(() => {
+      expect(screen.getByAltText("Riyaj").getAttribute("src")).toBe(existingUrl);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Change profile photo" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Remove Photo/i }));
+
+    await vi.waitFor(() => {
+      expect(delMock).toHaveBeenCalledWith("/me/avatar");
+    });
+    await vi.waitFor(() => {
+      expect(screen.getByAltText("Riyaj").getAttribute("src")).not.toBe(existingUrl);
+    });
   });
 
   it("shows sign-in card when API returns 401 unauthorized", async () => {

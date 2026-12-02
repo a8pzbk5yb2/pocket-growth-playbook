@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ChevronLeft, Home, Gem, Users, Wallet, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { useGoBack, type SafeBackPath } from "@/lib/navigation";
 import emptyImage from "@/assets/powerbank-empty.webp.asset.json";
 
 function FruitgoMark() {
@@ -35,13 +36,14 @@ export function MobileShell({ children, nav = true, className = "", activeTab }:
   </div></div>;
 }
 
-export function PageBar({ title, backTo = "/" }: { title: string; backTo?: "/" | "/wallet" | "/me" }) {
-  return <div className="pb-page-bar"><Button asChild variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-foreground/10"><Link to={backTo} aria-label="Back"><ChevronLeft /></Link></Button><h1>{title}</h1><span className="w-9" /></div>;
+export function PageBar({ title, backTo = "/" }: { title: string; backTo?: SafeBackPath }) {
+  const goBack = useGoBack(backTo);
+  return <div className="pb-page-bar"><Button type="button" variant="ghost" size="icon" className="text-primary-foreground hover:bg-primary-foreground/10" onClick={goBack} aria-label="Back"><ChevronLeft /></Button><h1>{title}</h1><span className="w-9" /></div>;
 }
 
-export function GreenHeader({ title, subtitle, image, back, pageTitle, children }: { title?: string; subtitle?: string; image?: string; back?: boolean; pageTitle?: string; children?: ReactNode }) {
+export function GreenHeader({ title, subtitle, image, back, backTo, pageTitle, children }: { title?: string; subtitle?: string; image?: string; back?: boolean; backTo?: SafeBackPath; pageTitle?: string; children?: ReactNode }) {
   return <header className={`pb-green-header ${back ? "pb-art-header" : ""}`}>
-    <PageBar title={pageTitle ?? title ?? "Fruitgo"} backTo={back ? "/wallet" : "/"} />
+    <PageBar title={pageTitle ?? title ?? "Fruitgo"} backTo={backTo ?? (back ? "/wallet" : "/")} />
     {back ? image && <img className="pb-large-art" src={image} alt="" /> : <div className="pb-feature-banner">
       <div>{title && <h2>{title}</h2>}{subtitle && <p>{subtitle}</p>}</div>
       {image && <img src={image} alt="" />}

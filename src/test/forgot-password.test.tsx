@@ -8,6 +8,9 @@ const postMock = vi.fn();
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => ({}),
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
+  useCanGoBack: () => false,
+  useNavigate: () => vi.fn(),
+  useRouter: () => ({ history: { canGoBack: () => false, back: vi.fn() } }),
 }));
 
 vi.mock("@/lib/api", () => ({

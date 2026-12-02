@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { BadgeCheck, Bell, ChevronLeft, ChevronRight, Crown, Gift, Handshake, Headphones, Menu, Plus, TrendingUp, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import hero from "@/assets/fruitgo-home-hero.webp.asset.json";
@@ -12,6 +11,7 @@ import { JoiningBonusBanner } from "@/components/pb/joining-bonus";
 import { Logo, MobileShell, meta } from "@/components/pb/shell";
 import { ApiError, api, apiConfigured, type ApiDashboard } from "@/lib/api";
 import { inr, user } from "@/lib/demo-data";
+import { usePreservedState } from "@/lib/navigation";
 
 export const Route = createFileRoute("/")({ head: () => meta("Home", "Your Fruitgo balance, plans, rewards and team at a glance."), component: Home });
 const fruits = [{ image: apples, name: "Fresh apples" }, { image: bananas, name: "Golden bananas" }, { image: oranges, name: "Fresh oranges" }];
@@ -21,7 +21,7 @@ function Home() {
   const q = useQuery({ queryKey: ["me-dashboard"], queryFn: () => api.get<ApiDashboard>("/me/dashboard"), enabled: real, retry: false, staleTime: 30_000 });
   const guest = real && q.isError && q.error instanceof ApiError && q.error.status === 401;
   const dash = real ? q.data : undefined;
-  const [slide, setSlide] = useState(0);
+  const [slide, setSlide] = usePreservedState("home-slide", 0);
   const displayName = real ? (dash?.user.name ?? (guest ? "Guest" : "Member")) : user.name;
   const avail = real ? (dash?.wallet.availableBalance ?? 0) : user.balance;
   const wdr = real ? (dash?.wallet.withdrawableBalance ?? 0) : user.earnings;

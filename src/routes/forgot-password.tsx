@@ -5,6 +5,7 @@ import { AuthLayout, PrimaryButton } from "@/components/pb/auth";
 import { meta } from "@/components/pb/shell";
 import { Button } from "@/components/ui/button";
 import { api, apiConfigured, errMessage } from "@/lib/api";
+import { useGoBack } from "@/lib/navigation";
 import { AuthInput, Eyes } from "./signup";
 
 export const Route = createFileRoute("/forgot-password")({
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/forgot-password")({
 });
 
 export function ForgotPassword() {
+  const goBack = useGoBack("/login");
   const [mobile, setMobile] = useState("");
   const [sent, setSent] = useState(false);
   const [done, setDone] = useState(false);
@@ -61,7 +63,7 @@ export function ForgotPassword() {
     {done ? <div className="space-y-5 text-center" role="status">
       <CheckCircle2 className="mx-auto h-12 w-12 text-primary" aria-hidden="true" />
       <p className="text-sm text-muted-foreground">Your password has been updated.</p>
-      <Button asChild className="pb-primary-button"><Link to="/login">Log In</Link></Button>
+      <Button asChild className="pb-primary-button"><Link to="/login" replace>Log In</Link></Button>
     </div> : <form noValidate className="space-y-3" onSubmit={e => void submit(e)}>
       <AuthInput icon={<Phone className="pb-field-icon" />}><span className="pb-country">+91</span><input value={mobile} disabled={sent || busy} onChange={e => { setMobile(e.target.value.replace(/\D/g, "").slice(0, 10)); setError(""); }} inputMode="numeric" autoComplete="tel-national" placeholder="Registered mobile number" aria-label="Mobile Number" /></AuthInput>
       {sent && <>
@@ -78,6 +80,6 @@ export function ForgotPassword() {
       {error && <p role="alert" className="px-1 text-xs font-medium text-destructive">{error}</p>}
       <PrimaryButton type="submit" disabled={busy || !apiConfigured() || (!sent && resendIn > 0)}>{busy ? <><Loader2 className="animate-spin" />Please wait…</> : sent ? "Reset Password" : "Send SMS Code"}</PrimaryButton>
     </form>}
-    {!done && <div className="mt-4 flex justify-center"><Button asChild variant="link"><Link to="/login"><ArrowLeft className="h-4 w-4" />Back to Log In</Link></Button></div>}
+    {!done && <div className="mt-4 flex justify-center"><Button type="button" variant="link" onClick={goBack}><ArrowLeft className="h-4 w-4" />Back to Log In</Button></div>}
   </AuthLayout>;
 }

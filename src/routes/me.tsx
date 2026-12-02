@@ -86,7 +86,7 @@ export function Me() {
     }
     d.logout();
     toast("Logged out");
-    void nav({ to: "/login" });
+    void nav({ to: "/login", replace: true });
   };
 
   return (

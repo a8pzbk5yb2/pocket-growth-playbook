@@ -1,13 +1,13 @@
 import { SignedIn } from "@/components/pb/signed-in";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { EmptyState, MobileShell, PageBar, Pills, meta } from "@/components/pb/shell";
 import { Status } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, type ApiTransaction } from "@/lib/api";
 import { inr } from "@/lib/demo-data";
 import { fmtDate } from "@/lib/demo-store";
 import { HISTORY_TABS, filterHistoryTransactions, type HistoryTab } from "@/lib/history";
+import { usePreservedState } from "@/lib/navigation";
 import { useMe } from "@/lib/use-me";
 
 export const Route = createFileRoute("/history")({ head: () => meta("Transaction History", "All your Fruitgo wallet transactions."), component: () => <SignedIn title="Transaction History"><P /></SignedIn> });
@@ -26,7 +26,7 @@ type HistoryRow = {
 
 function P() {
   const { d, me } = useMe(); const real = apiConfigured();
-  const [t, setT] = useState<HistoryTab>("Deposit");
+  const [t, setT] = usePreservedState<HistoryTab>("history-tab", "Deposit");
   const q = useQuery({ queryKey: ["me-transactions"], queryFn: () => api.get<{ transactions: ApiTransaction[] }>("/me/transactions"), enabled: real, staleTime: 15_000 });
   const all: HistoryRow[] = real
     ? (q.data?.transactions ?? [])

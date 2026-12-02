@@ -14,6 +14,7 @@ import { JoiningBonusBanner, JoiningBonusPopup } from "@/components/pb/joining-b
 import { GreenHeader, MobileShell, Pills, meta } from "@/components/pb/shell";
 import { ApiError, api, apiConfigured, errMessage, invalidateMoneyQueries, type ApiDashboard, type ApiInvestment, type ApiJoiningBonusResult, type ApiPlan, type ApiWallet } from "@/lib/api";
 import { inr, plans as demoPlans } from "@/lib/demo-data";
+import { usePreservedState } from "@/lib/navigation";
 import { canPurchasePlan } from "@/lib/plan-purchase";
 
 export const Route = createFileRoute("/plans")({ head: () => meta("Plans", "Compare Fruitgo Basic, Silver, Gold and Diamond plans."), component: Plans });
@@ -26,7 +27,7 @@ export function Plans() {
   const real = apiConfigured();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const [f, setF] = useState<(typeof filters)[number]>("All Plans");
+  const [f, setF] = usePreservedState<(typeof filters)[number]>("plans-filter", "All Plans");
   const [confirmPlan, setConfirmPlan] = useState<DisplayPlan | null>(null);
   const [busy, setBusy] = useState(false);
   const purchaseLock = useRef(false);

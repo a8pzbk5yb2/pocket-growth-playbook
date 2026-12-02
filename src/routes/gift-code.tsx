@@ -94,6 +94,7 @@ export function GiftCodePage() {
     <MobileShell>
       <GreenHeader
         back
+        backTo="/me"
         pageTitle="Gift Code"
         title="Redeem Your Gift Code"
         subtitle="Rewards go straight to your withdrawable wallet"

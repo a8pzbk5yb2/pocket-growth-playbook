@@ -38,7 +38,7 @@ function WalletPage() {
   return <MobileShell>
     <header className="pb-green-header"><PageBar title="Wallet" /><div className="pb-balance flex items-center gap-3 !p-4"><img src={walletImg.url} alt="" className="!static !h-20 !w-24" /><div><p className="pb-balance-label">Available Balance</p><p className="pb-balance-value">{inr(wallet?.availableBalance ?? 0)}</p>{wallet && <p className="mt-0.5 text-[11px] text-primary-foreground/85">Deposit: {inr(wallet.depositBalance)} · Withdrawable: {inr(wallet.withdrawableBalance)}</p>}</div></div></header>
     <main className="pb-content">
-      {returnedDeposit && <div className="mb-3 rounded-xl bg-primary/10 px-3 py-2 text-xs font-medium text-primary-deep">Checking MXPay order <b>{returnedDeposit}</b> — confirmed deposits appear in Transaction History.</div>}
+      {returnedDeposit && <div className="mb-3 rounded-xl bg-primary/10 px-3 py-2 text-xs font-medium text-primary-deep">Checking deposit order <b>{returnedDeposit}</b> — confirmed deposits appear in Transaction History.</div>}
       {unauth && (
         <div className="mb-3 rounded-2xl bg-card p-6 text-center shadow-card"><p className="text-sm text-muted-foreground">Log in to manage your Fruitgo wallet.</p><Button asChild className="mt-3 rounded-full"><Link to="/login">Log In</Link></Button></div>
       )}

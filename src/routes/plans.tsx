@@ -114,7 +114,7 @@ export function Plans() {
         <div className="flex items-center gap-3 rounded-xl bg-secondary p-3"><Wallet className="size-7 shrink-0 text-primary" /><div className="text-xs"><p>Payment Method</p><p className="font-bold">Fruitgo Wallet</p></div></div>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <div className="min-w-0"><p className="text-[11px] text-muted-foreground">Available Wallet Balance</p><p className="break-words text-xl font-extrabold text-primary-deep">{!real ? inr(0) : walletQuery.isFetching ? "Checking…" : walletQuery.isError ? "Unavailable" : wallet ? inr(wallet.availableBalance) : "Checking…"}</p></div>
-          {!walletQuery.isFetching && !walletQuery.isError && !canPurchasePlan(confirmPlan.price, wallet) && <Button asChild variant="outline" className="h-9 shrink-0 rounded-full border-primary px-3 text-xs text-primary-deep"><Link to="/deposit"><Plus className="size-4" />Deposit Funds</Link></Button>}
+          {!walletQuery.isFetching && !walletQuery.isError && !canPurchasePlan(confirmPlan.price, wallet) && <Button asChild variant="outline" className="h-9 shrink-0 rounded-full border-primary px-3 text-xs text-primary-deep"><Link to="/deposit" search={{ amount: String(confirmPlan.price) }}><Plus className="size-4" />Deposit Funds</Link></Button>}
         </div>
         {walletQuery.isError && <div role="alert" className="text-xs text-destructive">{errMessage(walletQuery.error)}<Button variant="ghost" className="h-8 px-2 text-xs" onClick={() => void walletQuery.refetch()}>Retry balance</Button></div>}
         {purchaseError && <p role="alert" className="text-xs text-destructive">{purchaseError}</p>}

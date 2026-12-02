@@ -232,7 +232,9 @@ function sum_daily_income_paise(array $rows, array $bounds): int {
   $sum = 0;
   foreach ($rows as $r) {
     if (($r['direction'] ?? '') !== 'credit' || ($r['status'] ?? '') !== 'success') continue;
-    if (!in_array((string)($r['type'] ?? ''), DAILY_INCOME_TX_TYPES, true)) continue;
+    $type = (string)($r['type'] ?? '');
+    if (!in_array($type, DAILY_INCOME_TX_TYPES, true)) continue;
+    if ($type === 'admin_adjust' && ($r['bucket'] ?? '') === 'deposit') continue;
     $at = (string)($r['created_at'] ?? '');
     if ($at === '' || $at < $bounds['start'] || $at >= $bounds['end']) continue;
     $sum += max(0, (int)($r['amount_paise'] ?? 0));
@@ -244,7 +246,7 @@ function sum_daily_income_paise(array $rows, array $bounds): int {
 function user_today_income_paise(PDO $p, int $userId, int $nowTs): int {
   $bounds = ist_day_utc_bounds($nowTs);
   $placeholders = implode(',', array_fill(0, count(DAILY_INCOME_TX_TYPES), '?'));
-  $s = $p->prepare("SELECT COALESCE(SUM(amount_paise), 0) FROM wallet_transactions WHERE user_id = ? AND direction = 'credit' AND status = 'success' AND type IN ($placeholders) AND created_at >= ? AND created_at < ?");
+  $s = $p->prepare("SELECT COALESCE(SUM(amount_paise), 0) FROM wallet_transactions WHERE user_id = ? AND direction = 'credit' AND status = 'success' AND type IN ($placeholders) AND NOT (type = 'admin_adjust' AND bucket = 'deposit') AND created_at >= ? AND created_at < ?");
   $s->execute(array_merge([$userId], DAILY_INCOME_TX_TYPES, [$bounds['start'], $bounds['end']]));
   return (int)$s->fetchColumn();
 }

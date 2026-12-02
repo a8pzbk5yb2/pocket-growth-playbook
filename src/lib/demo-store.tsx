@@ -8,9 +8,9 @@ export type PlanStatus = "active" | "inactive";
 export type DemoPlan = { id: string; name: string; icon: "zap" | "star" | "crown" | "gem"; imageUrl?: string | null; price: number; daily: number; duration: number; validity: string; description: string; status: PlanStatus };
 export type InvStatus = "active" | "completed" | "pending";
 export type DemoInvestment = { id: string; userId: string; planId: string; amount: number; daily: number; duration: number; start: string; status: InvStatus };
-export type TxType = "Deposit" | "Withdrawal" | "Investment" | "Refund" | "Other";
+export type TxType = "Deposit" | "Withdrawal" | "Investment" | "Adjustment" | "Refund" | "Other";
 export type TxStatus = "success" | "pending" | "failed";
-export type DemoTx = { id: string; userId: string; type: TxType; amount: number; ref: string; status: TxStatus; date: string };
+export type DemoTx = { id: string; userId: string; type: TxType; bucket?: "deposit" | "withdrawable"; direction?: "credit" | "debit"; amount: number; ref: string; status: TxStatus; date: string };
 export type ReqStatus = "pending" | "approved" | "rejected";
 export type DemoRequest = { id: string; kind: "deposit" | "withdrawal"; userId: string; amount: number; method: string; date: string; status: ReqStatus; note?: string };
 export type DemoGiftCode = { id: string; code: string; title: string; reward: number; maxUses: number | null; expiresAt: string | null; status: "active" | "paused"; redeemedBy: { userId: string; code: string; title: string; reward: number; txRef: string; date: string }[] };
@@ -96,7 +96,9 @@ function useDemoCore() {
       const tx: DemoTx = {
         id: uid("TXN"),
         userId,
-        type: "Other",
+        type: "Adjustment",
+        bucket,
+        direction,
         amount,
         ref: note.trim() || `Admin ${direction} (${label})`,
         status: "success",

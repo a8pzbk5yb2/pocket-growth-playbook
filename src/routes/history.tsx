@@ -16,6 +16,7 @@ type HistoryRow = {
   id: string;
   type: string;
   rawType?: ApiTransaction["rawType"];
+  bucket?: ApiTransaction["bucket"];
   direction: "credit" | "debit";
   amount: number;
   ref: string;
@@ -32,7 +33,11 @@ function P() {
     ? (q.data?.transactions ?? [])
     : d.transactions
         .filter(x => x.userId === me.id)
-        .map(x => ({ ...x, direction: x.type === "Withdrawal" || x.type === "Investment" ? "debit" as const : "credit" as const }));
+        .map(x => ({
+          ...x,
+          direction: x.direction ?? (x.type === "Withdrawal" || x.type === "Investment" ? "debit" as const : "credit" as const),
+          ...(x.bucket ? { bucket: x.bucket } : {}),
+        }));
   const rows = filterHistoryTransactions(all, t);
   return <MobileShell>
     <header className="pb-green-header"><PageBar title="Transaction History" backTo="/wallet" /></header>

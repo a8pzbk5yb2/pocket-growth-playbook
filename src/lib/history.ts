@@ -6,10 +6,13 @@ export type HistoryTab = (typeof HISTORY_TABS)[number];
 type FilterableTx = {
   type: string;
   rawType?: ApiTransaction["rawType"];
+  bucket?: ApiTransaction["bucket"];
 };
 
 function isDeposit(tx: FilterableTx): boolean {
-  return tx.rawType ? tx.rawType === "deposit" : tx.type === "Deposit";
+  if (tx.rawType === "deposit") return true;
+  if (tx.rawType === "admin_adjust") return tx.bucket === "deposit";
+  return !tx.rawType && (tx.type === "Deposit" || (tx.type === "Adjustment" && tx.bucket === "deposit"));
 }
 
 function isWithdrawal(tx: FilterableTx): boolean {

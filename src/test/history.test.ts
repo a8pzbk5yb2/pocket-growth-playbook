@@ -3,42 +3,45 @@ import { filterHistoryTransactions } from "@/lib/history";
 
 describe("Transaction History filters", () => {
   const apiRows = [
-    { id: "1", type: "Deposit", rawType: "deposit" as const },
-    { id: "2", type: "Withdrawal", rawType: "withdrawal" as const },
-    { id: "3", type: "Daily Earning", rawType: "earning" as const },
-    { id: "4", type: "Task Reward", rawType: "task" as const },
-    { id: "5", type: "Level B Income", rawType: "referral" as const },
-    { id: "11", type: "Level C Income", rawType: "referral" as const },
-    { id: "12", type: "Level D Income", rawType: "referral" as const },
-    { id: "6", type: "Investment", rawType: "investment" as const },
-    { id: "7", type: "Refund", rawType: "refund" as const },
-    { id: "8", type: "Adjustment", rawType: "admin_adjust" as const },
-    { id: "9", type: "Joining Bonus", rawType: "joining_bonus" as const },
-    { id: "10", type: "Gift Code", rawType: "gift_code" as const },
+    { id: "1", type: "Deposit", rawType: "deposit" as const, bucket: "deposit" as const },
+    { id: "13", type: "Adjustment", rawType: "admin_adjust" as const, bucket: "deposit" as const },
+    { id: "2", type: "Withdrawal", rawType: "withdrawal" as const, bucket: "withdrawable" as const },
+    { id: "3", type: "Daily Earning", rawType: "earning" as const, bucket: "withdrawable" as const },
+    { id: "4", type: "Task Reward", rawType: "task" as const, bucket: "withdrawable" as const },
+    { id: "5", type: "Level B Income", rawType: "referral" as const, bucket: "withdrawable" as const },
+    { id: "11", type: "Level C Income", rawType: "referral" as const, bucket: "withdrawable" as const },
+    { id: "12", type: "Level D Income", rawType: "referral" as const, bucket: "withdrawable" as const },
+    { id: "6", type: "Investment", rawType: "investment" as const, bucket: "deposit" as const },
+    { id: "7", type: "Refund", rawType: "refund" as const, bucket: "withdrawable" as const },
+    { id: "8", type: "Adjustment", rawType: "admin_adjust" as const, bucket: "withdrawable" as const },
+    { id: "9", type: "Joining Bonus", rawType: "joining_bonus" as const, bucket: "withdrawable" as const },
+    { id: "10", type: "Gift Code", rawType: "gift_code" as const, bucket: "withdrawable" as const },
   ];
 
-  it("shows only deposits under Deposit", () => {
-    expect(filterHistoryTransactions(apiRows, "Deposit").map(r => r.id)).toEqual(["1"]);
+  it("shows deposits and Deposit-bucket admin adjustments under Deposit", () => {
+    expect(filterHistoryTransactions(apiRows, "Deposit").map(r => r.id)).toEqual(["1", "13"]);
   });
 
   it("shows only withdrawals under Withdrawal", () => {
     expect(filterHistoryTransactions(apiRows, "Withdrawal").map(r => r.id)).toEqual(["2"]);
   });
 
-  it("shows earnings, tasks, referrals, investments, joining bonus, gift codes, refunds, and adjustments under Other Income", () => {
+  it("shows earnings, tasks, referrals, investments, withdrawable adjustments, joining bonus, gift codes, and refunds under Other Income", () => {
     expect(filterHistoryTransactions(apiRows, "Other Income").map(r => r.id)).toEqual(["3", "4", "5", "11", "12", "6", "7", "8", "9", "10"]);
   });
 
   it("handles demo rows without rawType", () => {
     const demoRows = [
       { id: "D1", type: "Deposit" },
+      { id: "D6", type: "Adjustment", bucket: "deposit" as const },
       { id: "D2", type: "Withdrawal" },
       { id: "D3", type: "Investment" },
       { id: "D4", type: "Refund" },
       { id: "D5", type: "Other" },
+      { id: "D7", type: "Adjustment", bucket: "withdrawable" as const },
     ];
-    expect(filterHistoryTransactions(demoRows, "Deposit").map(r => r.id)).toEqual(["D1"]);
+    expect(filterHistoryTransactions(demoRows, "Deposit").map(r => r.id)).toEqual(["D1", "D6"]);
     expect(filterHistoryTransactions(demoRows, "Withdrawal").map(r => r.id)).toEqual(["D2"]);
-    expect(filterHistoryTransactions(demoRows, "Other Income").map(r => r.id)).toEqual(["D3", "D4", "D5"]);
+    expect(filterHistoryTransactions(demoRows, "Other Income").map(r => r.id)).toEqual(["D3", "D4", "D5", "D7"]);
   });
 });

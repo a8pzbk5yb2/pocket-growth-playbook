@@ -38,14 +38,16 @@ $rows = [
   ['type' => 'referral', 'direction' => 'credit', 'status' => 'success', 'amount_paise' => 1200, 'created_at' => '2026-12-02 10:00:00'],
   ['type' => 'joining_bonus', 'direction' => 'credit', 'status' => 'success', 'amount_paise' => 11000, 'created_at' => '2026-12-02 12:00:00'],
   ['type' => 'gift_code', 'direction' => 'credit', 'status' => 'success', 'amount_paise' => 2500, 'created_at' => '2026-12-02 18:29:59'],
-  ['type' => 'deposit', 'direction' => 'credit', 'status' => 'success', 'amount_paise' => 50000, 'created_at' => '2026-12-02 09:00:00'],
+  ['type' => 'deposit', 'bucket' => 'deposit', 'direction' => 'credit', 'status' => 'success', 'amount_paise' => 50000, 'created_at' => '2026-12-02 09:00:00'],
+  ['type' => 'admin_adjust', 'bucket' => 'deposit', 'direction' => 'credit', 'status' => 'success', 'amount_paise' => 40000, 'created_at' => '2026-12-02 09:02:00'],
+  ['type' => 'admin_adjust', 'bucket' => 'withdrawable', 'direction' => 'credit', 'status' => 'success', 'amount_paise' => 1500, 'created_at' => '2026-12-02 09:03:00'],
   ['type' => 'refund', 'direction' => 'credit', 'status' => 'success', 'amount_paise' => 10000, 'created_at' => '2026-12-02 09:05:00'],
   ['type' => 'withdrawal', 'direction' => 'debit', 'status' => 'success', 'amount_paise' => 10000, 'created_at' => '2026-12-02 11:00:00'],
   ['type' => 'earning', 'direction' => 'credit', 'status' => 'pending', 'amount_paise' => 99900, 'created_at' => '2026-12-02 11:30:00'],
   ['type' => 'earning', 'direction' => 'credit', 'status' => 'success', 'amount_paise' => 8800, 'created_at' => '2026-12-01 18:29:59'],
   ['type' => 'earning', 'direction' => 'credit', 'status' => 'success', 'amount_paise' => 7700, 'created_at' => '2026-12-02 18:30:00'],
 ];
-check(sum_daily_income_paise($rows, $boundsDec2) === 19700, 'Sums only successful credited income inside current IST day');
+check(sum_daily_income_paise($rows, $boundsDec2) === 21200, 'Sums credited income (including withdrawable adjustments) while excluding deposit adjustments');
 
 if (in_array('--with-db', $argv, true)) {
   $p = db();
@@ -61,8 +63,10 @@ if (in_array('--with-db', $argv, true)) {
     ->execute(['TX1', 1, 'earning', 'withdrawable', 'credit', 5000, 5000, 'INV1', 'success', 'Daily earning', '2026-12-02 10:00:00']);
   $p->prepare("INSERT INTO wallet_transactions (public_id, user_id, type, bucket, direction, amount_paise, balance_after_paise, ref_id, status, note, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
     ->execute(['TX2', 1, 'deposit', 'deposit', 'credit', 20000, 25000, 'DEP1', 'success', 'Deposit excluded', '2026-12-02 10:05:00']);
+  $p->prepare("INSERT INTO wallet_transactions (public_id, user_id, type, bucket, direction, amount_paise, balance_after_paise, ref_id, status, note, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+    ->execute(['TX3', 1, 'admin_adjust', 'deposit', 'credit', 30000, 55000, 'ADJ1', 'success', 'Deposit adjustment excluded', '2026-12-02 10:06:00']);
 
-  check(user_today_income_paise($p, 1, strtotime('2026-12-02 12:00:00 UTC')) === 5000, 'DB today income excludes deposits and includes earnings');
+  check(user_today_income_paise($p, 1, strtotime('2026-12-02 12:00:00 UTC')) === 5000, 'DB today income excludes deposits and deposit adjustments');
 }
 
 echo "ALL $passed DASHBOARD INCOME ASSERTIONS PASSED\n";

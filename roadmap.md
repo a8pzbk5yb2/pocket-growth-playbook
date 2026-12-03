@@ -1,3 +1,11 @@
+# FruitGo withdrawal system
+- [ ] Rename visible PowerBank branding to FruitGo without changing the established visual design.
+- [ ] Add backend fee snapshots, pending wallet holds, bank-detail validation/encryption, and user request/history/timeline APIs.
+- [ ] Add admin withdrawal management, confirmations, settings, filters, statistics, and audit logs.
+- [ ] Send net payout only on admin approval; handle verified callbacks idempotently and reconcile uncertain payouts without automatic retries/refunds.
+- [ ] Test accounting, refunds, duplicate protection, callback states, permissions, and mobile/admin flows.
+- [ ] Deploy the PHP migration/backend on Hostinger, configure MXPay credentials, and Publish; live payout remains untested until credentials and callback verification are configured.
+
 # Daily valid invite task
 - [x] Replace deposit-only ₹50 bonus with automatic valid-invite purchase rewards and Task progress.
 - [x] Verify 29 PHP invite assertions, 30 daily-commission regressions and 30 frontend tests; real local login/deposit/purchase/Task read-back confirms ₹150 then ₹200 and cycle reset at mobile/desktop sizes. Live Hostinger data is unverified.

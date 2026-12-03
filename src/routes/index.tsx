@@ -73,25 +73,6 @@ export function Home() {
         <Button variant="outline" size="icon" className="fg-carousel-arrow fg-carousel-next" aria-label="Next fruits" onClick={() => setSlide(s => (s + 1) % 3)}><ChevronRight /></Button>
         <div className="fg-carousel-dots">{fruits.map((f, i) => <Button key={f.name} variant="ghost" size="icon" aria-label={`Fruit slide ${i + 1}`} aria-pressed={slide === i} className={slide === i ? "is-selected" : ""} onClick={() => setSlide(i)} />)}</div>
       </section>
-      <nav className="fg-home-shortcuts" aria-label="Quick actions">
-        {shortcuts.map(item => {
-          const Icon = item.icon;
-          if ("action" in item) {
-            return (
-              <Button key={item.label} type="button" variant="outline" className="fg-shortcut" onClick={() => void handleInstallApp()}>
-                <Icon /><span>{item.label}<ChevronRight /></span>
-              </Button>
-            );
-          }
-          return (
-            <Button asChild variant="outline" key={item.to} className="fg-shortcut">
-              <Link to={guest && item.to !== "/support" ? "/login" : item.to}>
-                <Icon /><span>{item.label}<ChevronRight /></span>
-              </Link>
-            </Button>
-          );
-        })}
-      </nav>
       <section className="fg-welcome" aria-label="Wallet overview">
         <div className="fg-welcome-main">
           <div className="fg-member-avatar">
@@ -114,6 +95,25 @@ export function Home() {
         </div>
         <div className="fg-wallet-actions"><span>Deposits <b>{inr(dep)}</b></span><span>Earnings <b>{inr(wdr)}</b></span></div>
       </section>
+      <nav className="fg-home-shortcuts" aria-label="Quick actions">
+        {shortcuts.map(item => {
+          const Icon = item.icon;
+          if ("action" in item) {
+            return (
+              <Button key={item.label} type="button" variant="outline" className="fg-shortcut" onClick={() => void handleInstallApp()}>
+                <Icon /><span>{item.label}<ChevronRight /></span>
+              </Button>
+            );
+          }
+          return (
+            <Button asChild variant="outline" key={item.to} className="fg-shortcut">
+              <Link to={guest && item.to !== "/support" ? "/login" : item.to}>
+                <Icon /><span>{item.label}<ChevronRight /></span>
+              </Link>
+            </Button>
+          );
+        })}
+      </nav>
       {showJoiningOffer && <JoiningBonusBanner to={guest ? "/login" : "/plans"} />}
       {pdfUrl && (
         <a

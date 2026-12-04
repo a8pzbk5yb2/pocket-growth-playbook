@@ -85,10 +85,16 @@ export type ApiUser = { id: string; name: string; mobile: string; status: "activ
 export type ApiPlan = { id: string; name: string; icon: "zap" | "star" | "crown" | "gem"; imageUrl?: string | null; price: number; daily: number; duration: number; validity: string; description: string; status: "active" | "inactive"; sortOrder?: number };
 export type ApiUploadedImage = { id: string; url: string; displayUrl: string; viewerUrl: string; deleteUrl: string; width: number; height: number; size: number };
 export type ApiNotification = { id: string; title: string; body: string; audience: "all" | "user"; date: string; read: boolean };
-export type ApiWallet = { depositBalance: number; withdrawableBalance: number; availableBalance: number; totalDeposited: number; totalEarned: number; totalWithdrawn: number };
+export type ApiWallet = { depositBalance: number; withdrawableBalance: number; pendingWithdrawalBalance?: number; availableBalance: number; totalDeposited: number; totalEarned: number; totalWithdrawn: number };
 export type ApiBankAccount = { id: string; bankName: string; accountNumber: string; accountName: string; ifsc: string; isDefault: boolean };
 export type ApiDeposit = { id: string; amount: number; method: string; gatewayOrderNo: string | null; platformId: string | null; paymentLink: string | null; status: "pending" | "success" | "failed"; date: string; paidAt: string | null };
-export type ApiWithdrawal = { id: string; amount: number; method: string; bankName: string; accountNumber: string; accountName: string; ifsc: string; status: "pending" | "processing" | "success" | "rejected" | "failed"; note: string; date: string; reviewedAt: string | null };
+export const WITHDRAWAL_STATUSES = ["PENDING_ADMIN_APPROVAL", "REJECTED", "APPROVED", "PROCESSING", "SUCCESS", "FAILED", "API_UNKNOWN"] as const;
+export type WithdrawalStatus = typeof WITHDRAWAL_STATUSES[number];
+export type WithdrawalSettings = { feeEnabled: boolean; feeBasisPoints: number; minimum: number; maximum: number };
+export type WithdrawalQuote = { amountPaise: number; feeBasisPoints: number; feePaise: number; netPaise: number; amount: number; feePercent: number; feeAmount: number; netPayout: number };
+export type WithdrawalTotals = { requests: number; requestedAmount: number; successfulBankPayouts: number; feesEarned: number; amountRefunded: number };
+export type ApiWithdrawal = { id: string; amount: number; method: string; bankName: string; accountNumber: string; accountName: string; ifsc: string; status: WithdrawalStatus | "pending" | "processing" | "success" | "rejected" | "failed"; feePercent?: number; feeAmount?: number; netPayout?: number; earnedFee?: number; refundedAmount?: number; gatewayTransactionId?: string | null; completedAt?: string | null; note: string; date: string; reviewedAt: string | null };
+export type WithdrawalDetail = { withdrawal: ApiWithdrawal; timeline: { status: string; description: string; date: string }[] };
 export type ApiInvestment = { id: string; planId: string; planName: string; planIcon?: "zap" | "star" | "crown" | "gem"; planImageUrl?: string | null; amount: number; daily: number; duration: number; daysCredited: number; start: string; status: "active" | "completed"; canClaim?: boolean; nextClaimAt?: string | null };
 export type ApiTransaction = { id: string; type: string; rawType: "deposit" | "withdrawal" | "investment" | "earning" | "task" | "referral" | "refund" | "admin_adjust" | "joining_bonus" | "gift_code"; bucket: "deposit" | "withdrawable"; direction: "credit" | "debit"; amount: number; balanceAfter: number; ref: string; status: "success" | "pending" | "failed"; note: string | null; date: string };
 export type ApiJoiningBonusResult = { credited: boolean; amount: number; txRef?: string };
@@ -134,7 +140,7 @@ export type ApiAdminUsersPage = { items: ApiAdminUser[]; total: number; page: nu
 export type ApiAdminDeposit = ApiDeposit & { userId: string; userName: string };
 export type ApiAdminDepositsPage = { items: ApiAdminDeposit[]; counts: { pending: number; success: number; failed: number } };
 export type ApiAdminWithdrawal = ApiWithdrawal & { userId: string; userName: string };
-export type ApiAdminWithdrawalsPage = { items: ApiAdminWithdrawal[]; counts: { pending: number; processing: number; success: number; rejected: number; failed: number } };
+export type ApiAdminWithdrawalsPage = { items: ApiAdminWithdrawal[]; counts: { pending: number; processing: number; success: number; rejected: number; failed: number } & Partial<Record<WithdrawalStatus, number>>; totals?: WithdrawalTotals; settings?: WithdrawalSettings; payoutReady?: boolean; payoutMessage?: string; page?: number; perPage?: number };
 export type ApiAdminInvestmentsPage = { items: (ApiInvestment & { userId: string; userName: string })[]; counts: { active: number; completed: number; totalAmount: number }; distribution: { name: string; value: number }[]; monthly: { m: string; count: number; value: number }[] };
 export type ApiAdminTx = ApiTransaction & { userId: string; userName: string };
 export type ApiAdminGiftCode = { id: string; code: string; title: string; reward: number; maxUses: number | null; uses: number; expiresAt: string | null; status: "active" | "paused"; createdAt: string | null };
@@ -154,6 +160,7 @@ export type ApiAdminOverview = {
   totalWithdrawn: number;
   activeInvestments: number;
   pendingWithdrawals: number;
+  withdrawalStatistics?: { counts: Partial<Record<WithdrawalStatus, number>>; totals: WithdrawalTotals };
   recentUsers: ApiUser[];
   recentLogs: { id: string; admin: string; action: string; targetType: string | null; targetId: string | null; date: string }[];
   recentTransactions: ApiAdminTx[];

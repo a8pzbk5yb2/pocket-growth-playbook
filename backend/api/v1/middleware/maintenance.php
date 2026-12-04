@@ -5,6 +5,7 @@ declare(strict_types=1);
 function maintenance_exempt(string $path): bool {
   return $path === '/admin' || str_starts_with($path, '/admin/')
     || in_array($path, ['/health', '/status', '/support', '/auth/csrf', '/auth/logout'], true)
+    || $path === '/mxpay/callback'
     || (bool)preg_match('#^/webhooks/mxpay/(deposit|payout)/[A-Za-z0-9_-]+$#', $path);
 }
 

@@ -26,115 +26,24 @@ function admin_deposits_list(): never {
   ok(['items' => $items, 'counts' => $counts]);
 }
 
-function admin_withdrawals_list(): never {
-  require_admin('viewer');
-  $q = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
-  $status = is_string($_GET['status'] ?? null) ? $_GET['status'] : 'all';
-  $where = ['1=1'];
-  $params = [];
-  if (in_array($status, ['pending', 'processing', 'success', 'rejected', 'failed'], true)) { $where[] = 'w.status = ?'; $params[] = $status; }
-  if ($q !== '') {
-    $like = like_esc($q);
-    $where[] = '(w.order_id LIKE ? OR u.full_name LIKE ? OR u.public_id LIKE ? OR w.bank_name LIKE ? OR w.ifsc LIKE ?)';
-    array_push($params, $like, $like, $like, $like, $like);
-  }
-  $wSql = implode(' AND ', $where);
-  $p = db();
-  $s = $p->prepare("SELECT w.*, u.public_id AS user_public_id, u.full_name AS user_name FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE $wSql ORDER BY w.id DESC LIMIT 200");
-  $s->execute($params);
-  $items = array_map(fn($w) => withdrawal_out($w) + ['userId' => $w['user_public_id'], 'userName' => $w['user_name']], $s->fetchAll());
-  $counts = ['pending' => 0, 'processing' => 0, 'success' => 0, 'rejected' => 0, 'failed' => 0];
-  foreach ($p->query('SELECT status, COUNT(*) AS c FROM withdrawals GROUP BY status')->fetchAll() as $r) {
-    $counts[$r['status']] = (int)$r['c'];
-  }
-  ok(['items' => $items, 'counts' => $counts]);
-}
-
+function admin_withdrawals_list(): never { admin_withdrawal_dashboard(); }
 function admin_withdrawal_approve(string $orderId): never {
   $a = require_admin('admin');
-  [$apiBase, , $token] = mxpay_urls();
-
-  $wdr = tx(function (PDO $p) use ($orderId, $a) {
-    $s = $p->prepare('SELECT * FROM withdrawals WHERE order_id = ? FOR UPDATE');
-    $s->execute([$orderId]);
-    $row = $s->fetch();
-    if (!$row) fail(404, 'not_found', 'Withdrawal request not found');
-    if ($row['status'] !== 'pending') fail(422, 'invalid_state', 'Only pending withdrawals can be approved');
-    $p->prepare("UPDATE withdrawals SET status = 'processing', reviewed_by_admin_id = ?, reviewed_at = UTC_TIMESTAMP() WHERE id = ?")
-      ->execute([(int)$a['id'], (int)$row['id']]);
-    return $row;
-  });
-
-  $callback = "$apiBase/webhooks/mxpay/payout/$token";
-  $amtInr = paise_to_inr((int)$wdr['amount_paise']);
-  $refundAndFail = function (string $msg) use ($wdr, $orderId, $a): never {
-    tx(function (PDO $p) use ($wdr, $orderId, $msg) {
-      $s = $p->prepare('SELECT * FROM withdrawals WHERE id = ? FOR UPDATE');
-      $s->execute([(int)$wdr['id']]);
-      $cur = $s->fetch();
-      if (!$cur || $cur['status'] !== 'processing') return;
-      $uid = (int)$cur['user_id'];
-      $amt = (int)$cur['amount_paise'];
-      $p->prepare("UPDATE withdrawals SET status = 'failed', gateway_message = ?, completed_at = UTC_TIMESTAMP() WHERE id = ?")
-        ->execute([substr($msg, 0, 255), (int)$cur['id']]);
-      $w = lock_wallet($p, $uid);
-      $newTotal = (int)$w['deposit_paise'] + (int)$w['withdrawable_paise'] + $amt;
-      $p->prepare('UPDATE wallets SET withdrawable_paise = withdrawable_paise + ? WHERE user_id = ?')->execute([$amt, $uid]);
-      $p->prepare("UPDATE wallet_transactions SET status = 'failed' WHERE ref_id = ? AND type = 'withdrawal' AND status = 'pending'")->execute([$orderId]);
-      record_wallet_tx($p, $uid, 'refund', 'withdrawable', 'credit', $amt, $newTotal, $orderId, 'success', 'MxPay payout rejected — refunded');
-    });
-    admin_log($a, 'withdrawal_failed', 'withdrawal', $orderId, ['message' => $msg]);
-    fail(502, 'gateway_error', $msg);
-  };
-
-  try {
-    $res = mxpay_create_payout($orderId, $amtInr, $wdr, $callback);
-  } catch (Throwable $e) {
-    $refundAndFail($e->getMessage());
-  }
-
-  if (($res['status'] ?? false) !== true) {
-    $refundAndFail((string)($res['message'] ?? 'MxPay payout request failed'));
-  }
-
-  $msg = is_string($res['message'] ?? null) ? $res['message'] : 'Payout initiated';
-  db()->prepare('UPDATE withdrawals SET gateway_message = ? WHERE id = ?')->execute([substr($msg, 0, 255), (int)$wdr['id']]);
-  admin_log($a, 'withdrawal_approve', 'withdrawal', $orderId, ['amount' => $amtInr]);
-
-  $s = db()->prepare('SELECT w.*, u.public_id AS user_public_id, u.full_name AS user_name FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.id = ?');
-  $s->execute([(int)$wdr['id']]);
-  $row = $s->fetch();
-  ok(['withdrawal' => withdrawal_out($row) + ['userId' => $row['user_public_id'], 'userName' => $row['user_name']]]);
+  ok(['withdrawal'=>withdrawal_out(withdrawal_approve($orderId,$a))]);
 }
-
 function admin_withdrawal_reject(string $orderId): never {
   $a = require_admin('admin');
-  $note = is_string(body()['note'] ?? null) ? substr(trim(body()['note']), 0, 255) : 'Rejected by admin';
-  if ($note === '') $note = 'Rejected by admin';
-
-  tx(function (PDO $p) use ($orderId, $a, $note) {
-    $s = $p->prepare('SELECT * FROM withdrawals WHERE order_id = ? FOR UPDATE');
-    $s->execute([$orderId]);
-    $wdr = $s->fetch();
-    if (!$wdr) fail(404, 'not_found', 'Withdrawal request not found');
-    if ($wdr['status'] !== 'pending') fail(422, 'invalid_state', 'Only pending withdrawals can be rejected');
-
-    $uid = (int)$wdr['user_id'];
-    $amt = (int)$wdr['amount_paise'];
-    $p->prepare("UPDATE withdrawals SET status = 'rejected', gateway_message = ?, reviewed_by_admin_id = ?, reviewed_at = UTC_TIMESTAMP(), completed_at = UTC_TIMESTAMP() WHERE id = ?")
-      ->execute([$note, (int)$a['id'], (int)$wdr['id']]);
-    $w = lock_wallet($p, $uid);
-    $newTotal = (int)$w['deposit_paise'] + (int)$w['withdrawable_paise'] + $amt;
-    $p->prepare('UPDATE wallets SET withdrawable_paise = withdrawable_paise + ? WHERE user_id = ?')->execute([$amt, $uid]);
-    $p->prepare("UPDATE wallet_transactions SET status = 'failed' WHERE ref_id = ? AND type = 'withdrawal' AND status = 'pending'")->execute([$orderId]);
-    record_wallet_tx($p, $uid, 'refund', 'withdrawable', 'credit', $amt, $newTotal, $orderId, 'success', $note);
+  $v = new V(body());
+  $note = $v->str('note',3,255,null,'Enter a rejection reason (3–255 characters)');
+  $v->done();
+  tx(function(PDO $p) use($orderId,$a,$note) {
+    $w = withdrawal_row($p,$orderId,true);
+    if ($w['status']!=='PENDING_ADMIN_APPROVAL') fail(409,'invalid_state','Only requests pending approval can be rejected');
+    $p->prepare('UPDATE withdrawals SET reviewed_by_admin_id=?,reviewed_at=UTC_TIMESTAMP() WHERE id=?')->execute([(int)$a['id'],(int)$w['id']]);
+    withdrawal_settle($p,$w,'REJECTED',$note,null,(int)$a['id']);
+    admin_log($a,'withdrawal_rejected','withdrawal',$orderId,['reason'=>$note]);
   });
-
-  admin_log($a, 'withdrawal_reject', 'withdrawal', $orderId, ['note' => $note]);
-  $s = db()->prepare('SELECT w.*, u.public_id AS user_public_id, u.full_name AS user_name FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.order_id = ?');
-  $s->execute([$orderId]);
-  $row = $s->fetch();
-  ok(['withdrawal' => withdrawal_out($row) + ['userId' => $row['user_public_id'], 'userName' => $row['user_name']]]);
+  ok(['withdrawal'=>withdrawal_out(withdrawal_row(db(),$orderId))]);
 }
 
 function admin_investments_list(): never {

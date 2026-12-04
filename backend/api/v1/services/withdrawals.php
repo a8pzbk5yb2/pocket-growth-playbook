@@ -4,6 +4,12 @@ declare(strict_types=1);
 const WITHDRAWAL_STATUSES = ['PENDING_ADMIN_APPROVAL','REJECTED','APPROVED','PROCESSING','SUCCESS','FAILED','API_UNKNOWN'];
 const WITHDRAWAL_OPEN = ['APPROVED','PROCESSING','API_UNKNOWN'];
 
+function withdrawal_timeline(PDO $p, int $id): array {
+  $s = $p->prepare('SELECT status,description,created_at FROM withdrawal_events WHERE withdrawal_id=? ORDER BY id');
+  $s->execute([$id]);
+  return array_map(fn($r)=>['status'=>$r['status'],'description'=>$r['description'],'date'=>iso_utc($r['created_at'])],$s->fetchAll());
+}
+
 function withdrawal_settings(PDO $p, bool $lock = false): array {
   $s = $p->query("SELECT setting_key,setting_value FROM platform_settings WHERE setting_key LIKE 'withdrawal_%' ORDER BY setting_key" . ($lock ? ' FOR UPDATE' : ''));
   $m = $s->fetchAll(PDO::FETCH_KEY_PAIR);

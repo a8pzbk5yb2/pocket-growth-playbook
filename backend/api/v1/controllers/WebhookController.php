@@ -55,40 +55,18 @@ function webhook_mxpay_deposit(string $token): never {
 }
 
 function webhook_mxpay_payout(string $token): never {
+  // Legacy payout URL is kept, but now requires the same confirmed final-status contract.
   mxpay_verify_webhook_token($token);
-  $in = mxpay_webhook_input();
-  $orderId = is_string($in['order_id'] ?? null) ? trim($in['order_id']) : '';
-  if ($orderId === '') fail(422, 'validation', 'order_id is required');
-  $statusVal = $in['status'] ?? null;
+  webhook_withdrawal_callback();
+}
 
-  $dup = (bool)tx(function (PDO $p) use ($orderId, $statusVal, $in): bool {
-    $s = $p->prepare('SELECT * FROM withdrawals WHERE order_id = ? FOR UPDATE');
-    $s->execute([$orderId]);
-    $wdr = $s->fetch();
-    if (!$wdr) fail(404, 'not_found', 'Withdrawal order not found');
-    if (in_array($wdr['status'], ['success', 'rejected', 'failed'], true)) return true;
-
-    $rawJson = json_encode($in, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $uid = (int)$wdr['user_id'];
-    $amt = (int)$wdr['amount_paise'];
-
-    if (mxpay_is_success($statusVal)) {
-      $p->prepare("UPDATE withdrawals SET status = 'success', raw_callback = ?, completed_at = UTC_TIMESTAMP() WHERE id = ?")
-        ->execute([$rawJson, (int)$wdr['id']]);
-      lock_wallet($p, $uid);
-      $p->prepare('UPDATE wallets SET total_withdrawn_paise = total_withdrawn_paise + ? WHERE user_id = ?')->execute([$amt, $uid]);
-      $p->prepare("UPDATE wallet_transactions SET status = 'success' WHERE ref_id = ? AND type = 'withdrawal' AND status = 'pending'")->execute([$orderId]);
-    } else {
-      $p->prepare("UPDATE withdrawals SET status = 'failed', raw_callback = ?, completed_at = UTC_TIMESTAMP(), gateway_message = ? WHERE id = ?")
-        ->execute([$rawJson, 'Payout failed at gateway', (int)$wdr['id']]);
-      $w = lock_wallet($p, $uid);
-      $newTotal = (int)$w['deposit_paise'] + (int)$w['withdrawable_paise'] + $amt;
-      $p->prepare('UPDATE wallets SET withdrawable_paise = withdrawable_paise + ? WHERE user_id = ?')->execute([$amt, $uid]);
-      $p->prepare("UPDATE wallet_transactions SET status = 'failed' WHERE ref_id = ? AND type = 'withdrawal' AND status = 'pending'")->execute([$orderId]);
-      record_wallet_tx($p, $uid, 'refund', 'withdrawable', 'credit', $amt, $newTotal, $orderId, 'success', 'Withdrawal payout failed — refunded');
-    }
-    return false;
-  });
-
-  ok(['received' => true, 'duplicate' => $dup]);
+function webhook_withdrawal_callback(): never {
+  $raw = file_get_contents('php://input') ?: '';
+  if (strlen($raw)>65536) fail(413,'too_large','Payload too large');
+  withdrawal_callback_auth($raw);
+  $input = json_decode($raw,true);
+  if (!is_array($input)) { parse_str($raw,$input); }
+  if (!is_array($input) || count($input)>40) fail(422,'validation','Invalid callback payload');
+  $result = tx(fn(PDO $p)=>withdrawal_apply_verified($p,$input));
+  ok(['received'=>true]+$result);
 }

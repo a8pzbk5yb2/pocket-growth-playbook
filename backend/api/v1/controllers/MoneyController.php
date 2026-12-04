@@ -8,6 +8,7 @@ function mask_acc(string $acc): string {
 }
 
 function bank_out(array $b): array {
+  $b = bank_plain($b);
   return [
     'id' => (string)$b['id'],
     'bankName' => $b['bank_name'],
@@ -57,9 +58,17 @@ function deposit_out(array $d): array {
 }
 
 function withdrawal_out(array $w): array {
+  $w = bank_plain($w);
   return [
     'id' => $w['order_id'],
     'amount' => paise_to_inr((int)$w['amount_paise']),
+    'feePercent' => (int)$w['fee_basis_points'] / 100,
+    'feeAmount' => paise_to_inr((int)$w['fee_paise']),
+    'netPayout' => paise_to_inr((int)$w['net_paise']),
+    'earnedFee' => paise_to_inr((int)$w['earned_fee_paise']),
+    'refundedAmount' => paise_to_inr((int)$w['refunded_paise']),
+    'gatewayTransactionId' => $w['gateway_transaction_id'],
+    'completedAt' => iso_utc($w['completed_at']),
     'method' => $w['bank_name'] . ' ' . mask_acc($w['account_number']),
     'bankName' => $w['bank_name'],
     'accountNumber' => mask_acc($w['account_number']),
@@ -131,9 +140,10 @@ function money_bank_add(): never {
   $v->done();
 
   $row = tx(function (PDO $p) use ($uid, $bankName, $accNum, $accName, $ifsc) {
+    $encrypted = bank_encrypted(['user_id'=>$uid,'bank_name'=>$bankName,'account_number'=>$accNum,'account_name'=>$accName,'ifsc'=>$ifsc]);
     $p->prepare('UPDATE bank_accounts SET is_default = 0 WHERE user_id = ? AND deleted_at IS NULL')->execute([$uid]);
     $p->prepare('INSERT INTO bank_accounts (user_id, bank_name, account_number, account_name, ifsc, is_default) VALUES (?,?,?,?,?,1)')
-      ->execute([$uid, $bankName, $accNum, $accName, $ifsc]);
+      ->execute([$uid, $encrypted['bank_name'], $encrypted['account_number'], $encrypted['account_name'], $encrypted['ifsc']]);
     $id = (int)$p->lastInsertId();
     $s = $p->prepare('SELECT * FROM bank_accounts WHERE id = ?');
     $s->execute([$id]);
@@ -212,37 +222,31 @@ function money_withdrawal_create(): never {
   $uid = (int)$u['id'];
   $b = body();
   $v = new V($b);
-  $amount = $v->int('amount', 100, 500000);
+  $amountPaise = withdrawal_amount($b['amount'] ?? null);
   $bankId = $v->int('bankAccountId', 1, 999999999);
+  $key = $v->str('requestKey',16,64,'/^[A-Za-z0-9_-]+$/','Unique request key is required');
   $v->done();
-
-  $amountPaise = $amount * 100;
-  $orderId = make_ref('WDR');
-
-  $row = tx(function (PDO $p) use ($uid, $bankId, $amountPaise, $orderId) {
-    $bs = $p->prepare('SELECT * FROM bank_accounts WHERE id = ? AND user_id = ? AND deleted_at IS NULL');
-    $bs->execute([$bankId, $uid]);
-    $bank = $bs->fetch();
-    if (!$bank) fail(422, 'validation', 'Select a valid bank account', ['bankAccountId' => 'Select a valid bank account']);
-
-    $w = lock_wallet($p, $uid);
-    if ((int)$w['withdrawable_paise'] < $amountPaise) {
-      fail(422, 'insufficient_balance', 'Amount is more than your withdrawable earnings balance', ['amount' => 'Insufficient withdrawable balance']);
-    }
-
-    $newWdr = (int)$w['withdrawable_paise'] - $amountPaise;
-    $newTotal = (int)$w['deposit_paise'] + $newWdr;
-    $p->prepare('UPDATE wallets SET withdrawable_paise = ? WHERE user_id = ?')->execute([$newWdr, $uid]);
-    $p->prepare("INSERT INTO withdrawals (order_id, user_id, bank_account_id, bank_name, account_number, account_name, ifsc, amount_paise, status) VALUES (?,?,?,?,?,?,?,?,'pending')")
-      ->execute([$orderId, $uid, (int)$bank['id'], $bank['bank_name'], $bank['account_number'], $bank['account_name'], $bank['ifsc'], $amountPaise]);
-    record_wallet_tx($p, $uid, 'withdrawal', 'withdrawable', 'debit', $amountPaise, $newTotal, $orderId, 'pending', 'Withdrawal requested');
-
-    $ws = $p->prepare('SELECT * FROM withdrawals WHERE order_id = ?');
-    $ws->execute([$orderId]);
-    return $ws->fetch();
-  });
+  $expected = is_array($b['quote'] ?? null) ? $b['quote'] : [];
+  $row = tx(fn(PDO $p) => withdrawal_submit($p,$uid,$amountPaise,$bankId,$key,$expected));
 
   ok(['withdrawal' => withdrawal_out($row)], 201);
+}
+
+function money_withdrawal_settings(): never {
+  require_user();
+  ok(['settings'=>withdrawal_settings(db())]);
+}
+
+function money_withdrawal_quote(): never {
+  require_user();
+  ok(['quote'=>withdrawal_quote(withdrawal_amount(body()['amount'] ?? null),withdrawal_settings(db()))]);
+}
+
+function money_withdrawal_detail(string $id): never {
+  $u = require_user();
+  $w = withdrawal_row(db(),$id);
+  if ((int)$w['user_id'] !== (int)$u['id']) fail(404,'not_found','Withdrawal not found');
+  ok(['withdrawal'=>withdrawal_out($w),'timeline'=>withdrawal_timeline(db(),(int)$w['id'])]);
 }
 
 function money_investments_list(): never {

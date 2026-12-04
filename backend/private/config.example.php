@@ -19,6 +19,15 @@ return [
     'public_base_url' => 'https://yourdomain.com/api/v1',
     'app_url' => 'https://app.yourdomain.com',
     'allowed_ips' => [],
+    // Payout credentials are read ONLY from MXPAY_API_KEY and MXPAY_PAYOUT_CALLBACK_SECRET environment variables.
+    // Do not enable until MXPay confirms authentication and final-status/status-query contract.
+    'payout_verification_confirmed' => false,
+    'payout_callback_auth' => '', // provider-confirmed 'hmac_sha256' (X-MXPay-Signature over raw body) or 'callback_token'
+    'payout_callback_url' => 'https://app.yourdomain.com/api/public/v1/mxpay/callback',
+    'payout_status_path' => '', // provider-confirmed relative /api/... POST accepting api_key and order_id
+    'payout_success_values' => ['SUCCESS'], // replace ONLY with documented final status values
+    'payout_failure_values' => ['FAILED'],
+    'payout_processing_values' => ['PROCESSING'],
   ],
   // ImgBB API v1 image hosting (or set IMGBB_API_KEY server environment variable)
   'imgbb' => [

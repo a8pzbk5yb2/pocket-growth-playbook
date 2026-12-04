@@ -10,6 +10,10 @@ return [
 
   'GET /me/withdrawals' => fn() => money_withdrawals_list(),
   'POST /me/withdrawals' => fn() => money_withdrawal_create(),
+  'GET /me/withdrawal-settings' => fn() => money_withdrawal_settings(),
+  'POST /me/withdrawals/quote' => fn() => money_withdrawal_quote(),
+  'GET /me/withdrawals/{id}' => fn(array $p) => money_withdrawal_detail($p['id'] ?? ''),
+  'POST /mxpay/callback' => fn() => webhook_withdrawal_callback(),
 
   'GET /me/investments' => fn() => money_investments_list(),
   'POST /me/investments' => fn() => money_investment_create(),

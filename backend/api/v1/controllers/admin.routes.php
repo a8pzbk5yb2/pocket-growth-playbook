@@ -36,6 +36,10 @@ return [
 
   'GET /admin/deposits' => fn() => admin_deposits_list(),
   'GET /admin/withdrawals' => fn() => admin_withdrawals_list(),
+  'GET /admin/withdrawal-settings' => fn() => admin_withdrawal_settings_get(),
+  'PUT /admin/withdrawal-settings' => fn() => admin_withdrawal_settings_update(),
+  'GET /admin/withdrawals/{id}' => fn(array $p) => admin_withdrawal_detail($p['id'] ?? ''),
+  'POST /admin/withdrawals/{id}/reconcile' => fn(array $p) => admin_withdrawal_reconcile($p['id'] ?? ''),
   'POST /admin/withdrawals/{id}/approve' => fn(array $p) => admin_withdrawal_approve($p['id'] ?? ''),
   'POST /admin/withdrawals/{id}/reject' => fn(array $p) => admin_withdrawal_reject($p['id'] ?? ''),
   'GET /admin/investments' => fn() => admin_investments_list(),

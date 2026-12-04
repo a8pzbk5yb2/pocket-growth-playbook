@@ -95,6 +95,7 @@ function wallet_out(array $w): array {
   return [
     'depositBalance' => paise_to_inr($dep),
     'withdrawableBalance' => paise_to_inr($wdr),
+    'pendingWithdrawalBalance' => paise_to_inr((int)($w['pending_withdrawal_paise'] ?? 0)),
     'availableBalance' => paise_to_inr($dep + $wdr),
     'totalDeposited' => paise_to_inr((int)$w['total_deposited_paise']),
     'totalEarned' => paise_to_inr((int)$w['total_earned_paise']),

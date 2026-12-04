@@ -9,6 +9,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { DemoProvider } from "@/lib/demo-store";
@@ -141,6 +142,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <DemoProvider><MaintenanceGate><AuthGate /><Outlet /></MaintenanceGate></DemoProvider>
       <Toaster position="top-center" />
+      <SpeedInsights />
     </QueryClientProvider>
   );
 }

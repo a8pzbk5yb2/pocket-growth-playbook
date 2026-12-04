@@ -85,12 +85,12 @@ function Referrals() {
     </div>
     <div className="grid gap-4 xl:grid-cols-3">
       <Section title="Referral Codes" icon={Ticket}>
-        {real && <form className="mb-3 flex gap-2" onSubmit={e => void createCode(e)}>
-          <Input value={newCode} maxLength={20} onChange={e => setNewCode(e.target.value.toUpperCase())} placeholder="NEWCODE" aria-label="New code" />
-          <Input className="w-24" type="number" min={1} value={maxUses} onChange={e => setMaxUses(e.target.value)} placeholder="Max" aria-label="Max uses" />
-          <Button size="icon" type="submit" disabled={busy} aria-label="Create code"><Plus /></Button>
+        {real && <form className="mb-3 flex flex-wrap gap-2 sm:flex-nowrap" onSubmit={e => void createCode(e)}>
+          <Input className="min-w-0 flex-1" value={newCode} maxLength={20} onChange={e => setNewCode(e.target.value.toUpperCase())} placeholder="NEWCODE" aria-label="New code" />
+          <Input className="w-20 sm:w-24" type="number" min={1} value={maxUses} onChange={e => setMaxUses(e.target.value)} placeholder="Max" aria-label="Max uses" />
+          <Button size="icon" className="shrink-0" type="submit" disabled={busy} aria-label="Create code"><Plus /></Button>
         </form>}
-        <ul className="max-h-96 space-y-2 overflow-y-auto">{codes.map(x => <li key={x.id} className="flex items-center justify-between gap-2 rounded-xl border p-3"><div><p className="font-mono font-bold text-primary-deep">{x.code}</p><p className="text-xs text-muted-foreground">{x.owner}{x.maxUses ? ` · max ${x.maxUses}` : ""}</p></div><div className="flex items-center gap-2"><span className="text-sm font-semibold">{x.uses} uses</span>{real && <Button size="sm" variant="outline" onClick={() => void toggleCode(x.id, x.status)}>{x.status === "active" ? "Disable" : "Enable"}</Button>}</div></li>)}</ul>
+        <ul className="max-h-96 space-y-2 overflow-y-auto">{codes.map(x => <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"><div className="min-w-0"><p className="font-mono font-bold text-primary-deep">{x.code}</p><p className="text-xs text-muted-foreground">{x.owner}{x.maxUses ? ` · max ${x.maxUses}` : ""}</p></div><div className="flex shrink-0 items-center gap-2"><span className="text-sm font-semibold">{x.uses} uses</span>{real && <Button size="sm" variant="outline" onClick={() => void toggleCode(x.id, x.status)}>{x.status === "active" ? "Disable" : "Enable"}</Button>}</div></li>)}</ul>
       </Section>
       <Section className="xl:col-span-2" title="Referral History" icon={Share2}><Toolbar><SearchBox value={q} onChange={setQ} placeholder="Search user or code" /></Toolbar>
         {real && apiQ.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading referrals…</p>}

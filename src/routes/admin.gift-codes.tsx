@@ -260,7 +260,7 @@ function GiftCodeForm({ initial, real, close }: { initial: GiftCodeFormState; re
               <Input
                 value={f.code}
                 maxLength={40}
-                className="font-mono uppercase tracking-wider"
+                className="min-w-0 flex-1 font-mono uppercase tracking-wider"
                 placeholder="FESTIVAL50"
                 onChange={e => setF({ ...f, code: e.target.value.toUpperCase() })}
               />
@@ -277,7 +277,7 @@ function GiftCodeForm({ initial, real, close }: { initial: GiftCodeFormState; re
             <Label>{real ? "Reward (₹)" : "Demo reward (₹, visual only)"}</Label>
             <Input type="number" min={1} max={100000} value={f.reward} onChange={e => setF({ ...f, reward: Number(e.target.value) })} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label>Max Uses (blank = unlimited)</Label>
               <Input type="number" min={1} placeholder="Unlimited" value={f.maxUses} onChange={e => setF({ ...f, maxUses: e.target.value })} />

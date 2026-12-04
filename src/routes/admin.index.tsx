@@ -15,7 +15,7 @@ export const Route = createFileRoute("/admin/")({ head: () => meta("Admin Overvi
 const ranges = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12 } as const;
 type R = keyof typeof ranges;
 const MONTHS = ["Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"];
-function Pills({ v, set, opts }: { v: R; set: (r: R) => void; opts: R[] }) { return <div className="flex gap-1">{opts.map(o => <button key={o} onClick={() => set(o)} className={`rounded-full px-3 py-1 text-xs font-semibold ${v === o ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{o}</button>)}</div>; }
+function Pills({ v, set, opts }: { v: R; set: (r: R) => void; opts: R[] }) { return <div className="flex flex-wrap gap-1">{opts.map(o => <button key={o} onClick={() => set(o)} className={`rounded-full px-3 py-1 text-xs font-semibold ${v === o ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{o}</button>)}</div>; }
 
 function Overview() {
   const d = useDemo(); const L = useLookups(); const qc = useQueryClient();
@@ -59,9 +59,9 @@ function Overview() {
   };
 
   return <>
-    <div className="relative overflow-hidden rounded-2xl bg-banner-gradient p-6 text-primary-foreground shadow-soft">
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-2xl font-extrabold md:text-3xl">Good Morning, Admin 👋</h2><p className="mt-1 text-primary-foreground/90">{real ? "Live MySQL users, MXPay deposits, payouts, investments and activity logs." : "Here's what's happening with your Fruitgo platform today."}</p></div>
-        <div className="flex items-center gap-3 md:mr-40"><CalendarDays className="h-8 w-8" /><div><p className="font-bold">{new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p><p className="text-sm text-primary-foreground/80">{new Date().toLocaleDateString("en-IN", { weekday: "long" })}</p></div></div></div>
+    <div className="relative overflow-hidden rounded-2xl bg-banner-gradient p-4 text-primary-foreground shadow-soft sm:p-6">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 sm:gap-4"><div className="min-w-0"><h2 className="text-xl font-extrabold sm:text-2xl md:text-3xl">Good Morning, Admin 👋</h2><p className="mt-1 text-sm text-primary-foreground/90 sm:text-base">{real ? "Live MySQL users, MXPay deposits, payouts, investments and activity logs." : "Here's what's happening with your Fruitgo platform today."}</p></div>
+        <div className="flex items-center gap-3 md:mr-40"><CalendarDays className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" /><div><p className="font-bold">{new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p><p className="text-xs text-primary-foreground/80 sm:text-sm">{new Date().toLocaleDateString("en-IN", { weekday: "long" })}</p></div></div></div>
       <img src={growth.url} alt="" className="absolute -bottom-4 right-2 hidden h-36 md:block" />
     </div>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -72,10 +72,10 @@ function Overview() {
     </div>
     <div className="grid gap-4 xl:grid-cols-3">
       <Section title="Platform Revenue" icon={BarChart3} action={<Pills v={rr} set={setRr} opts={["1M", "3M", "6M", "1Y"]} />}>
-        <div className="h-60">{revenue.length ? <ResponsiveContainer><AreaChart data={revenue}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="m" fontSize={12} tickLine={false} axisLine={false} /><YAxis fontSize={12} tickLine={false} axisLine={false} tickFormatter={v => real ? `₹${v}` : `${v / 100000}L`} /><Tooltip formatter={(v: number) => [money(v) + (real ? "" : " (sample)"), "Revenue"]} /><Area dataKey="v" type="monotone" stroke="var(--primary)" strokeWidth={3} fill="var(--primary)" fillOpacity={0.12} dot={{ r: 4, fill: "var(--primary)" }} /></AreaChart></ResponsiveContainer> : <p className="pt-20 text-center text-sm text-muted-foreground">No confirmed deposits yet.</p>}</div>
+        <div className="h-56 min-w-0 sm:h-60">{revenue.length ? <ResponsiveContainer><AreaChart data={revenue}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="m" fontSize={12} tickLine={false} axisLine={false} /><YAxis fontSize={12} tickLine={false} axisLine={false} tickFormatter={v => real ? `₹${v}` : `${v / 100000}L`} /><Tooltip formatter={(v: number) => [money(v) + (real ? "" : " (sample)"), "Revenue"]} /><Area dataKey="v" type="monotone" stroke="var(--primary)" strokeWidth={3} fill="var(--primary)" fillOpacity={0.12} dot={{ r: 4, fill: "var(--primary)" }} /></AreaChart></ResponsiveContainer> : <p className="pt-20 text-center text-sm text-muted-foreground">No confirmed deposits yet.</p>}</div>
       </Section>
       <Section title="User Growth" icon={Users} action={<Pills v={ug} set={setUg} opts={["1M", "3M", "6M"]} />}>
-        <div className="h-60">{users.length ? <ResponsiveContainer><BarChart data={users}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="m" fontSize={12} tickLine={false} axisLine={false} /><YAxis fontSize={12} tickLine={false} axisLine={false} /><Tooltip /><Bar dataKey="v" name={real ? "Users" : "Users (sample)"} fill="var(--primary)" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer> : <p className="pt-20 text-center text-sm text-muted-foreground">No user signups yet.</p>}</div>
+        <div className="h-56 min-w-0 sm:h-60">{users.length ? <ResponsiveContainer><BarChart data={users}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="m" fontSize={12} tickLine={false} axisLine={false} /><YAxis fontSize={12} tickLine={false} axisLine={false} /><Tooltip /><Bar dataKey="v" name={real ? "Users" : "Users (sample)"} fill="var(--primary)" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer> : <p className="pt-20 text-center text-sm text-muted-foreground">No user signups yet.</p>}</div>
       </Section>
       <Section title="Recent Activity" icon={Activity} action={<Link to={real ? "/admin/settings" : "/admin/transactions"} className="text-sm font-semibold text-primary">View All →</Link>}>
         {real && ov.data ? (ov.data.recentLogs.length ? <ul className="space-y-3">{ov.data.recentLogs.slice(0, 5).map(l => <li key={l.id} className="flex items-center gap-3"><Avatar name={l.admin} /><div className="min-w-0 flex-1"><p className="truncate text-sm"><b>{l.admin}</b> · {l.action}</p><p className="text-xs text-muted-foreground">{l.targetId ?? l.targetType ?? "system"} · {fmtDate(l.date, true)}</p></div></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">No admin activity recorded yet.</p>)
@@ -88,7 +88,7 @@ function Overview() {
       </Section>
       <Section title="Pending Approvals" icon={Clock} action={<Link to={real ? "/admin/withdrawals" : "/admin/deposits"} className="text-sm font-semibold text-primary">View All →</Link>}>
         {pending.length ? <ul className="space-y-4">{pending.map(r => <li key={r.id} className="flex items-center gap-3"><Avatar name={r.userName} /><div className="min-w-0 flex-1"><p className="text-sm font-bold capitalize">{r.kind}</p><p className="truncate text-xs text-muted-foreground">{r.userName} · {money(r.amount)} · {fmtDate(r.date, true)}</p></div>
-          <div className="flex flex-col gap-1"><Button size="sm" className="h-7 rounded-full" disabled={busyId === r.id} onClick={() => void decideWithdrawal(r.id, "approve")}>Approve</Button><Button size="sm" variant="outline" className="h-7 rounded-full border-destructive text-destructive" disabled={busyId === r.id} onClick={() => void decideWithdrawal(r.id, "reject")}>Reject</Button></div></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{real ? "All caught up — no pending withdrawals." : "All caught up — no pending demo requests."}</p>}
+          <div className="flex shrink-0 flex-col gap-1"><Button size="sm" className="h-7 rounded-full" disabled={busyId === r.id} onClick={() => void decideWithdrawal(r.id, "approve")}>Approve</Button><Button size="sm" variant="outline" className="h-7 rounded-full border-destructive text-destructive" disabled={busyId === r.id} onClick={() => void decideWithdrawal(r.id, "reject")}>Reject</Button></div></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{real ? "All caught up — no pending withdrawals." : "All caught up — no pending demo requests."}</p>}
       </Section>
     </div>
   </>;

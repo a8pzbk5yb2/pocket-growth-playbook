@@ -34,7 +34,7 @@ function MissingCommissions() {
     {real && q.isLoading && <p role="status">Loading…</p>}
     {q.isError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{errMessage(q.error)} <Button variant="outline" size="sm" onClick={() => void q.refetch()}>Retry</Button></p>}
     <div className="grid gap-3 sm:grid-cols-2"><StatCard icon={Users} label="Users with missing commission" value={q.data?.users.length ?? 0} /><StatCard icon={WalletCards} label="Total missing" value={money(q.data?.total ?? 0)} /></div>
-    <section className="space-y-3">
+    <section className="min-w-0 space-y-3">
       <Toolbar><SearchBox value={search} onChange={setSearch} placeholder="Search name, ID or mobile" /></Toolbar>
       <Table empty={!users.length} head={["User (receives)", "Level B", "Level C", "Level D", "From members", "Missing", ""]}>{users.map(u => <tr key={u.id}>
         <td className="px-3 py-3"><p className="font-semibold">{u.name}</p><p className="text-xs text-muted-foreground">{u.id} · {u.mobile}</p></td>

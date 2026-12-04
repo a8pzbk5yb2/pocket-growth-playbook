@@ -108,8 +108,8 @@ export function ImgbbImageUploader({ value, onChange }: { value: string; onChang
 
   const activeUrl = uploaded?.url || value.trim();
 
-  return <div className="space-y-2.5 rounded-xl border bg-muted/20 p-3">
-    <div className="flex items-center justify-between">
+  return <div className="min-w-0 space-y-2.5 rounded-xl border bg-muted/20 p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <Label className="text-sm font-semibold">Product Image (ImgBB, max 32 MB)</Label>
       {activeUrl && <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs text-destructive" onClick={() => { onChange(""); setUploaded(null); setSelectedFile(null); setError(null); }}><Trash2 className="mr-1 h-3.5 w-3.5" />Remove</Button>}
     </div>
@@ -170,8 +170,8 @@ export function ImgbbImageUploader({ value, onChange }: { value: string; onChang
           </div>
         </div>
         {!activeUrl.startsWith("data:") && (
-          <div className="flex items-center gap-1.5">
-            <Input value={activeUrl} readOnly aria-label="Direct image URL" className="h-8 bg-muted/40 font-mono text-[11px]" />
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Input value={activeUrl} readOnly aria-label="Direct image URL" className="h-8 min-w-0 flex-1 bg-muted/40 font-mono text-[11px]" />
             <Button type="button" size="sm" variant="outline" className="h-8 shrink-0" onClick={() => void copyUrl(activeUrl)}>
               {copied ? <><Check className="mr-1 h-3.5 w-3.5 text-success" />Copied</> : <><Copy className="mr-1 h-3.5 w-3.5" />Copy URL</>}
             </Button>

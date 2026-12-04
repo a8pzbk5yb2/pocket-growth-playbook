@@ -310,7 +310,7 @@ export function SettingsPage() {
     </div>
     {real && <Section title="Admin Activity Log" icon={History}>
       <Table empty={!logsQ.data?.items.length} head={["Date","Admin","Action","Target","IP"]}>{(logsQ.data?.items ?? []).map(l => <tr key={l.id}><td className="px-3 py-2 whitespace-nowrap">{fmtDate(l.date, true)}</td><td className="px-3 font-medium">{l.admin}</td><td className="px-3 font-mono text-xs">{l.action}</td><td className="px-3 text-xs text-muted-foreground">{l.targetType ? `${l.targetType}${l.targetId ? ` #${l.targetId}` : ""}` : "—"}</td><td className="px-3 text-xs text-muted-foreground">{l.ip}</td></tr>)}</Table>
-      {logsQ.data && <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground"><span>Total {logsQ.data.total} events</span><div className="flex items-center gap-1"><Button variant="outline" size="icon" className="h-8 w-8" disabled={logPage <= 1} onClick={() => setLogPage(p => p - 1)} aria-label="Previous"><ChevronLeft /></Button><span className="px-2">{logPage} / {logTotalPages}</span><Button variant="outline" size="icon" className="h-8 w-8" disabled={logPage >= logTotalPages} onClick={() => setLogPage(p => p + 1)} aria-label="Next"><ChevronRight /></Button></div></div>}
+      {logsQ.data && <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>Total {logsQ.data.total} events</span><div className="flex items-center gap-1"><Button variant="outline" size="icon" className="h-8 w-8" disabled={logPage <= 1} onClick={() => setLogPage(p => p - 1)} aria-label="Previous"><ChevronLeft /></Button><span className="px-2">{logPage} / {logTotalPages}</span><Button variant="outline" size="icon" className="h-8 w-8" disabled={logPage >= logTotalPages} onClick={() => setLogPage(p => p + 1)} aria-label="Next"><ChevronRight /></Button></div></div>}
     </Section>}
   </>;
 }
@@ -381,8 +381,8 @@ function SecretField({
 }
 
 function Card({ title, icon: Icon, art, action, children }: { title: string; icon: LucideIcon; art: ReactNode; action?: ReactNode; children: ReactNode }) {
-  return <section className="panel-card overflow-hidden p-0">
-    <div className="flex items-center justify-between gap-2 bg-forest-gradient px-4 py-3 text-primary-foreground"><h2 className="flex min-w-0 items-center gap-2.5 truncate text-lg font-bold"><Icon className="h-6 w-6 shrink-0" strokeWidth={2.4} />{title}</h2>{action}</div>
+  return <section className="panel-card min-w-0 overflow-hidden p-0">
+    <div className="flex flex-wrap items-center justify-between gap-2 bg-forest-gradient px-4 py-3 text-primary-foreground"><h2 className="flex min-w-0 items-center gap-2 text-base font-bold sm:gap-2.5 sm:text-lg"><Icon className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" strokeWidth={2.4} /><span className="truncate">{title}</span></h2>{action}</div>
     <div className="grid gap-4 p-4 sm:grid-cols-[150px_minmax(0,1fr)]"><div className="hidden place-items-center rounded-2xl bg-primary/5 sm:grid">{art}</div><div className="min-w-0">{children}</div></div>
   </section>;
 }

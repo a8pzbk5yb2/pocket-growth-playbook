@@ -42,7 +42,7 @@ function Plans() {
 
   const blank: DemoPlan = { id: "", name: "", icon: "zap", imageUrl: "", price: 100, daily: 10, duration: 30, validity: "30 days", description: "", status: "active" };
   return <>
-    <div className="flex flex-wrap items-center gap-2"><SearchBox value={q} onChange={setQ} placeholder="Search plans" /><FilterSelect label="Status" value={st} onChange={setSt} options={["active","inactive"]} /><Button className="ml-auto h-10 rounded-xl" onClick={() => setEdit(real ? blank : { ...blank, id: d.newPlanId() })}><Plus />Add New Plan</Button></div>
+    <div className="flex flex-wrap items-center gap-2"><SearchBox value={q} onChange={setQ} placeholder="Search plans" /><FilterSelect label="Status" value={st} onChange={setSt} options={["active","inactive"]} /><Button className="ml-auto h-10 shrink-0 rounded-xl" onClick={() => setEdit(real ? blank : { ...blank, id: d.newPlanId() })}><Plus />Add New Plan</Button></div>
     {real && apiQ.isLoading && <p className="panel-card p-8 text-center text-sm text-muted-foreground">Loading plans…</p>}
     {real && apiQ.isError && <p className="panel-card p-8 text-center text-sm text-destructive">{errMessage(apiQ.error, "Failed to load plans.")}</p>}
     {(!real || (!apiQ.isLoading && !apiQ.isError)) && <>
@@ -75,12 +75,12 @@ function PlanForm({ plan, existingIds, real, close }: { plan: DemoPlan; existing
   };
   const num = (k: "price" | "daily" | "duration") => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: Number(e.target.value) });
   return <Dialog open onOpenChange={o => !o && close()}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg"><DialogHeader><DialogTitle>{isEdit ? "Edit Plan" : "Add New Plan"}</DialogTitle></DialogHeader>
-    <div className="grid grid-cols-2 gap-3"><div className="col-span-2"><Label>Plan Name</Label><Input value={f.name} maxLength={60} onChange={e => setF({ ...f, name: e.target.value })} /></div>
-      <div className="col-span-2"><ImgbbImageUploader value={f.imageUrl ?? ""} onChange={imageUrl => setF(prev => ({ ...prev, imageUrl }))} /></div>
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><div className="sm:col-span-2"><Label>Plan Name</Label><Input value={f.name} maxLength={60} onChange={e => setF({ ...f, name: e.target.value })} /></div>
+      <div className="sm:col-span-2"><ImgbbImageUploader value={f.imageUrl ?? ""} onChange={imageUrl => setF(prev => ({ ...prev, imageUrl }))} /></div>
       <div><Label>Plan Icon</Label><select className="h-10 w-full rounded-md border bg-card px-3" value={f.icon} onChange={e => setF({ ...f, icon: e.target.value as DemoPlan["icon"] })}><option value="zap">Bolt</option><option value="star">Star</option><option value="crown">Crown</option><option value="gem">Diamond</option></select></div>
       <div><Label>Status</Label><select className="h-10 w-full rounded-md border bg-card px-3" value={f.status} onChange={e => setF({ ...f, status: e.target.value as DemoPlan["status"] })}><option value="active">active</option><option value="inactive">inactive</option></select></div>
       <div><Label>Reference Price (₹)</Label><Input type="number" value={f.price} onChange={num("price")} /></div><div><Label>Illustrative ₹/day</Label><Input type="number" value={f.daily} onChange={num("daily")} /></div>
       <div><Label>Duration (days)</Label><Input type="number" value={f.duration} onChange={num("duration")} /></div><div><Label>Validity</Label><Input value={`${f.duration} days`} readOnly className="bg-muted" /></div>
-      <div className="col-span-2"><Label>Description</Label><Textarea value={f.description} maxLength={255} onChange={e => setF({ ...f, description: e.target.value })} /></div></div>
+      <div className="sm:col-span-2"><Label>Description</Label><Textarea value={f.description} maxLength={255} onChange={e => setF({ ...f, description: e.target.value })} /></div></div>
     <DialogFooter><Button variant="outline" onClick={close}>Cancel</Button><Button disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save Plan"}</Button></DialogFooter></DialogContent></Dialog>;
 }

@@ -22,7 +22,6 @@ function Overview() {
   const real = apiConfigured();
   const ov = useQuery({ queryKey: ["admin-overview"], queryFn: () => api.get<ApiAdminOverview>("/admin/overview"), enabled: real, staleTime: 30_000 });
   const [rr, setRr] = useState<R>("6M"); const [ug, setUg] = useState<R>("6M");
-  const [busyId, setBusyId] = useState<string | null>(null);
 
   const demoDeposits = d.requests.filter(r => r.kind === "deposit" && r.status === "approved").reduce((a, r) => a + r.amount, 0) + 2470000;
   const demoWithdrawals = d.requests.filter(r => r.kind === "withdrawal" && r.status === "approved").reduce((a, r) => a + r.amount, 0) + 835000;
@@ -47,16 +46,6 @@ function Overview() {
     ? (ov.data?.pendingRequests ?? []).map(r => ({ id: r.id, kind: "Withdrawal Request", userName: r.userName, amount: r.amount, date: r.date }))
     : d.requests.filter(r => r.status === "pending").slice(0, 3).map(r => ({ id: r.id, kind: `${r.kind} Request`, userName: L.user(r.userId)?.name ?? "?", amount: r.amount, date: r.date }));
 
-  const decideWithdrawal = async (id: string, action: "approve" | "reject") => {
-    if (!real) { d.decide(id, action === "approve" ? "approved" : "rejected"); toast.success(`${id} ${action}d (demo status only)`); return; }
-    setBusyId(id);
-    try {
-      await api.post(`/admin/withdrawals/${id}/${action}`, action === "reject" ? { note: "Rejected by admin" } : {});
-      invalidateAdminMoneyQueries(qc);
-      toast.success(action === "approve" ? `${id} payout initiated via MXPay` : `${id} rejected & refunded`);
-    } catch (er) { toast.error(errMessage(er)); }
-    finally { setBusyId(null); }
-  };
 
   return <>
     <div className="relative overflow-hidden rounded-2xl bg-banner-gradient p-4 text-primary-foreground shadow-soft sm:p-6">
@@ -64,6 +53,7 @@ function Overview() {
         <div className="flex items-center gap-3 md:mr-40"><CalendarDays className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" /><div><p className="font-bold">{new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p><p className="text-xs text-primary-foreground/80 sm:text-sm">{new Date().toLocaleDateString("en-IN", { weekday: "long" })}</p></div></div></div>
       <img src={growth.url} alt="" className="absolute -bottom-4 right-2 hidden h-36 md:block" />
     </div>
+    {real && ov.data?.withdrawalStatistics && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><StatCard icon={Clock} label="Pending Withdrawal Approval" value={ov.data.withdrawalStatistics.counts.PENDING_ADMIN_APPROVAL ?? 0}/><StatCard icon={WalletCards} label="Processing Bank Payouts" value={ov.data.withdrawalStatistics.counts.PROCESSING ?? 0}/><StatCard icon={Wallet} label="Withdrawal Fees Earned" value={money(ov.data.withdrawalStatistics.totals.feesEarned)}/><StatCard icon={ArrowUpRight} label="Withdrawal Refunds" value={money(ov.data.withdrawalStatistics.totals.amountRefunded)}/></div>}
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard icon={Users} label="Total Users" value={totalUsers.toLocaleString("en-IN")} spark={[3, 4, 3, 5, 6, 5, 8]} />
       <StatCard icon={Wallet} label="Total Deposits" value={<>{money(deposits)}<Demo /></>} {...(real ? {} : { trend: "+8.4%" })} spark={[4, 3, 5, 4, 6, 7, 7]} />
@@ -88,7 +78,7 @@ function Overview() {
       </Section>
       <Section title="Pending Approvals" icon={Clock} action={<Link to={real ? "/admin/withdrawals" : "/admin/deposits"} className="text-sm font-semibold text-primary">View All →</Link>}>
         {pending.length ? <ul className="space-y-4">{pending.map(r => <li key={r.id} className="flex items-center gap-3"><Avatar name={r.userName} /><div className="min-w-0 flex-1"><p className="text-sm font-bold capitalize">{r.kind}</p><p className="truncate text-xs text-muted-foreground">{r.userName} · {money(r.amount)} · {fmtDate(r.date, true)}</p></div>
-          <div className="flex shrink-0 flex-col gap-1"><Button size="sm" className="h-7 rounded-full" disabled={busyId === r.id} onClick={() => void decideWithdrawal(r.id, "approve")}>Approve</Button><Button size="sm" variant="outline" className="h-7 rounded-full border-destructive text-destructive" disabled={busyId === r.id} onClick={() => void decideWithdrawal(r.id, "reject")}>Reject</Button></div></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{real ? "All caught up — no pending withdrawals." : "All caught up — no pending demo requests."}</p>}
+          <Button asChild size="sm" className="h-8 shrink-0 rounded-full"><Link to="/admin/withdrawals">Review</Link></Button></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">{real ? "All caught up — no pending withdrawals." : "All caught up — no pending demo requests."}</p>}
       </Section>
     </div>
   </>;

@@ -27,6 +27,7 @@ import { Route as TeamRouteImport } from './routes/team'
 import { Route as TeamLevelsRouteImport } from './routes/team-levels'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as WithdrawRouteImport } from './routes/withdraw'
+import { Route as WithdrawalHistoryRouteImport } from './routes/withdrawal-history'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminCommissionRecoveryRouteImport } from './routes/admin.commission-recovery'
 import { Route as AdminDepositsRouteImport } from './routes/admin.deposits'
@@ -132,6 +133,11 @@ const WithdrawRoute = WithdrawRouteImport.update({
   path: '/withdraw',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WithdrawalHistoryRoute = WithdrawalHistoryRouteImport.update({
+  id: '/withdrawal-history',
+  path: '/withdrawal-history',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -222,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
+  '/withdrawal-history': typeof WithdrawalHistoryRoute
   '/admin/commission-recovery': typeof AdminCommissionRecoveryRoute
   '/admin/deposits': typeof AdminDepositsRoute
   '/admin/gift-codes': typeof AdminGiftCodesRoute
@@ -255,6 +262,7 @@ export interface FileRoutesByTo {
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
+  '/withdrawal-history': typeof WithdrawalHistoryRoute
   '/admin/commission-recovery': typeof AdminCommissionRecoveryRoute
   '/admin/deposits': typeof AdminDepositsRoute
   '/admin/gift-codes': typeof AdminGiftCodesRoute
@@ -290,6 +298,7 @@ export interface FileRoutesById {
   '/team-levels': typeof TeamLevelsRoute
   '/wallet': typeof WalletRoute
   '/withdraw': typeof WithdrawRoute
+  '/withdrawal-history': typeof WithdrawalHistoryRoute
   '/admin/commission-recovery': typeof AdminCommissionRecoveryRoute
   '/admin/deposits': typeof AdminDepositsRoute
   '/admin/gift-codes': typeof AdminGiftCodesRoute
@@ -326,6 +335,7 @@ export interface FileRouteTypes {
     | '/team-levels'
     | '/wallet'
     | '/withdraw'
+    | '/withdrawal-history'
     | '/admin/commission-recovery'
     | '/admin/deposits'
     | '/admin/gift-codes'
@@ -359,6 +369,7 @@ export interface FileRouteTypes {
     | '/team-levels'
     | '/wallet'
     | '/withdraw'
+    | '/withdrawal-history'
     | '/admin/commission-recovery'
     | '/admin/deposits'
     | '/admin/gift-codes'
@@ -393,6 +404,7 @@ export interface FileRouteTypes {
     | '/team-levels'
     | '/wallet'
     | '/withdraw'
+    | '/withdrawal-history'
     | '/admin/commission-recovery'
     | '/admin/deposits'
     | '/admin/gift-codes'
@@ -428,6 +440,7 @@ export interface RootRouteChildren {
   TeamLevelsRoute: typeof TeamLevelsRoute
   WalletRoute: typeof WalletRoute
   WithdrawRoute: typeof WithdrawRoute
+  WithdrawalHistoryRoute: typeof WithdrawalHistoryRoute
   ApiPublicV1SplatRoute: typeof ApiPublicV1SplatRoute
 }
 
@@ -557,6 +570,13 @@ declare module '@tanstack/react-router' {
       path: '/withdraw'
       fullPath: '/withdraw'
       preLoaderRoute: typeof WithdrawRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/withdrawal-history': {
+      id: '/withdrawal-history'
+      path: '/withdrawal-history'
+      fullPath: '/withdrawal-history'
+      preLoaderRoute: typeof WithdrawalHistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -713,6 +733,7 @@ const rootRouteChildren: RootRouteChildren = {
   TeamLevelsRoute: TeamLevelsRoute,
   WalletRoute: WalletRoute,
   WithdrawRoute: WithdrawRoute,
+  WithdrawalHistoryRoute: WithdrawalHistoryRoute,
   ApiPublicV1SplatRoute: ApiPublicV1SplatRoute,
 }
 export const routeTree = rootRouteImport

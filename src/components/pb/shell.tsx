@@ -18,7 +18,7 @@ function FruitgoMark() {
 }
 
 export function Logo({ className = "" }: { className?: string }) {
-  return <div className={`pb-logo ${className}`}><FruitgoMark /><span>Fruit<span className="text-lime">go</span></span></div>;
+  return <div className={`pb-logo ${className}`}><FruitgoMark /><span>Fruit<span className="text-lime">Go</span></span></div>;
 }
 
 const tabs = [
@@ -65,7 +65,7 @@ export function Pills<T extends string>({ items, value, onChange }: { items: rea
 }
 
 export const meta = (title: string, description: string) => ({ meta: [
-  { title: `${title} | Fruitgo` }, { name: "description", content: description },
-  { property: "og:title", content: `${title} | Fruitgo` }, { property: "og:description", content: description },
+  { title: `${title} | FruitGo` }, { name: "description", content: description },
+  { property: "og:title", content: `${title} | FruitGo` }, { property: "og:description", content: description },
   { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
 ] });

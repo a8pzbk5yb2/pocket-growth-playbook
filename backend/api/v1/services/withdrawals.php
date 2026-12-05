@@ -148,17 +148,45 @@ function withdrawal_gateway_ready(): array {
   return $cfg + ['payout_api_key'=>$key,'payout_callback_secret'=>$callbackSecret];
 }
 
+/** Returns the first valid public IPv4/IPv6 candidate for gateway IP whitelist diagnostics. */
+function withdrawal_first_public_ip(array $candidates): ?string {
+  foreach ($candidates as $c) {
+    if (!is_string($c)) continue;
+    $t = trim($c);
+    if ($t !== '' && filter_var($t, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false) {
+      return $t;
+    }
+  }
+  return null;
+}
+
 /** Sends once, with no retries. Even invalid JSON or HTTP errors remain uncertain. */
 function withdrawal_gateway_request(array $params, string $path = '/api/payout'): array {
   $cfg = withdrawal_gateway_ready();
   if (!preg_match('#^/api/[A-Za-z0-9/_-]+$#',$path)) fail(503,'invalid_gateway_path','Invalid MXPay status API path');
+  $forceIpv4 = ($cfg['payout_force_ipv4'] ?? true) !== false;
+  $opts = [
+    CURLOPT_POST=>true,
+    CURLOPT_POSTFIELDS=>http_build_query(['api_key'=>$cfg['payout_api_key']]+$params),
+    CURLOPT_RETURNTRANSFER=>true,
+    CURLOPT_TIMEOUT=>30,
+    CURLOPT_CONNECTTIMEOUT=>10,
+    CURLOPT_FOLLOWLOCATION=>false,
+    CURLOPT_HTTPHEADER=>['Content-Type: application/x-www-form-urlencoded','Accept: application/json'],
+  ];
+  if ($forceIpv4 && defined('CURL_IPRESOLVE_V4')) {
+    $opts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
+  }
   $ch = curl_init('https://mxpay.one'.$path);
-  curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>http_build_query(['api_key'=>$cfg['payout_api_key']]+$params),CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>30,CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_HTTPHEADER=>['Content-Type: application/x-www-form-urlencoded','Accept: application/json']]);
+  curl_setopt_array($ch, $opts);
   $raw = curl_exec($ch);
   $errno = curl_errno($ch);
   $http = (int)curl_getinfo($ch,CURLINFO_HTTP_CODE);
+  $curlLocalIp = defined('CURLINFO_LOCAL_IP') ? (string)curl_getinfo($ch, CURLINFO_LOCAL_IP) : '';
   curl_close($ch);
-  return ['raw'=>is_string($raw)?$raw:'','json'=>is_string($raw)?json_decode($raw,true):null,'http'=>$http,'error'=>$errno ? 'transport_error_'.$errno : null];
+  $hostIp = ($host = php_uname('n')) !== '' ? @gethostbyname($host) : '';
+  $publicIp = withdrawal_first_public_ip([$curlLocalIp, $_SERVER['SERVER_ADDR'] ?? null, is_string($hostIp) ? $hostIp : null]);
+  return ['raw'=>is_string($raw)?$raw:'','json'=>is_string($raw)?json_decode($raw,true):null,'http'=>$http,'local_ip'=>$publicIp ?? trim($curlLocalIp),'error'=>$errno ? 'transport_error_'.$errno : null];
 }
 
 /** Formats a concise, secret-redacted MXPay failure reason without losing fail-closed locks. */
@@ -166,6 +194,7 @@ function withdrawal_gateway_error_message(array $result): string {
   $http = (int)($result['http'] ?? 0);
   $err = is_string($result['error'] ?? null) ? trim($result['error']) : '';
   $json = is_array($result['json'] ?? null) ? $result['json'] : [];
+  $ip = withdrawal_first_public_ip([$json['ip'] ?? null, $json['client_ip'] ?? null, $json['server_ip'] ?? null, $result['local_ip'] ?? null]);
   $rawMsg = null;
   foreach (['message', 'error', 'msg'] as $k) {
     if (isset($json[$k]) && is_string($json[$k]) && trim($json[$k]) !== '') {
@@ -173,15 +202,20 @@ function withdrawal_gateway_error_message(array $result): string {
       break;
     }
   }
+  $ipLabel = $ip !== null ? "Server IP: $ip" : null;
   if ($rawMsg !== null) {
     $clean = trim((string)preg_replace('/\s+/', ' ', $rawMsg));
     $clean = (string)preg_replace(['/\b[A-F0-9]{8}(?:-[A-F0-9]{8}){3,}\b/i', '/\b[a-f0-9]{32,}\b/i'], '***', $clean);
-    $detail = substr($clean, 0, 140);
-    return 'MXPay error: ' . $detail . ($http > 0 ? " (HTTP $http)" : '') . '. Funds remain locked; verify status before any action.';
+    $meta = array_values(array_filter([$http > 0 ? "HTTP $http" : null, $ipLabel]));
+    $tail = ($meta ? ' (' . implode(', ', $meta) . ')' : '') . '. Funds remain locked; verify status before any action.';
+    $maxDetail = max(40, 255 - 13 - strlen($tail));
+    return 'MXPay error: ' . substr($clean, 0, $maxDetail) . $tail;
   }
-  if ($err !== '') return "MXPay connection failed ($err). Funds remain locked; verify status before any action.";
-  if ($http >= 400 || $http === 0) return "MXPay returned HTTP $http with an unreadable response. Funds remain locked; verify status before any action.";
-  return "MXPay returned an unconfirmed response (HTTP $http). Funds remain locked; verify status before any action.";
+  $ipSuffix = $ipLabel !== null ? ", $ipLabel" : '';
+  $ipParen = $ipLabel !== null ? " ($ipLabel)" : '';
+  if ($err !== '') return substr("MXPay connection failed ($err$ipSuffix). Funds remain locked; verify status before any action.", 0, 255);
+  if ($http >= 400 || $http === 0) return substr("MXPay returned HTTP $http with an unreadable response$ipParen. Funds remain locked; verify status before any action.", 0, 255);
+  return substr("MXPay returned an unconfirmed response (HTTP $http$ipSuffix). Funds remain locked; verify status before any action.", 0, 255);
 }
 
 function withdrawal_approve(string $order, array $admin): array {
@@ -189,7 +223,12 @@ function withdrawal_approve(string $order, array $admin): array {
   $w = tx(function(PDO $p) use($order,$admin) {
     $w = withdrawal_row($p,$order,true);
     if ($w['status'] !== 'PENDING_ADMIN_APPROVAL') fail(409,'invalid_state','This request was already reviewed; never resend a payout');
-    $p->prepare('INSERT INTO withdrawal_payout_attempts (withdrawal_id) VALUES (?)')->execute([(int)$w['id']]);
+    try {
+      $p->prepare('INSERT INTO withdrawal_payout_attempts (withdrawal_id) VALUES (?)')->execute([(int)$w['id']]);
+    } catch (PDOException $e) {
+      if ((string)$e->getCode() === '23000') fail(409,'payout_attempt_exists','A payout attempt has already been recorded for this withdrawal; never resend the same request.');
+      throw $e;
+    }
     $p->prepare("UPDATE withdrawals SET status='APPROVED',reviewed_by_admin_id=?,reviewed_at=UTC_TIMESTAMP(),payout_started_at=UTC_TIMESTAMP() WHERE id=?")->execute([(int)$admin['id'],(int)$w['id']]);
     withdrawal_event($p,$w,'approved','APPROVED','Admin approved bank payout',(int)$admin['id']);
     admin_log($admin,'withdrawal_approved','withdrawal',$order,['requestedPaise'=>(int)$w['amount_paise'],'netPaise'=>(int)$w['net_paise']]);

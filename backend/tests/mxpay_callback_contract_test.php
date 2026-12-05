@@ -99,10 +99,27 @@ $passed++;
 $errJson = withdrawal_gateway_error_message([
   'http' => 400,
   'error' => null,
+  'local_ip' => '145.79.210.92',
   'json' => ['status' => false, 'message' => 'Insufficient balance for key 7EB404D1-4F46BE59-2B1D904B-CCBA28FD-523DCDEC-6C2ED502'],
 ]);
-check(str_contains($errJson, 'Insufficient balance') && str_contains($errJson, 'HTTP 400'), 'Surfaces MXPay error message and HTTP code');
+check(str_contains($errJson, 'Insufficient balance') && str_contains($errJson, 'HTTP 400') && str_contains($errJson, 'Server IP: 145.79.210.92'), 'Surfaces MXPay error message, HTTP code, and public Server IP');
 check(!str_contains($errJson, '7EB404D1'), 'Redacts dash-separated API keys in error messages');
+
+$errLongIp = withdrawal_gateway_error_message([
+  'http' => 200,
+  'error' => null,
+  'local_ip' => '2a02:4780:11:2054:0:18c7:cdc1:10',
+  'json' => ['status' => false, 'message' => str_repeat('Illegal IP address detail ', 8)],
+]);
+check(strlen($errLongIp) <= 255 && str_contains($errLongIp, 'Server IP: 2a02:4780:11:2054:0:18c7:cdc1:10'), 'Keeps long error + IPv6 Server IP within 255 chars');
+
+$errPrivIp = withdrawal_gateway_error_message([
+  'http' => 200,
+  'error' => null,
+  'local_ip' => '10.0.0.5',
+  'json' => ['status' => false, 'message' => 'Illegal IP address', 'ip' => '145.79.210.92'],
+]);
+check(str_contains($errPrivIp, 'Server IP: 145.79.210.92') && !str_contains($errPrivIp, '10.0.0.5'), 'Prefers public gateway/resolved IP over private NAT IP');
 
 $errTransport = withdrawal_gateway_error_message(['http' => 0, 'error' => 'transport_error_28', 'json' => null]);
 check(str_contains($errTransport, 'transport_error_28'), 'Surfaces transport error details');

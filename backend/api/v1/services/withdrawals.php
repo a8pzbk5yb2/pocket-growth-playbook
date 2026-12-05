@@ -161,6 +161,29 @@ function withdrawal_gateway_request(array $params, string $path = '/api/payout')
   return ['raw'=>is_string($raw)?$raw:'','json'=>is_string($raw)?json_decode($raw,true):null,'http'=>$http,'error'=>$errno ? 'transport_error_'.$errno : null];
 }
 
+/** Formats a concise, secret-redacted MXPay failure reason without losing fail-closed locks. */
+function withdrawal_gateway_error_message(array $result): string {
+  $http = (int)($result['http'] ?? 0);
+  $err = is_string($result['error'] ?? null) ? trim($result['error']) : '';
+  $json = is_array($result['json'] ?? null) ? $result['json'] : [];
+  $rawMsg = null;
+  foreach (['message', 'error', 'msg'] as $k) {
+    if (isset($json[$k]) && is_string($json[$k]) && trim($json[$k]) !== '') {
+      $rawMsg = $json[$k];
+      break;
+    }
+  }
+  if ($rawMsg !== null) {
+    $clean = trim((string)preg_replace('/\s+/', ' ', $rawMsg));
+    $clean = (string)preg_replace(['/\b[A-F0-9]{8}(?:-[A-F0-9]{8}){3,}\b/i', '/\b[a-f0-9]{32,}\b/i'], '***', $clean);
+    $detail = substr($clean, 0, 140);
+    return 'MXPay error: ' . $detail . ($http > 0 ? " (HTTP $http)" : '') . '. Funds remain locked; verify status before any action.';
+  }
+  if ($err !== '') return "MXPay connection failed ($err). Funds remain locked; verify status before any action.";
+  if ($http >= 400 || $http === 0) return "MXPay returned HTTP $http with an unreadable response. Funds remain locked; verify status before any action.";
+  return "MXPay returned an unconfirmed response (HTTP $http). Funds remain locked; verify status before any action.";
+}
+
 function withdrawal_approve(string $order, array $admin): array {
   $cfg = withdrawal_gateway_ready(); // Validate before changing state or locking funds further.
   $w = tx(function(PDO $p) use($order,$admin) {
@@ -187,7 +210,7 @@ function withdrawal_approve(string $order, array $admin): array {
     if ($cur['status']!=='APPROVED') return; // A callback may have arrived during the HTTP call.
     $accepted = !$result['error'] && $result['http']>=200 && $result['http']<300 && is_array($result['json']) && ($result['json']['status'] ?? null)===true && ($result['json']['order_id'] ?? '')===$order;
     $status = $accepted?'PROCESSING':'API_UNKNOWN';
-    $message = $accepted?'MXPay accepted payout; awaiting verified final confirmation':'Payout result is uncertain. Funds remain locked; verify status before any further action.';
+    $message = $accepted?'MXPay accepted payout; awaiting verified final confirmation':withdrawal_gateway_error_message($result);
     $p->prepare('UPDATE withdrawals SET status=?,gateway_message=? WHERE id=?')->execute([$status,$message,(int)$cur['id']]);
     withdrawal_event($p,$cur,'gateway_response',$status,$message,(int)$admin['id']);
     admin_log($admin,'withdrawal_gateway_response','withdrawal',$order,['status'=>$status,'http'=>$result['http']]);
@@ -262,12 +285,18 @@ function withdrawal_reconcile(string $order): array {
   $w = withdrawal_row(db(),$order);
   if (!in_array($w['status'],WITHDRAWAL_OPEN,true)) return $w;
   $result = withdrawal_gateway_request(['order_id'=>$order],$path);
-  tx(function(PDO $p) use($order,$result) {
+  $reconcileError = null;
+  tx(function(PDO $p) use($order,$result,&$reconcileError) {
     $cur = withdrawal_row($p,$order,true);
     if (!in_array($cur['status'],WITHDRAWAL_OPEN,true)) return;
     $p->prepare('UPDATE withdrawals SET last_checked_at=UTC_TIMESTAMP() WHERE id=?')->execute([(int)$cur['id']]);
-    if ($result['error'] || $result['http']<200 || $result['http']>=300 || !is_array($result['json'])) return;
+    if ($result['error'] || $result['http']<200 || $result['http']>=300 || !is_array($result['json'])) {
+      $reconcileError = withdrawal_gateway_error_message($result);
+      $p->prepare('UPDATE withdrawals SET gateway_message=? WHERE id=?')->execute([substr($reconcileError,0,255),(int)$cur['id']]);
+      return;
+    }
     withdrawal_apply_verified($p,$result['json']);
   });
+  if ($reconcileError !== null) fail(502,'gateway_error',$reconcileError);
   return withdrawal_row(db(),$order);
 }

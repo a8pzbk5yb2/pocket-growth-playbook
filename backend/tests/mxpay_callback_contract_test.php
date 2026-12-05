@@ -95,4 +95,20 @@ $_GET['token'] = 'isolated-callback-token';
 withdrawal_callback_auth('raw');
 $passed++;
 
+// 6. Sanitizes and surfaces MXPay initiation / HTTP errors without leaking keys
+$errJson = withdrawal_gateway_error_message([
+  'http' => 400,
+  'error' => null,
+  'json' => ['status' => false, 'message' => 'Insufficient balance for key 7EB404D1-4F46BE59-2B1D904B-CCBA28FD-523DCDEC-6C2ED502'],
+]);
+check(str_contains($errJson, 'Insufficient balance') && str_contains($errJson, 'HTTP 400'), 'Surfaces MXPay error message and HTTP code');
+check(!str_contains($errJson, '7EB404D1'), 'Redacts dash-separated API keys in error messages');
+
+$errTransport = withdrawal_gateway_error_message(['http' => 0, 'error' => 'transport_error_28', 'json' => null]);
+check(str_contains($errTransport, 'transport_error_28'), 'Surfaces transport error details');
+
+$errHttp = withdrawal_gateway_error_message(['http' => 502, 'error' => null, 'json' => null]);
+check(str_contains($errHttp, 'HTTP 502'), 'Surfaces HTTP code on unreadable gateway response');
+
 echo "ALL $passed MXPAY CALLBACK CONTRACT ASSERTIONS PASSED\n";
+

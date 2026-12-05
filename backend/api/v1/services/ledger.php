@@ -121,6 +121,37 @@ function record_wallet_tx(
   return $txRef;
 }
 
+/** Maps live withdrawal workflow states onto transaction display status (pending, processing, success, failed). */
+function tx_display_status(string $txStatus, ?string $withdrawalStatus = null): string {
+  if ($withdrawalStatus === null || $withdrawalStatus === '') return $txStatus;
+  return match ($withdrawalStatus) {
+    'PENDING_ADMIN_APPROVAL' => 'pending',
+    'APPROVED', 'PROCESSING', 'API_UNKNOWN' => 'processing',
+    'SUCCESS' => 'success',
+    'FAILED', 'REJECTED' => 'failed',
+    default => $txStatus,
+  };
+}
+
+/** Fetches user wallet transactions joined with live withdrawal workflow status. */
+function fetch_user_wallet_transactions(PDO $p, int $userId, int $limit = 100, string $type = 'all'): array {
+  $allowed = ['deposit', 'withdrawal', 'investment', 'earning', 'task', 'referral', 'refund', 'admin_adjust', 'joining_bonus', 'gift_code'];
+  $where = ['t.user_id = ?'];
+  $params = [$userId];
+  if (in_array($type, $allowed, true)) {
+    $where[] = 't.type = ?';
+    $params[] = $type;
+  }
+  $limit = max(1, min(500, $limit));
+  $sql = "SELECT t.*, w.status AS withdrawal_status
+    FROM wallet_transactions t
+    LEFT JOIN withdrawals w ON t.type = 'withdrawal' AND w.user_id = t.user_id AND w.order_id = t.ref_id
+    WHERE " . implode(' AND ', $where) . " ORDER BY t.id DESC LIMIT $limit";
+  $s = $p->prepare($sql);
+  $s->execute($params);
+  return $s->fetchAll();
+}
+
 /** Computes daily claim availability resetting at 24:00 (00:00 Asia/Kolkata) each night. */
 function investment_claim_state(array $inv, ?int $nowTs = null): array {
   $now = $nowTs ?? time();

@@ -28,6 +28,14 @@ check(rejects(fn()=>withdrawal_amount('100.001'),'validation'),'Extra decimal pr
 check(withdrawal_verified_status(['status'=>true])==='API_UNKNOWN','Boolean API acceptance never settles a payout');
 check(withdrawal_verified_status(['status'=>'PROCESSING'])==='PROCESSING','Processing keeps funds held');
 check(withdrawal_verified_status(['status'=>'unexpected'])==='API_UNKNOWN','Unknown final status stays uncertain');
+check(tx_display_status('pending','PENDING_ADMIN_APPROVAL')==='pending','Pending approval maps to pending in transaction history');
+check(tx_display_status('pending','APPROVED')==='processing','Approved withdrawal maps to processing in transaction history');
+check(tx_display_status('pending','PROCESSING')==='processing','Gateway processing withdrawal maps to processing in transaction history');
+check(tx_display_status('pending','API_UNKNOWN')==='processing','Uncertain gateway status maps to processing in transaction history');
+check(tx_display_status('pending','SUCCESS')==='success','Settled payout maps to success in transaction history');
+check(tx_display_status('pending','FAILED')==='failed','Failed payout maps to failed in transaction history');
+check(tx_display_status('pending','REJECTED')==='failed','Rejected withdrawal maps to failed in transaction history');
+check(tx_display_status('success',null)==='success','Non-withdrawal transactions retain ledger status');
 check(rejects(fn()=>withdrawal_gateway_ready(),'payout_verification_unconfigured'),'Undocumented callback contract blocks live payouts');
 
 $p=db();
@@ -66,6 +74,8 @@ tx(fn(PDO $p)=>withdrawal_settle($p,withdrawal_row($p,$w['order_id'],true),'REJE
 check((int)$p->query("SELECT COUNT(*) FROM wallet_transactions WHERE type='refund'")->fetchColumn()===1,'Repeated rejection cannot refund twice');
 $success=submit_test('withdrawal-request-key-0003',$expected);
 $p->prepare("UPDATE withdrawals SET status='PROCESSING' WHERE id=?")->execute([(int)$success['id']]);
+$procTx = array_values(array_filter(fetch_user_wallet_transactions($p,1,100,'withdrawal'),fn($x)=>$x['ref_id']===$success['order_id']));
+check(count($procTx)===1 && tx_out($procTx[0])['status']==='processing','Processing withdrawal reports processing status in user transaction history');
 tx(fn(PDO $p)=>withdrawal_apply_verified($p,['order_id'=>$success['order_id'],'amount'=>'950','status'=>'PROCESSING']));
 check((int)wallet_test()['pending_withdrawal_paise']===100000,'Processing callback keeps full amount pending');
 check(rejects(fn()=>tx(fn(PDO $p)=>withdrawal_apply_verified($p,['order_id'=>$success['order_id'],'amount'=>'1000','status'=>'SUCCESS'])),'amount_mismatch'),'Callback verifies net amount, not requested amount');

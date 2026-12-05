@@ -120,7 +120,7 @@ function admin_transactions_list(): never {
   if ($from !== '') { $where[] = 't.created_at >= ?'; $params[] = "$from 00:00:00"; }
   if ($to !== '') { $where[] = 't.created_at <= ?'; $params[] = "$to 23:59:59"; }
 
-  $s = db()->prepare('SELECT t.*, u.public_id AS user_public_id, u.full_name AS user_name FROM wallet_transactions t JOIN users u ON u.id = t.user_id WHERE ' . implode(' AND ', $where) . ' ORDER BY t.id DESC LIMIT 200');
+  $s = db()->prepare("SELECT t.*, u.public_id AS user_public_id, u.full_name AS user_name, w.status AS withdrawal_status FROM wallet_transactions t JOIN users u ON u.id = t.user_id LEFT JOIN withdrawals w ON t.type = 'withdrawal' AND w.user_id = t.user_id AND w.order_id = t.ref_id WHERE " . implode(' AND ', $where) . ' ORDER BY t.id DESC LIMIT 200');
   $s->execute($params);
   $items = array_map(fn($r) => tx_out($r) + ['userId' => $r['user_public_id'], 'userName' => $r['user_name']], $s->fetchAll());
   ok(['items' => $items]);

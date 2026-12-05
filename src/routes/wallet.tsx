@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownToLine, ChevronRight, History, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import walletImg from "@/assets/powerbank-withdraw.webp.asset.json";
 import { PageBar, MobileShell, meta } from "@/components/pb/shell";
@@ -11,7 +10,7 @@ import { inr } from "@/lib/demo-data";
 
 export const Route = createFileRoute("/wallet")({ head: () => meta("Wallet", "View your Fruitgo wallet balance and transactions."), component: WalletPage });
 
-function WalletPage() {
+export function WalletPage() {
   const real = apiConfigured();
   const qc = useQueryClient();
   const [returnedDeposit, setReturnedDeposit] = useState<string | null>(null);
@@ -46,12 +45,7 @@ function WalletPage() {
       <div className="pb-menu mt-2">
         <Button variant="ghost" asChild className="pb-menu-row"><Link to="/deposit"><Plus /><span>Add Money</span><ChevronRight /></Link></Button>
         <Button variant="ghost" asChild className="pb-menu-row"><Link to="/withdraw"><ArrowDownToLine /><span>Withdraw Money</span><ChevronRight /></Link></Button>
-        <Button variant="ghost" asChild className="pb-menu-row"><Link to="/withdrawal-history"><History /><span>Withdrawal History</span><ChevronRight /></Link></Button>
-        {real ? (
-          <Button variant="ghost" asChild className="pb-menu-row"><Link to="/history"><History /><span>Transaction History</span><ChevronRight /></Link></Button>
-        ) : (
-          <Button variant="ghost" onClick={() => toast("No history yet")} className="pb-menu-row"><History /><span>Transaction History</span><ChevronRight /></Button>
-        )}
+        <Button variant="ghost" asChild className="pb-menu-row"><Link to="/history"><History /><span>Transaction History</span><ChevronRight /></Link></Button>
       </div>
     </main>
   </MobileShell>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterHistoryTransactions } from "@/lib/history";
+import { filterHistoryTransactions, isWithdrawalTx, normalizeTxStatus, parseHistoryTab } from "@/lib/history";
 
 describe("Transaction History filters", () => {
   const apiRows = [
@@ -43,5 +43,24 @@ describe("Transaction History filters", () => {
     expect(filterHistoryTransactions(demoRows, "Deposit").map(r => r.id)).toEqual(["D1", "D6"]);
     expect(filterHistoryTransactions(demoRows, "Withdrawal").map(r => r.id)).toEqual(["D2"]);
     expect(filterHistoryTransactions(demoRows, "Other Income").map(r => r.id)).toEqual(["D3", "D4", "D5", "D7"]);
+  });
+
+  it("normalizes transaction & withdrawal workflow statuses into pending, processing, success, or failed", () => {
+    expect(normalizeTxStatus("pending")).toBe("pending");
+    expect(normalizeTxStatus("PENDING_ADMIN_APPROVAL")).toBe("pending");
+    expect(normalizeTxStatus("APPROVED")).toBe("processing");
+    expect(normalizeTxStatus("PROCESSING")).toBe("processing");
+    expect(normalizeTxStatus("API_UNKNOWN")).toBe("processing");
+    expect(normalizeTxStatus("processing")).toBe("processing");
+    expect(normalizeTxStatus("SUCCESS")).toBe("success");
+    expect(normalizeTxStatus("success")).toBe("success");
+    expect(normalizeTxStatus("FAILED")).toBe("failed");
+    expect(normalizeTxStatus("REJECTED")).toBe("failed");
+    expect(normalizeTxStatus("failed")).toBe("failed");
+
+    expect(parseHistoryTab("Withdrawal")).toBe("Withdrawal");
+    expect(parseHistoryTab("Invalid")).toBeUndefined();
+    expect(isWithdrawalTx({ type: "Withdrawal", rawType: "withdrawal" })).toBe(true);
+    expect(isWithdrawalTx({ type: "Deposit", rawType: "deposit" })).toBe(false);
   });
 });

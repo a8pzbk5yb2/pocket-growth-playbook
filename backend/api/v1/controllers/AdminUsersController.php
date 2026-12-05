@@ -83,9 +83,7 @@ function admin_user_get(string $publicId): never {
   $ws->execute([$uid]);
   $wallet = $ws->fetch();
 
-  $ts = $p->prepare('SELECT * FROM wallet_transactions WHERE user_id = ? ORDER BY id DESC LIMIT 30');
-  $ts->execute([$uid]);
-  $txs = array_map('tx_out', $ts->fetchAll());
+  $txs = array_map('tx_out', fetch_user_wallet_transactions($p, $uid, 30));
 
   $by = $p->prepare('SELECT ic.code, ru.full_name AS referrer_name FROM referrals r JOIN invitation_codes ic ON ic.id = r.invitation_code_id LEFT JOIN users ru ON ru.id = r.referrer_user_id WHERE r.referred_user_id = ?');
   $by->execute([$uid]);

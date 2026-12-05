@@ -35,7 +35,7 @@ function admin_overview(): never {
   ], $p->query('SELECT l.*, a.username FROM admin_activity_logs l LEFT JOIN admin_users a ON a.id = l.admin_id ORDER BY l.id DESC LIMIT 8')->fetchAll());
 
   $recentTransactions = array_map(fn($t) => tx_out($t) + ['userId' => $t['user_public_id'], 'userName' => $t['user_name']],
-    $p->query('SELECT t.*, u.public_id AS user_public_id, u.full_name AS user_name FROM wallet_transactions t JOIN users u ON u.id = t.user_id ORDER BY t.id DESC LIMIT 5')->fetchAll());
+    $p->query("SELECT t.*, u.public_id AS user_public_id, u.full_name AS user_name, w.status AS withdrawal_status FROM wallet_transactions t JOIN users u ON u.id = t.user_id LEFT JOIN withdrawals w ON t.type = 'withdrawal' AND w.user_id = t.user_id AND w.order_id = t.ref_id ORDER BY t.id DESC LIMIT 5")->fetchAll());
 
   $pendingRequests = array_map(fn($w) => withdrawal_out($w) + ['userId' => $w['user_public_id'], 'userName' => $w['user_name']],
     $p->query("SELECT w.*, u.public_id AS user_public_id, u.full_name AS user_name FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.status = 'PENDING_ADMIN_APPROVAL' ORDER BY w.id DESC LIMIT 5")->fetchAll());

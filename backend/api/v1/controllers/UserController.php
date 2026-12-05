@@ -101,9 +101,7 @@ function user_dashboard(): never {
   $invSum->execute([$uid]);
   $totalInvested = paise_to_inr((int)$invSum->fetchColumn());
 
-  $ts = $p->prepare('SELECT * FROM wallet_transactions WHERE user_id = ? ORDER BY id DESC LIMIT 5');
-  $ts->execute([$uid]);
-  $recentTx = array_map('tx_out', $ts->fetchAll());
+  $recentTx = array_map('tx_out', fetch_user_wallet_transactions($p, $uid, 5));
 
   $plans = array_map('plan_out', $p->query("SELECT * FROM plans WHERE status = 'active' AND deleted_at IS NULL ORDER BY sort_order ASC, id ASC")->fetchAll());
   $referralIncome = referral_income_breakdown($p, $uid);

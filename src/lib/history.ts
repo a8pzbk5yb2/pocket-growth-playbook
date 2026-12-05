@@ -2,6 +2,7 @@ import type { ApiTransaction } from "./api";
 
 export const HISTORY_TABS = ["Deposit", "Withdrawal", "Other Income"] as const;
 export type HistoryTab = (typeof HISTORY_TABS)[number];
+export type TxDisplayStatus = "pending" | "processing" | "success" | "failed";
 
 type FilterableTx = {
   type: string;
@@ -15,13 +16,31 @@ function isDeposit(tx: FilterableTx): boolean {
   return !tx.rawType && (tx.type === "Deposit" || (tx.type === "Adjustment" && tx.bucket === "deposit"));
 }
 
-function isWithdrawal(tx: FilterableTx): boolean {
+/** True when a history row represents a withdrawal request. */
+export function isWithdrawalTx(tx: FilterableTx): boolean {
   return tx.rawType ? tx.rawType === "withdrawal" : tx.type === "Withdrawal";
+}
+
+/** Parses an optional tab query param into a valid HistoryTab. */
+export function parseHistoryTab(raw?: unknown): HistoryTab | undefined {
+  if (typeof raw !== "string") return undefined;
+  return (HISTORY_TABS as readonly string[]).includes(raw) ? (raw as HistoryTab) : undefined;
+}
+
+/** Normalizes transaction or withdrawal workflow status into pending, processing, success, or failed. */
+export function normalizeTxStatus(status?: string | null): TxDisplayStatus {
+  const s = (status ?? "").trim();
+  const upper = s.toUpperCase();
+  if (upper === "PENDING_ADMIN_APPROVAL" || upper === "PENDING") return "pending";
+  if (upper === "APPROVED" || upper === "PROCESSING" || upper === "API_UNKNOWN") return "processing";
+  if (upper === "SUCCESS" || upper === "APPROVED_TX" || s.toLowerCase() === "approved") return "success";
+  if (upper === "FAILED" || upper === "REJECTED") return "failed";
+  return "pending";
 }
 
 /** Filters wallet history items into Deposit, Withdrawal, or Other Income buckets. */
 export function filterHistoryTransactions<T extends FilterableTx>(rows: readonly T[], tab: HistoryTab): T[] {
   if (tab === "Deposit") return rows.filter(isDeposit);
-  if (tab === "Withdrawal") return rows.filter(isWithdrawal);
-  return rows.filter(tx => !isDeposit(tx) && !isWithdrawal(tx));
+  if (tab === "Withdrawal") return rows.filter(isWithdrawalTx);
+  return rows.filter(tx => !isDeposit(tx) && !isWithdrawalTx(tx));
 }

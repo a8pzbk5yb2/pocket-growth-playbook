@@ -37,7 +37,7 @@ function tx_out(array $t): array {
     'amount' => paise_to_inr((int)$t['amount_paise']),
     'balanceAfter' => paise_to_inr((int)$t['balance_after_paise']),
     'ref' => $t['ref_id'] ?? $t['tx_ref'],
-    'status' => $t['status'],
+    'status' => tx_display_status((string)$t['status'], is_string($t['withdrawal_status'] ?? null) ? $t['withdrawal_status'] : null),
     'note' => $t['note'],
     'date' => iso_utc($t['created_at']),
   ];
@@ -114,9 +114,7 @@ function money_wallet(): never {
   $bs->execute([$uid]);
   $banks = array_map('bank_out', $bs->fetchAll());
 
-  $ts = $p->prepare('SELECT * FROM wallet_transactions WHERE user_id = ? ORDER BY id DESC LIMIT 20');
-  $ts->execute([$uid]);
-  $txs = array_map('tx_out', $ts->fetchAll());
+  $txs = array_map('tx_out', fetch_user_wallet_transactions($p, $uid, 20));
 
   ok(['wallet' => wallet_out($w), 'bankAccounts' => $banks, 'recentTransactions' => $txs, 'joiningBonusEligible' => joining_bonus_eligible(db(), $uid)]);
 }
@@ -330,16 +328,7 @@ function money_transactions_list(): never {
   $u = require_user();
   $uid = (int)$u['id'];
   $type = is_string($_GET['type'] ?? null) ? strtolower(trim($_GET['type'])) : 'all';
-  $allowed = ['deposit', 'withdrawal', 'investment', 'earning', 'task', 'referral', 'refund', 'admin_adjust', 'joining_bonus', 'gift_code'];
-  $where = ['user_id = ?'];
-  $params = [$uid];
-  if (in_array($type, $allowed, true)) {
-    $where[] = 'type = ?';
-    $params[] = $type;
-  }
-  $s = db()->prepare('SELECT * FROM wallet_transactions WHERE ' . implode(' AND ', $where) . ' ORDER BY id DESC LIMIT 100');
-  $s->execute($params);
-  ok(['transactions' => array_map('tx_out', $s->fetchAll())]);
+  ok(['transactions' => array_map('tx_out', fetch_user_wallet_transactions(db(), $uid, 100, $type))]);
 }
 
 function money_gift_codes_list(): never {

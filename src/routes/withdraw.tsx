@@ -15,7 +15,7 @@ import { inr } from "@/lib/demo-data";
 import { withdrawalCalculation, withdrawalValidation } from "@/lib/withdrawal";
 
 export const Route = createFileRoute("/withdraw")({ head: () => meta("Withdraw Funds", "Request a FruitGo bank withdrawal with a clear processing fee and admin approval."), component: () => <SignedIn title="Withdraw Funds"><Withdraw /></SignedIn> });
-function Withdraw() {
+export function Withdraw() {
   const qc = useQueryClient();
   const real = apiConfigured();
   const [amt, setAmt] = useState("");
@@ -80,7 +80,7 @@ function Withdraw() {
     <div className="mt-5 rounded-xl bg-secondary p-4 text-sm"><div className="flex justify-between"><span>Withdrawal Amount</span><b>{inr((calculation?.amountPaise ?? 0)/100)}</b></div><div className="mt-2 flex justify-between"><span>Processing Fee ({settings?.feeEnabled ? settings.feeBasisPoints/100 : 0}%)</span><b>{inr((calculation?.feePaise ?? 0)/100)}</b></div><div className="mt-3 flex justify-between border-t border-primary/20 pt-3 font-extrabold text-primary-deep"><span>You Will Receive</span><span>{inr((calculation?.netPaise ?? 0)/100)}</span></div></div>
     <div className="mt-5"><PrimaryButton disabled={!ready || busy} onClick={()=>void review()}>{busy?"Please wait…":"Review Withdrawal"}</PrimaryButton></div><p className="pb-security"><ShieldCheck/>Bank payout only after admin approval</p>
     {confirmed && <p role="status" className="mb-3 rounded-xl bg-secondary p-3 text-sm text-primary-deep">{confirmed} is pending admin approval.</p>}
-    <Button asChild variant="outline" className="w-full rounded-full"><Link to="/withdrawal-history"><History/>Withdrawal History</Link></Button>
+    <Button asChild variant="outline" className="w-full rounded-full"><Link to="/history" search={{ tab: "Withdrawal" }}><History/>Transaction History</Link></Button>
     <AddBankDialog open={bankOpen} onOpenChange={setBankOpen} onAdded={b=>setBankId(b.id)}/>
     <Dialog open={!!quote} onOpenChange={o=>{if(!o&&!busy)setQuote(null);}}><DialogContent><DialogHeader><DialogTitle>Confirm Withdrawal</DialogTitle><DialogDescription>Your full requested amount is held until the bank payout completes. A rejected or failed payout receives a full refund.</DialogDescription></DialogHeader>{quote && <dl className="space-y-3 text-sm">{[["Withdrawal Amount",inr(quote.amount)],[`Withdrawal Fee (${quote.feePercent}%)`,inr(quote.feeAmount)],["You Will Receive",inr(quote.netPayout)],["Bank",bank?.bankName],["Account",bank?.accountNumber]].map(([k,v])=><div key={k} className="flex justify-between gap-4"><dt>{k}</dt><dd className="font-bold">{v}</dd></div>)}</dl>}<DialogFooter><Button variant="outline" disabled={busy} onClick={()=>setQuote(null)}>Cancel</Button><Button disabled={busy} onClick={()=>void submit()}>{busy?"Submitting…":"Confirm Withdrawal"}</Button></DialogFooter></DialogContent></Dialog>
   </main></MobileShell>;

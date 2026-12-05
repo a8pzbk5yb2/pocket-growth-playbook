@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { sanitizeHttpUrl } from "@/lib/public-pdf";
 import { Home } from "@/routes/index";
 
 const getMock = vi.fn();
+const toastInfo = vi.fn();
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => () => ({}),
@@ -39,7 +40,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 vi.mock("sonner", () => ({
-  toast: Object.assign(vi.fn(), { success: vi.fn(), info: vi.fn(), error: vi.fn() }),
+  toast: Object.assign(vi.fn(), { success: vi.fn(), info: (...a: unknown[]) => toastInfo(...a), error: vi.fn() }),
 }));
 
 function renderWithQuery(ui: ReactNode) {
@@ -78,7 +79,7 @@ describe("Public PDF download link helper and Home card", () => {
     expect(sanitizeHttpUrl("   ")).toBeNull();
   });
 
-  it("renders Download PDF card on Home when admin configured pdfUrl and hides it when cleared or unsafe", async () => {
+  it("replaces Our Plans shortcut with Download PDF on Home and handles configured vs unsafe URLs", async () => {
     getMock.mockImplementation((path: string) => {
       if (path === "/support") {
         return Promise.resolve({
@@ -98,6 +99,7 @@ describe("Public PDF download link helper and Home card", () => {
     expect(link.getAttribute("href")).toBe("https://cdn.fruitgo.in/fruitgo-guide.pdf");
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.hasAttribute("download")).toBe(true);
+    expect(screen.queryByRole("link", { name: /Our Plans/i })).toBeNull();
 
     cleanup();
 
@@ -118,6 +120,9 @@ describe("Public PDF download link helper and Home card", () => {
     renderWithQuery(<Home />);
     await screen.findByText("Welcome back,");
     expect(screen.queryByRole("link", { name: /Download PDF/i })).toBeNull();
+    const fallbackBtn = screen.getByRole("button", { name: /Download PDF/i });
+    fireEvent.click(fallbackBtn);
+    expect(toastInfo).toHaveBeenCalledWith("PDF is not available yet");
   });
 });
 

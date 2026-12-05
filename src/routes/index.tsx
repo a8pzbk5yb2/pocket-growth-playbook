@@ -23,7 +23,7 @@ import { usePwaInstall } from "@/lib/pwa";
 export const Route = createFileRoute("/")({ head: () => meta("Home", "Your Fruitgo balance, plans, rewards and team at a glance."), component: Home });
 const fruits = [{ image: apples, name: "Fresh apples" }, { image: bananas, name: "Golden bananas" }, { image: oranges, name: "Fresh oranges" }];
 const shortcuts = [
-  { label: "Our Plans", icon: Crown, to: "/plans" },
+  { label: "Download PDF", icon: FileDown, action: "download-pdf" as const },
   { label: "Gift Code", icon: Gift, to: "/gift-code" },
   { label: "Get App", icon: Download, action: "install-pwa" as const },
   { label: "Support", icon: Headphones, to: "/support" },
@@ -99,6 +99,28 @@ export function Home() {
         {shortcuts.map(item => {
           const Icon = item.icon;
           if ("action" in item) {
+            if (item.action === "download-pdf") {
+              if (pdfUrl) {
+                return (
+                  <Button asChild key={item.label} variant="outline" className="fg-shortcut">
+                    <a href={pdfUrl} target="_blank" rel="noopener noreferrer" download>
+                      <Icon /><span>{item.label}<ChevronRight /></span>
+                    </a>
+                  </Button>
+                );
+              }
+              return (
+                <Button
+                  key={item.label}
+                  type="button"
+                  variant="outline"
+                  className="fg-shortcut"
+                  onClick={() => toast.info("PDF is not available yet")}
+                >
+                  <Icon /><span>{item.label}<ChevronRight /></span>
+                </Button>
+              );
+            }
             return (
               <Button key={item.label} type="button" variant="outline" className="fg-shortcut" onClick={() => void handleInstallApp()}>
                 <Icon /><span>{item.label}<ChevronRight /></span>
@@ -115,27 +137,6 @@ export function Home() {
         })}
       </nav>
       {showJoiningOffer && <JoiningBonusBanner to={guest ? "/login" : "/plans"} />}
-      {pdfUrl && (
-        <a
-          href={pdfUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          download
-          className="flex items-center gap-3 rounded-2xl border border-[#FFD1D6] bg-white px-3.5 py-2.5 shadow-[0_6px_16px_rgba(212,0,20,0.08)] transition-colors hover:bg-[#FFF7F8]"
-        >
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#FF3B47] to-[#D40018] text-white shadow-sm">
-            <FileDown className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13.5px] font-bold leading-tight text-[#16161a]">Download PDF</p>
-            <p className="mt-0.5 text-[11.5px] text-muted-foreground">Official Fruitgo plan guide &amp; details</p>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFE8EA] px-2.5 py-1 text-[11px] font-extrabold text-[#D40018]">
-            <Download className="h-3.5 w-3.5" />
-            PDF
-          </span>
-        </a>
-      )}
       <Link to={guest ? "/login" : "/plans"} className="fg-growth"><img src={growth.url} alt="Gold growth chart, coins and a growing seedling" /><div><h2>Fruit<span>go</span></h2><p>Better Opportunity<br /><em>Brighter Future…</em></p></div></Link>
     </main>
     {appGuideOpen && (

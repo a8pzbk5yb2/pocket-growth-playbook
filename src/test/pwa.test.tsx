@@ -57,7 +57,7 @@ describe("PWA install flow & Home shortcuts", () => {
     expect(await triggerPwaInstall()).toBe("already-installed");
   });
 
-  it("renders Get App PWA shortcut and single-line Support shortcut on Home", async () => {
+  it("renders Download PDF in place of Our Plans, Get App PWA shortcut, and single-line Support shortcut on Home", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -65,7 +65,8 @@ describe("PWA install flow & Home shortcuts", () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByRole("link", { name: /Our Plans/i }).getAttribute("href")).toBe("/plans");
+    expect(screen.queryByRole("link", { name: /Our Plans/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /Download PDF/i })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Gift Code/i }).getAttribute("href")).toBe("/gift-code");
     expect(screen.getByRole("button", { name: /Get App/i })).toBeTruthy();
     expect(screen.getByRole("link", { name: /^Support$/i }).getAttribute("href")).toBe("/support");

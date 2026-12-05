@@ -166,6 +166,14 @@ function withdrawal_gateway_error_message(array $result): string {
   $http = (int)($result['http'] ?? 0);
   $err = is_string($result['error'] ?? null) ? trim($result['error']) : '';
   $json = is_array($result['json'] ?? null) ? $result['json'] : [];
+  $gwIp = null;
+  foreach (['Your Server IP', 'user_ip', 'ip'] as $ipKey) {
+    $candidate = $json[$ipKey] ?? null;
+    if (is_string($candidate) && filter_var(trim($candidate), FILTER_VALIDATE_IP) !== false) {
+      $gwIp = trim($candidate);
+      break;
+    }
+  }
   $rawMsg = null;
   foreach (['message', 'error', 'msg'] as $k) {
     if (isset($json[$k]) && is_string($json[$k]) && trim($json[$k]) !== '') {
@@ -176,12 +184,34 @@ function withdrawal_gateway_error_message(array $result): string {
   if ($rawMsg !== null) {
     $clean = trim((string)preg_replace('/\s+/', ' ', $rawMsg));
     $clean = (string)preg_replace(['/\b[A-F0-9]{8}(?:-[A-F0-9]{8}){3,}\b/i', '/\b[a-f0-9]{32,}\b/i'], '***', $clean);
-    $detail = substr($clean, 0, 140);
-    return 'MXPay error: ' . $detail . ($http > 0 ? " (HTTP $http)" : '') . '. Funds remain locked; verify status before any action.';
+    $ipLabel = ($gwIp !== null && !str_contains($clean, $gwIp)) ? "Server IP: $gwIp" : null;
+    $meta = array_values(array_filter([$http > 0 ? "HTTP $http" : null, $ipLabel]));
+    $tail = ($meta ? ' (' . implode(', ', $meta) . ')' : '') . '. Funds remain locked; verify status before any action.';
+    $maxDetail = max(40, 255 - 13 - strlen($tail));
+    return 'MXPay error: ' . substr($clean, 0, $maxDetail) . $tail;
   }
-  if ($err !== '') return "MXPay connection failed ($err). Funds remain locked; verify status before any action.";
-  if ($http >= 400 || $http === 0) return "MXPay returned HTTP $http with an unreadable response. Funds remain locked; verify status before any action.";
-  return "MXPay returned an unconfirmed response (HTTP $http). Funds remain locked; verify status before any action.";
+  $ipSuffix = $gwIp !== null ? ", Server IP: $gwIp" : '';
+  $ipParen = $gwIp !== null ? " (Server IP: $gwIp)" : '';
+  if ($err !== '') return substr("MXPay connection failed ($err$ipSuffix). Funds remain locked; verify status before any action.", 0, 255);
+  if ($http >= 400 || $http === 0) return substr("MXPay returned HTTP $http with an unreadable response$ipParen. Funds remain locked; verify status before any action.", 0, 255);
+  return substr("MXPay returned an unconfirmed response (HTTP $http$ipSuffix). Funds remain locked; verify status before any action.", 0, 255);
+}
+
+/** Validates required MXPay bank/amount prerequisites before locking a payout attempt. */
+function withdrawal_approve_preflight(array $w, array $bank): void {
+  foreach (['bank_name', 'account_number', 'account_name', 'ifsc'] as $field) {
+    if (trim((string)($bank[$field] ?? '')) === '') {
+      fail(422, 'validation', 'Incomplete bank details; reject this request and ask the user to update bank details.');
+    }
+  }
+  $ifsc = strtoupper(trim((string)$bank['ifsc']));
+  if (!preg_match('/^[A-Z]{4}0[A-Z0-9]{6}$/', $ifsc)) {
+    fail(422, 'invalid_ifsc', 'Invalid IFSC code — must match 11-character format (e.g. HDFC0001234). Reject and refund if user bank details are invalid.');
+  }
+  $netPaise = (int)($w['net_paise'] ?? 0);
+  if ($netPaise < 10000) {
+    fail(422, 'below_gateway_minimum', 'Net bank payout ₹' . number_format($netPaise / 100, 2, '.', '') . ' is below MXPay minimum payout limit of ₹100. Reject to refund the full amount.');
+  }
 }
 
 function withdrawal_approve(string $order, array $admin): array {
@@ -189,6 +219,7 @@ function withdrawal_approve(string $order, array $admin): array {
   $w = tx(function(PDO $p) use($order,$admin) {
     $w = withdrawal_row($p,$order,true);
     if ($w['status'] !== 'PENDING_ADMIN_APPROVAL') fail(409,'invalid_state','This request was already reviewed; never resend a payout');
+    withdrawal_approve_preflight($w, bank_plain($w));
     try {
       $p->prepare('INSERT INTO withdrawal_payout_attempts (withdrawal_id) VALUES (?)')->execute([(int)$w['id']]);
     } catch (PDOException $e) {
@@ -204,7 +235,7 @@ function withdrawal_approve(string $order, array $admin): array {
   $callback = $cfg['payout_callback_url'];
   if ($cfg['payout_callback_auth']==='callback_token') $callback .= (str_contains($callback,'?')?'&':'?').'token='.rawurlencode($cfg['payout_callback_secret']);
   try {
-    $result = withdrawal_gateway_request(['amount'=>number_format((int)$w['net_paise']/100,2,'.',''),'order_id'=>$order,'bank_name'=>$bank['bank_name'],'account_number'=>$bank['account_number'],'account_name'=>$bank['account_name'],'ifsc'=>$bank['ifsc'],'callback'=>$callback]);
+    $result = withdrawal_gateway_request(['amount'=>number_format((int)$w['net_paise']/100,2,'.',''),'order_id'=>$order,'bank_name'=>$bank['bank_name'],'account_number'=>$bank['account_number'],'account_name'=>$bank['account_name'],'ifsc'=>strtoupper(trim((string)$bank['ifsc'])),'callback'=>$callback]);
   } catch (Throwable $e) {
     $result = ['raw'=>'','json'=>null,'http'=>0,'error'=>'transport_exception'];
   }

@@ -148,8 +148,8 @@ if (!defined('PLAN_REFERRAL_MAX_INR')) {
       return $none;
     }
 
-    // Guard 1: invited user can only earn one referral reward ever across all plans/days.
-    $priorSt = $p->prepare('SELECT 1 FROM plan_referral_awards WHERE referred_user_id = ? LIMIT 1 FOR UPDATE');
+    // Guard 1: invited user can only earn one referral reward ever across all plans/days (non-locking read avoids gap lock; INSERT IGNORE enforces global uniqueness).
+    $priorSt = $p->prepare('SELECT 1 FROM plan_referral_awards WHERE referred_user_id = ? LIMIT 1');
     $priorSt->execute([$buyerId]);
     if ($priorSt->fetchColumn() !== false) {
       return $none;

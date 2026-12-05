@@ -248,6 +248,29 @@ if (in_array('--with-db', $argv, true)) {
   $p->exec("INSERT INTO investments (public_id, user_id, plan_id, amount_paise, daily_paise, duration_days, days_credited, status) VALUES ('INVZERO1', 17, 1, 0, 0, 5, 0, 'active')");
   $zeroAward = tx(fn(PDO $pdo) => award_plan_referral_reward($pdo, 17, $samePlan, 'INVZERO1', 0, 1));
   check($zeroAward['credited'] === false, 'Zero-amount investment never credits referral reward');
+
+  // Verify concurrent first-time buyers on distinct referrers/plans do not gap-lock each other on uq_plan_ref_award_referred
+  $us->execute([18, 'BUY0018', 'Buyer 18', '9000000018', $hash]);
+  $us->execute([19, 'BUY0019', 'Buyer 19', '9000000019', $hash]);
+  $p->exec('INSERT INTO referrals (referrer_user_id, referred_user_id, invitation_code_id) VALUES (1, 18, 1), (11, 19, 2)');
+  $silverPlan = $p->query('SELECT * FROM plans WHERE id = 2')->fetch();
+  $d = app_config()['db'];
+  $p2 = new PDO("mysql:host={$d['host']};port={$d['port']};dbname={$d['name']};charset=utf8mb4", $d['user'], $d['pass'], [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false,
+  ]);
+  $p2->exec("SET time_zone = '+00:00'");
+  $p2->exec('SET SESSION innodb_lock_wait_timeout = 2');
+
+  $p->beginTransaction();
+  $p->exec("INSERT INTO investments (public_id, user_id, plan_id, amount_paise, daily_paise, duration_days, days_credited, status) VALUES ('INVCONC18', 18, 1, 10000, 1000, 5, 0, 'active')");
+  $c18 = award_plan_referral_reward($p, 18, $samePlan, 'INVCONC18', 10000, 1);
+
+  $p2->beginTransaction();
+  $p2->exec("INSERT INTO investments (public_id, user_id, plan_id, amount_paise, daily_paise, duration_days, days_credited, status) VALUES ('INVCONC19', 19, 2, 50000, 6000, 5, 0, 'active')");
+  $c19 = award_plan_referral_reward($p2, 19, $silverPlan, 'INVCONC19', 50000, 11);
+  $p2->commit();
+  $p->commit();
+  check(($c18['credited'] ?? false) === true && ($c19['credited'] ?? false) === true, 'Concurrent first-time referred buyers on distinct plans/referrers succeed without gap-lock wait or deadlock');
 }
 
 echo "ALL $passed PLAN REFERRAL REWARDS ASSERTIONS PASSED\n";

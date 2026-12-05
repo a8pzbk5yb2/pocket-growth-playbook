@@ -70,3 +70,92 @@ function webhook_withdrawal_callback(): never {
   $result = tx(fn(PDO $p)=>withdrawal_apply_verified($p,$input));
   ok(['received'=>true]+$result);
 }
+
+/** Redacts secrets and bank details while keeping callback contract fields/types intact. */
+function mxpay_payout_debug_sanitize(array $data, int $depth = 0): array {
+  if ($depth > 4) return ['_truncated' => true];
+  $out = [];
+  foreach ($data as $k => $v) {
+    $ks = (string)$k;
+    $isSensitive = (bool)preg_match('/(?:^|_)(?:key|api_key|apikey|secret|token|sig|sign|signature|hmac|hash|password|cookie|authorization|ifsc|upi|vpa)(?:$|_)|account_?number|account_?no|acc_?no|account_?name|bank_?account|bank_?name|holder_?name|account_?holder|beneficiary_?(?:acc|account|name|vpa)|upi_?id|vpa_?id/i', $ks);
+    if ($isSensitive) {
+      $len = is_scalar($v) ? strlen((string)$v) : (is_array($v) ? count($v) : 0);
+      $out[$ks] = sprintf('***REDACTED*** (type=%s, len=%d)', gettype($v), $len);
+      continue;
+    }
+    if (is_array($v)) {
+      $out[$ks] = mxpay_payout_debug_sanitize($v, $depth + 1);
+      continue;
+    }
+    if (is_string($v)) {
+      $out[$ks] = ['type' => 'string', 'value' => substr($v, 0, 500)];
+    } elseif (is_bool($v) || is_int($v) || is_float($v) || $v === null) {
+      $out[$ks] = ['type' => gettype($v), 'value' => $v];
+    } else {
+      $out[$ks] = ['type' => gettype($v)];
+    }
+  }
+  return $out;
+}
+
+/** Collects safe HTTP request header metadata without reading server environment secrets. */
+function mxpay_payout_debug_headers(array $server): array {
+  $headers = [];
+  foreach ($server as $k => $v) {
+    if (!is_string($k) || !is_string($v)) continue;
+    if ($k !== 'CONTENT_TYPE' && $k !== 'CONTENT_LENGTH' && !str_starts_with($k, 'HTTP_')) continue;
+    if (preg_match('/(?:SIGNATURE|TOKEN|SECRET|AUTH|COOKIE|KEY)/i', $k)) {
+      $headers[$k] = sprintf('[present len=%d, hex=%s]', strlen($v), preg_match('/^[a-f0-9]+$/i', $v) ? 'true' : 'false');
+    } else {
+      $headers[$k] = strtr(substr($v, 0, 120), "\r\n", '  ');
+    }
+  }
+  ksort($headers);
+  return $headers;
+}
+
+/** Writes sanitized callback structure to protected storage/logs/*.txt when explicitly enabled. */
+function mxpay_payout_debug_capture(string $raw, array $query, array $post, array $server, ?string $logFile = null): array {
+  $cfg = app_config()['mxpay'] ?? [];
+  if (($cfg['payout_debug_log'] ?? false) !== true) fail(404, 'not_found', 'Endpoint not found');
+  if (strlen($raw) > 65536) fail(413, 'too_large', 'Payload too large');
+
+  $decoded = $raw !== '' ? json_decode($raw, true) : null;
+  $parsedFromRaw = null;
+  if (!is_array($decoded) && $raw !== '' && empty($post)) {
+    parse_str($raw, $parsedFromRaw);
+  }
+  $fields = is_array($decoded) ? $decoded : (!empty($post) ? $post : (is_array($parsedFromRaw) ? $parsedFromRaw : []));
+  $format = is_array($decoded) ? 'json' : (!empty($post) ? 'post_form' : (is_array($parsedFromRaw) ? 'raw_urlencoded' : ($raw === '' ? 'empty' : 'unparsed_raw')));
+
+  $entry = [
+    'timestamp' => gmdate('c'),
+    'method' => (string)($server['REQUEST_METHOD'] ?? 'UNKNOWN'),
+    'content_type' => (string)($server['CONTENT_TYPE'] ?? $server['HTTP_CONTENT_TYPE'] ?? ''),
+    'body_format' => $format,
+    'headers' => mxpay_payout_debug_headers($server),
+    'query' => mxpay_payout_debug_sanitize($query),
+    'fields' => mxpay_payout_debug_sanitize($fields),
+  ];
+  if ($format === 'unparsed_raw') {
+    $entry['raw_length'] = strlen($raw);
+  }
+
+  $target = $logFile ?? (dirname(__DIR__) . '/storage/logs/mxpay-payout-callback.txt');
+  $dir = dirname($target);
+  if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+    fail(500, 'log_dir_error', 'Unable to prepare log directory');
+  }
+  $block = "=== {$entry['timestamp']} ===\n" . json_encode($entry, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n\n";
+  if (@file_put_contents($target, $block, FILE_APPEND | LOCK_EX) === false) {
+    fail(500, 'log_write_error', 'Unable to write callback log');
+  }
+  return ['received' => true, 'logged' => true, 'format' => $format];
+}
+
+function webhook_mxpay_payout_debug(string $token): never {
+  mxpay_verify_webhook_token($token);
+  $raw = file_get_contents('php://input') ?: '';
+  $res = mxpay_payout_debug_capture($raw, $_GET, $_POST, $_SERVER);
+  ok($res);
+}

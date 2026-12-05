@@ -34,3 +34,4 @@ dist-ssr
 # Local backend secrets & logs
 backend/private/config.php
 backend/api/v1/storage/logs/*.log
+backend/api/v1/storage/logs/*.txt

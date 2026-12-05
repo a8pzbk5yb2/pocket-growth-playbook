@@ -28,6 +28,7 @@ return [
     'payout_success_values' => ['SUCCESS'], // replace ONLY with documented final status values
     'payout_failure_values' => ['FAILED'],
     'payout_processing_values' => ['PROCESSING'],
+    'payout_debug_log' => false, // Temporary diagnostic: logs sanitized callback payload to storage/logs/mxpay-payout-callback.txt
   ],
   // ImgBB API v1 image hosting (or set IMGBB_API_KEY server environment variable)
   'imgbb' => [

@@ -20,7 +20,7 @@ foreach (['/auth/login', '/auth/register/start', '/me/dashboard', '/me/deposits'
   try { require_not_maintenance($path); throw new LogicException("Not blocked: $path"); }
   catch (RuntimeException $e) { check($e->getCode() === 503 && $e->getMessage() === 'maintenance', "Block $path"); }
 }
-foreach (['/admin/settings', '/admin/auth/login', '/status', '/auth/csrf', '/auth/logout', '/health', '/webhooks/mxpay/deposit/validtoken', '/webhooks/mxpay/payout/validtoken'] as $path) {
+foreach (['/admin/settings', '/admin/auth/login', '/status', '/auth/csrf', '/auth/logout', '/health', '/webhooks/mxpay/deposit/validtoken', '/webhooks/mxpay/payout/validtoken', '/webhooks/mxpay/payout-debug/validtoken'] as $path) {
   require_not_maintenance($path);
 }
 check(!maintenance_exempt('/administrator'), 'No admin prefix bypass');

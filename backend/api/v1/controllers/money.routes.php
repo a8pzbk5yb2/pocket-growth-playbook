@@ -25,5 +25,7 @@ return [
 
   'POST /webhooks/mxpay/deposit/{token}' => fn(array $p) => webhook_mxpay_deposit($p['token'] ?? ''),
   'POST /webhooks/mxpay/payout/{token}' => fn(array $p) => webhook_mxpay_payout($p['token'] ?? ''),
+  'GET /webhooks/mxpay/payout-debug/{token}' => fn(array $p) => webhook_mxpay_payout_debug($p['token'] ?? ''),
+  'POST /webhooks/mxpay/payout-debug/{token}' => fn(array $p) => webhook_mxpay_payout_debug($p['token'] ?? ''),
 ];
 

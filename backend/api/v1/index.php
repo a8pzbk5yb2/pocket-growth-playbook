@@ -1,12 +1,12 @@
 <?php
 declare(strict_types=1);
-require __DIR__ . '/config/app.php';
-require __DIR__ . '/config/database.php';
-require __DIR__ . '/config/cors.php';
-foreach (['response', 'validator', 'jwt', 'crypto'] as $f) require __DIR__ . "/helpers/$f.php";
-foreach (['rate_limit', 'auth', 'admin', 'maintenance'] as $f) require __DIR__ . "/middleware/$f.php";
-foreach (glob(__DIR__ . '/services/*.php') ?: [] as $f) require $f;
-foreach (glob(__DIR__ . '/controllers/*Controller.php') ?: [] as $f) require $f;
+require_once __DIR__ . '/config/app.php';
+require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/config/cors.php';
+foreach (['response', 'validator', 'jwt', 'crypto'] as $f) require_once __DIR__ . "/helpers/$f.php";
+foreach (['rate_limit', 'auth', 'admin', 'maintenance'] as $f) require_once __DIR__ . "/middleware/$f.php";
+foreach (glob(__DIR__ . '/services/*.php') ?: [] as $f) require_once $f;
+foreach (glob(__DIR__ . '/controllers/*Controller.php') ?: [] as $f) require_once $f;
 
 set_exception_handler(function (Throwable $e) {
   if ($e instanceof ApiError) json_out($e->status, ['success' => false, 'error' => ['code' => $e->errCode, 'message' => $e->getMessage()] + ($e->fields ? ['fields' => $e->fields] : [])]);

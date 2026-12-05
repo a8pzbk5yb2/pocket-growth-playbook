@@ -57,6 +57,35 @@ check(isset($invalidZeroTier['errors']['reward2']), 'Enabled plan with 0 reward 
 $validDisabled = plan_referral_validate_input(['enabled' => false, 'reward1' => 0, 'reward2' => 75, 'reward3' => 0]);
 check($validDisabled['errors'] === [] && $validDisabled['enabled'] === false, 'Disabled plan allows 0 rewards');
 
+// 6. Guard against double-inclusion via index.php glob() after ledger.php require_once
+require dirname(__DIR__) . '/api/v1/services/plan-referral-rewards.php';
+check(defined('PLAN_REFERRAL_MAX_INR') && PLAN_REFERRAL_MAX_INR === 1000000, 'Direct repeat require preserves PLAN_REFERRAL_MAX_INR without fatal redeclare');
+
+// 7. Boot api/v1/index.php end-to-end (loads config, helpers, middleware, services/*, controllers/*)
+$tmpCfg = tempnam(sys_get_temp_dir(), 'pbcfg');
+file_put_contents($tmpCfg, "<?php return ['allowed_origins' => [], 'cookie_domain' => ''];\n");
+try {
+  $indexFile = dirname(__DIR__) . '/api/v1/index.php';
+  $bootCode = sprintf(
+    "<?php\n\$_SERVER['REQUEST_METHOD'] = 'GET';\n\$_SERVER['REQUEST_URI'] = '/api/v1/auth/csrf';\nputenv(%s);\nrequire %s;\n",
+    var_export('PB_CONFIG=' . $tmpCfg, true),
+    var_export($indexFile, true)
+  );
+  $proc = proc_open([PHP_BINARY], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
+  check(is_resource($proc), 'Subprocess started for index.php boot test');
+  fwrite($pipes[0], $bootCode);
+  fclose($pipes[0]);
+  $stdout = stream_get_contents($pipes[1]);
+  $stderr = stream_get_contents($pipes[2]);
+  fclose($pipes[1]);
+  fclose($pipes[2]);
+  $code = proc_close($proc);
+  $decoded = json_decode((string)$stdout, true);
+  check($code === 0 && is_array($decoded) && ($decoded['success'] ?? false) === true && !empty($decoded['data']['csrfToken']), 'API entrypoint index.php boots without service redeclare error: ' . $stdout . ' ' . $stderr);
+} finally {
+  @unlink($tmpCfg);
+}
+
 // Stub API controller globals only when running DB integration checks
 if (in_array('--with-db', $argv, true)) {
   $name = getenv('PB_TEST_DB_NAME') ?: 'powerbank_plan_ref_test';

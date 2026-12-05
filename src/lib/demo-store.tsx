@@ -50,7 +50,8 @@ function seed() {
     { id: "N3", title: "Deposit request update", body: "Your demo deposit request DEP5001 is pending review.", to: [me.id], date: day(0), readBy: [] },
   ];
   const support = { whatsapp: "+91 9876543210", telegram: "@FruitgoSupport", supportContact: "support@fruitgo.in", pdfUrl: "" };
-  return { users, plans, investments, transactions, requests, giftCodes, notifications, support, currentUserId: null as string | null, adminUnread: 3 };
+  const withdrawalSettings = { withdrawalsEnabled: true, feeEnabled: true, feeBasisPoints: 500, minimum: 100, maximum: 500000 };
+  return { users, plans, investments, transactions, requests, giftCodes, notifications, support, withdrawalSettings, currentUserId: null as string | null, adminUnread: 3 };
 }
 
 export type DemoState = ReturnType<typeof seed>;
@@ -146,6 +147,7 @@ function useDemoCore() {
     markRead: (id: string, who: string) => up(d => ({ ...d, notifications: d.notifications.map(x => x.id === id && !x.readBy.includes(who) ? { ...x, readBy: [...x.readBy, who] } : x) })),
     markAllRead: (who: string) => up(d => ({ ...d, notifications: d.notifications.map(x => x.readBy.includes(who) ? x : { ...x, readBy: [...x.readBy, who] }), adminUnread: who === "admin" ? 0 : d.adminUnread })),
     saveSupport: (v: Partial<DemoState["support"]>) => up(d => ({ ...d, support: { ...d.support, ...v } })),
+    saveWithdrawalSettings: (v: Partial<DemoState["withdrawalSettings"]>) => up(d => ({ ...d, withdrawalSettings: { ...d.withdrawalSettings, ...v } })),
   };
   return { ...s, ...actions };
 }

@@ -57,16 +57,18 @@ function admin_withdrawal_settings_get(): never {
 
 function admin_withdrawal_settings_update(): never {
   $a=require_admin('admin'); $b=body(); $v=new V($b);
+  if (array_key_exists('withdrawalsEnabled', $b) && !is_bool($b['withdrawalsEnabled'])) $v->error('withdrawalsEnabled','Choose whether withdrawals are enabled');
   if (!is_bool($b['feeEnabled'] ?? null)) $v->error('feeEnabled','Choose whether fees are enabled');
   $bps=$v->int('feeBasisPoints',0,9999);
   $min=withdrawal_amount($b['minimum'] ?? null); $max=withdrawal_amount($b['maximum'] ?? null);
   if ($min<100 || $max<$min || $max>50000000) $v->error('maximum','Minimum must be at least ₹1; maximum must be at least minimum and at most ₹500,000');
   $v->done();
   tx(function(PDO $p) use($a,$b,$bps,$min,$max) {
-    withdrawal_settings($p,true);
-    $s=$p->prepare('UPDATE platform_settings SET setting_value=?,updated_by_admin_id=? WHERE setting_key=?');
-    foreach (['withdrawal_fee_enabled'=>$b['feeEnabled']?'1':'0','withdrawal_fee_basis_points'=>(string)$bps,'withdrawal_min_paise'=>(string)$min,'withdrawal_max_paise'=>(string)$max] as $key=>$val) $s->execute([$val,(int)$a['id'],$key]);
-    admin_log($a,'withdrawal_settings','platform_settings',null,['feeEnabled'=>$b['feeEnabled'],'feeBasisPoints'=>$bps,'minimumPaise'=>$min,'maximumPaise'=>$max]);
+    $cur=withdrawal_settings($p,true);
+    $enabled=array_key_exists('withdrawalsEnabled', $b) ? (bool)$b['withdrawalsEnabled'] : (bool)($cur['withdrawalsEnabled'] ?? true);
+    $s=$p->prepare('INSERT INTO platform_settings (setting_key,setting_value,updated_by_admin_id) VALUES (?,?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value),updated_by_admin_id=VALUES(updated_by_admin_id)');
+    foreach (['withdrawal_enabled'=>$enabled?'1':'0','withdrawal_fee_enabled'=>$b['feeEnabled']?'1':'0','withdrawal_fee_basis_points'=>(string)$bps,'withdrawal_min_paise'=>(string)$min,'withdrawal_max_paise'=>(string)$max] as $key=>$val) $s->execute([$key,$val,(int)$a['id']]);
+    admin_log($a,'withdrawal_settings','platform_settings',null,['withdrawalsEnabled'=>$enabled,'feeEnabled'=>$b['feeEnabled'],'feeBasisPoints'=>$bps,'minimumPaise'=>$min,'maximumPaise'=>$max]);
   });
   admin_withdrawal_settings_get();
 }

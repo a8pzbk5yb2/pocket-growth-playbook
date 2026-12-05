@@ -133,4 +133,23 @@ describe("Unified Transaction History and Withdrawal links", () => {
     expect(await screen.findByRole("link", { name: /Transaction History/i })).toHaveAttribute("href", "/history?tab=Withdrawal");
     expect(screen.queryByRole("link", { name: /Withdrawal History/i })).toBeNull();
   });
+
+  it("shows paused banner and disables submit on Withdraw when admin turns off Allow Withdrawals", async () => {
+    getMock.mockImplementation((path: string) => {
+      if (path === "/me/wallet") {
+        return Promise.resolve({
+          wallet: { depositBalance: 0, withdrawableBalance: 1000, pendingWithdrawalBalance: 0, availableBalance: 1000, totalDeposited: 0, totalEarned: 1000, totalWithdrawn: 0 },
+          bankAccounts: [],
+        });
+      }
+      if (path === "/me/withdrawal-settings") {
+        return Promise.resolve({ settings: { withdrawalsEnabled: false, feeEnabled: true, feeBasisPoints: 500, minimum: 100, maximum: 50000 } });
+      }
+      return Promise.resolve({});
+    });
+
+    renderWithQuery(<Withdraw />);
+    expect(await screen.findByText(/Withdrawals are currently paused by admin/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Withdrawals Paused/i })).toBeDisabled();
+  });
 });

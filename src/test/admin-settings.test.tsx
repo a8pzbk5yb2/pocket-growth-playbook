@@ -4,6 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { SettingsPage } from "@/routes/admin.settings";
 
+if (typeof globalThis.ResizeObserver === "undefined") {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 const getMock = vi.fn();
 const putMock = vi.fn();
 const toastSuccess = vi.fn();
@@ -185,5 +193,55 @@ describe("Admin SettingsPage encrypted gateway & SMS controls", () => {
         pdf_url: "",
       }),
     );
+  });
+
+  it("loads, validates, and saves Withdrawal Settings inside Admin Settings", async () => {
+    const initialWdr = {
+      withdrawalsEnabled: true,
+      feeEnabled: true,
+      feeBasisPoints: 500,
+      minimum: 100,
+      maximum: 500000,
+    };
+    getMock.mockImplementation((path: string) => {
+      if (path === "/admin/settings") return Promise.resolve({ settings: { site_name: "Fruitgo" }, secrets: {} });
+      if (path === "/admin/withdrawal-settings") return Promise.resolve({ settings: initialWdr });
+      return Promise.resolve({ items: [], total: 0, page: 1, perPage: 10 });
+    });
+    putMock.mockImplementation((_path: string, body: Record<string, unknown>) =>
+      Promise.resolve({ settings: body }),
+    );
+
+    renderWithQuery(<SettingsPage />);
+
+    const feeInput = (await screen.findByLabelText("Fee Percentage (%)")) as HTMLInputElement;
+    const minInput = screen.getByLabelText("Minimum (₹)") as HTMLInputElement;
+    const maxInput = screen.getByLabelText("Maximum (₹)") as HTMLInputElement;
+    await waitFor(() => expect(feeInput.value).toBe("5"));
+    expect(minInput.value).toBe("100");
+    expect(maxInput.value).toBe("500000");
+
+    fireEvent.change(minInput, { target: { value: "1000" } });
+    fireEvent.change(maxInput, { target: { value: "500" } });
+    fireEvent.click(document.querySelector('button[form="withdrawal-form"]') as HTMLButtonElement);
+    expect(toastError).toHaveBeenCalled();
+    expect(putMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("switch", { name: "Allow Withdrawals" }));
+    fireEvent.change(feeInput, { target: { value: "2.5" } });
+    fireEvent.change(minInput, { target: { value: "200" } });
+    fireEvent.change(maxInput, { target: { value: "100000" } });
+    fireEvent.click(document.querySelector('button[form="withdrawal-form"]') as HTMLButtonElement);
+
+    await waitFor(() =>
+      expect(putMock).toHaveBeenCalledWith("/admin/withdrawal-settings", {
+        withdrawalsEnabled: false,
+        feeEnabled: true,
+        feeBasisPoints: 250,
+        minimum: 200,
+        maximum: 100000,
+      }),
+    );
+    expect(screen.getByText("₹200")).toBeInTheDocument();
   });
 });

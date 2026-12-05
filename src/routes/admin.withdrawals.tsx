@@ -6,24 +6,24 @@ import { toast } from "sonner";
 import { meta } from "@/components/pb/shell";
 import { WithdrawalDetails } from "@/components/pb/withdrawal-detail";
 import { DateRange, SearchBox, StatCard, Table, Toolbar, money } from "@/components/panel/ui";
+import { WithdrawalSettingsFields } from "@/components/panel/withdrawal-settings-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { api, apiConfigured, errMessage, invalidateAdminMoneyQueries, invalidateMoneyQueries, WITHDRAWAL_STATUSES, type ApiAdmin, type ApiAdminWithdrawal, type ApiAdminWithdrawalsPage, type WithdrawalSettings } from "@/lib/api";
-import { withdrawalStatusLabel } from "@/lib/withdrawal";
+import { validateWithdrawalSettingsForm, withdrawalSettingsToForm, withdrawalStatusLabel, type WithdrawalSettingsFormValues } from "@/lib/withdrawal";
 export const Route = createFileRoute("/admin/withdrawals")({head:()=>meta("Withdrawal Management","Manage FruitGo withdrawal approval, MXPay bank payouts, fees and refunds."),component:WithdrawalManagement});
 function WithdrawalManagement() {
   const qc=useQueryClient(); const lock=useRef(false);
   const [search,setSearch]=useState(""); const [status,setStatus]=useState("all"); const [from,setFrom]=useState(""); const [to,setTo]=useState(""); const [page,setPage]=useState(1);
   const [detail,setDetail]=useState<string|null>(null); const [decision,setDecision]=useState<{row:ApiAdminWithdrawal;action:"approve"|"reject"}|null>(null); const [reason,setReason]=useState(""); const [busy,setBusy]=useState(false);
-  const [settingsOpen,setSettingsOpen]=useState(false); const [feeEnabled,setFeeEnabled]=useState(true); const [fee,setFee]=useState("5"); const [minimum,setMinimum]=useState("100"); const [maximum,setMaximum]=useState("500000");
+  const [settingsOpen,setSettingsOpen]=useState(false); const [wdrForm,setWdrForm]=useState<WithdrawalSettingsFormValues>(()=>withdrawalSettingsToForm());
   const params=new URLSearchParams({q:search,status,from,to,page:String(page)});
   const q=useQuery({queryKey:["admin-withdrawals",search,status,from,to,page],queryFn:()=>api.get<ApiAdminWithdrawalsPage>(`/admin/withdrawals?${params}`),enabled:apiConfigured(),refetchInterval:15_000,retry:false});
   const adminQ=useQuery({queryKey:["admin-me"],queryFn:()=>api.get<{admin:ApiAdmin}>("/admin/me"),enabled:apiConfigured(),staleTime:30_000});
   const canManage=adminQ.data?.admin.role==="admin"||adminQ.data?.admin.role==="super_admin";
-  useEffect(()=>{const s=q.data?.settings;if(s){setFeeEnabled(s.feeEnabled);setFee(String(s.feeBasisPoints/100));setMinimum(String(s.minimum));setMaximum(String(s.maximum));}},[q.data?.settings]);
+  useEffect(()=>{const s=q.data?.settings;if(s)setWdrForm(withdrawalSettingsToForm(s));},[q.data?.settings]);
   const counts=q.data?.counts; const totals=q.data?.totals;
   const refresh=()=>{invalidateAdminMoneyQueries(qc);invalidateMoneyQueries(qc);void qc.invalidateQueries({queryKey:["withdrawal-detail"]});};
   const decide=async()=>{
@@ -38,10 +38,10 @@ function WithdrawalManagement() {
   };
   const reconcile=async(id:string)=>{if(lock.current)return;lock.current=true;setBusy(true);try{const r=await api.post<{withdrawal:ApiAdminWithdrawal}>(`/admin/withdrawals/${id}/reconcile`);toast.success(`Status: ${withdrawalStatusLabel(r.withdrawal.status)}`);refresh();}catch(e){toast.error(errMessage(e));}finally{lock.current=false;setBusy(false);}};
   const saveSettings=async()=>{
-    const pct=Number(fee),min=Number(minimum),max=Number(maximum);
-    if(!/^\d{1,2}(?:\.\d{1,2})?$/.test(fee)||pct<0||pct>=100||!Number.isFinite(min)||!Number.isFinite(max)||min<1||max<min||max>500000){toast.error("Check fee percentage and withdrawal limits");return;}
+    const parsed=validateWithdrawalSettingsForm(wdrForm);
+    if(!parsed.ok){toast.error(parsed.error);return;}
     if(lock.current)return;lock.current=true;setBusy(true);
-    try{await api.put<{settings:WithdrawalSettings}>("/admin/withdrawal-settings",{feeEnabled,feeBasisPoints:Math.round(pct*100),minimum,maximum});toast.success("Withdrawal settings saved for new requests only");setSettingsOpen(false);refresh();void qc.invalidateQueries({queryKey:["withdrawal-settings"]});}catch(e){toast.error(errMessage(e));}finally{lock.current=false;setBusy(false);}
+    try{await api.put<{settings:WithdrawalSettings}>("/admin/withdrawal-settings",parsed.payload);toast.success("Withdrawal settings saved for new requests only");setSettingsOpen(false);refresh();void qc.invalidateQueries({queryKey:["withdrawal-settings"]});void qc.invalidateQueries({queryKey:["admin-withdrawal-settings"]});}catch(e){toast.error(errMessage(e));}finally{lock.current=false;setBusy(false);}
   };
   const stats=[
     {label:"Total Requests",value:totals?.requests??0,icon:Wallet},{label:"Pending Admin Approval",value:counts?.PENDING_ADMIN_APPROVAL??0,icon:Clock},
@@ -60,6 +60,6 @@ function WithdrawalManagement() {
     <div className="flex items-center justify-between text-xs text-muted-foreground"><span>Page {page} · {totals?.requests??0} matching requests</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Previous</Button><Button variant="outline" size="sm" disabled={page*50>=(totals?.requests??0)} onClick={()=>setPage(p=>p+1)}>Next</Button></div></div></section>
     <WithdrawalDetails id={detail} admin onClose={()=>setDetail(null)}/>
     <Dialog open={!!decision} onOpenChange={o=>{if(!o&&!busy)setDecision(null);}}><DialogContent><DialogHeader><DialogTitle>{decision?.action==="approve"?"Approve Withdrawal?":"Reject & Refund Withdrawal?"}</DialogTitle><DialogDescription>{decision?.row.id}</DialogDescription></DialogHeader>{decision&&<><div className="space-y-2 text-sm"><p><b>{decision.row.userName}</b> · {decision.row.userId}</p><p>Requested: <b>{money(decision.row.amount)}</b></p><p>Fee ({decision.row.feePercent??0}%): <b>{money(decision.row.feeAmount??0)}</b></p><p>Bank receives: <b>{money(decision.row.netPayout??decision.row.amount)}</b></p></div>{decision.action==="reject"?<div className="space-y-2"><Label htmlFor="reject-reason">Rejection Reason</Label><Input id="reject-reason" value={reason} maxLength={255} onChange={e=>setReason(e.target.value)} placeholder="Reason shown to the user"/><p className="text-sm text-muted-foreground">The full {money(decision.row.amount)} is refunded; no processing fee is charged.</p></div>:<p className="text-sm text-muted-foreground">Send only {money(decision.row.netPayout??decision.row.amount)} to MXPay. Funds remain pending until verified final payment.</p>}</>}<DialogFooter><Button variant="outline" disabled={busy} onClick={()=>setDecision(null)}>Cancel</Button><Button disabled={busy||decision?.action==="reject"&&reason.trim().length<3} onClick={()=>void decide()}>{busy?"Please wait…":decision?.action==="approve"?"Confirm Approval":"Confirm Rejection & Full Refund"}</Button></DialogFooter></DialogContent></Dialog>
-    <Dialog open={settingsOpen} onOpenChange={o=>{if(!busy)setSettingsOpen(o);}}><DialogContent><DialogHeader><DialogTitle>Withdrawal Settings</DialogTitle><DialogDescription>Only new requests use these settings. Existing fees and amounts never change.</DialogDescription></DialogHeader><div className="flex items-center justify-between"><Label htmlFor="withdrawal-fees">Enable Withdrawal Fees</Label><Switch id="withdrawal-fees" checked={feeEnabled} onCheckedChange={setFeeEnabled}/></div><div className="space-y-2"><Label htmlFor="fee-percent">Fee Percentage</Label><Input id="fee-percent" inputMode="decimal" value={fee} onChange={e=>setFee(e.target.value)}/></div><div className="space-y-2"><Label htmlFor="minimum">Minimum Withdrawal (₹)</Label><Input id="minimum" inputMode="decimal" value={minimum} onChange={e=>setMinimum(e.target.value)}/></div><div className="space-y-2"><Label htmlFor="maximum">Maximum Withdrawal (₹)</Label><Input id="maximum" inputMode="decimal" value={maximum} onChange={e=>setMaximum(e.target.value)}/></div><p className="text-sm">Total Fees Earned: <b className="text-primary">{money(totals?.feesEarned??0)}</b></p><DialogFooter><Button disabled={busy} onClick={()=>void saveSettings()}><Save/>{busy?"Saving…":"Save Settings"}</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={settingsOpen} onOpenChange={o=>{if(!busy)setSettingsOpen(o);}}><DialogContent><DialogHeader><DialogTitle>Withdrawal Settings</DialogTitle><DialogDescription>Only new requests use these settings. Existing fees and amounts never change.</DialogDescription></DialogHeader><WithdrawalSettingsFields values={wdrForm} onChange={setWdrForm} idPrefix="modal-wdr" /><p className="text-sm">Total Fees Earned: <b className="text-primary">{money(totals?.feesEarned??0)}</b></p><DialogFooter><Button disabled={busy} onClick={()=>void saveSettings()}><Save/>{busy?"Saving…":"Save Settings"}</Button></DialogFooter></DialogContent></Dialog>
   </>;
 }

@@ -13,7 +13,8 @@ function withdrawal_timeline(PDO $p, int $id): array {
 function withdrawal_settings(PDO $p, bool $lock = false): array {
   $s = $p->query("SELECT setting_key,setting_value FROM platform_settings WHERE setting_key LIKE 'withdrawal_%' ORDER BY setting_key" . ($lock ? ' FOR UPDATE' : ''));
   $m = $s->fetchAll(PDO::FETCH_KEY_PAIR);
-  return ['feeEnabled' => ($m['withdrawal_fee_enabled'] ?? '1') === '1',
+  return ['withdrawalsEnabled' => ($m['withdrawal_enabled'] ?? '1') === '1',
+    'feeEnabled' => ($m['withdrawal_fee_enabled'] ?? '1') === '1',
     'feeBasisPoints' => (int)($m['withdrawal_fee_basis_points'] ?? 500),
     'minimum' => paise_to_inr((int)($m['withdrawal_min_paise'] ?? 10000)),
     'maximum' => paise_to_inr((int)($m['withdrawal_max_paise'] ?? 50000000))];
@@ -28,6 +29,7 @@ function withdrawal_amount(mixed $value): int {
 }
 
 function withdrawal_quote(int $amount, array $settings): array {
+  if (($settings['withdrawalsEnabled'] ?? true) === false) fail(422,'withdrawals_disabled','Withdrawals are currently paused by admin');
   $bps = $settings['feeEnabled'] ? (int)$settings['feeBasisPoints'] : 0;
   if ($amount < inr_to_paise($settings['minimum']) || $amount > inr_to_paise($settings['maximum'])) fail(422,'withdrawal_limit','Amount must be within the withdrawal limits');
   if ($bps < 0 || $bps > 10000) fail(500,'invalid_settings','Withdrawal fee settings are invalid');

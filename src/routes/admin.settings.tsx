@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, CreditCard, Eye, EyeOff, FileText, Globe, Headphones, History, Info as Info2, KeyRound, LayoutGrid, Lock, Mail, MessageCircle, MessageSquare, RotateCcw, Save, Send, Server, Settings, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, ChevronLeft, ChevronRight, CreditCard, Eye, EyeOff, FileText, Globe, Headphones, History, Info as Info2, KeyRound, LayoutGrid, Lock, Mail, MessageCircle, MessageSquare, RotateCcw, Save, Send, Server, Settings, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import laptop from "@/assets/powerbank-home.webp.asset.json";
 import wallet from "@/assets/pb-wallet.webp.asset.json";
@@ -11,9 +11,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { meta } from "@/components/pb/shell";
 import { Section, Table } from "@/components/panel/ui";
-import { api, apiConfigured, errMessage, type ApiActivityLog, type ApiAdminSecretMeta, type ApiAdminSettingsResponse } from "@/lib/api";
+import { WithdrawalSettingsFields } from "@/components/panel/withdrawal-settings-fields";
+import { api, apiConfigured, errMessage, type ApiActivityLog, type ApiAdminSecretMeta, type ApiAdminSettingsResponse, type WithdrawalSettings } from "@/lib/api";
 import { fmtDate, useOptionalDemo } from "@/lib/demo-store";
 import { sanitizeHttpUrl } from "@/lib/public-pdf";
+import { validateWithdrawalSettingsForm, withdrawalSettingsToForm, type WithdrawalSettingsFormValues } from "@/lib/withdrawal";
 
 export const Route = createFileRoute("/admin/settings")({ head: () => meta("Settings", "Fruitgo platform settings and activity logs."), component: SettingsPage });
 
@@ -29,6 +31,7 @@ export function SettingsPage() {
   const qc = useQueryClient(); const real = apiConfigured(); const demo = useOptionalDemo();
   const [logPage, setLogPage] = useState(1);
   const settQ = useQuery({ queryKey: ["admin-settings"], queryFn: () => api.get<ApiAdminSettingsResponse>("/admin/settings"), enabled: real, staleTime: 30_000 });
+  const wdrQ = useQuery({ queryKey: ["admin-withdrawal-settings"], queryFn: () => api.get<{ settings: WithdrawalSettings }>("/admin/withdrawal-settings"), enabled: real, staleTime: 30_000 });
   const logsQ = useQuery({ queryKey: ["admin-activity-logs", logPage], queryFn: () => api.get<{ items: ApiActivityLog[]; total: number; page: number; perPage: number }>(`/admin/activity-logs?page=${logPage}&perPage=10`), enabled: real, staleTime: 15_000 });
 
   const [siteName, setSiteName] = useState("Fruitgo");
@@ -51,10 +54,13 @@ export function SettingsPage() {
   const [smsApiKey, setSmsApiKey] = useState("");
   const [smsSenderId, setSmsSenderId] = useState("");
   const [smsRoute, setSmsRoute] = useState("1");
+  const [wdrForm, setWdrForm] = useState<WithdrawalSettingsFormValues>(() =>
+    withdrawalSettingsToForm(real ? undefined : demo?.withdrawalSettings),
+  );
 
   const [savingToggle, setSavingToggle] = useState(false);
   const [curPw, setCurPw] = useState(""); const [newPw, setNewPw] = useState(""); const [confirmPw, setConfirmPw] = useState("");
-  const [busySection, setBusySection] = useState<null | "general" | "support" | "gateway" | "sms" | "pw">(null);
+  const [busySection, setBusySection] = useState<null | "general" | "support" | "gateway" | "sms" | "withdrawal" | "pw">(null);
 
   useEffect(() => {
     const s = settQ.data?.settings;
@@ -75,6 +81,10 @@ export function SettingsPage() {
     if (s["sms_sender_id"] !== undefined) setSmsSenderId(s["sms_sender_id"]);
     if (s["sms_route"]) setSmsRoute(s["sms_route"]);
   }, [settQ.data]);
+
+  useEffect(() => {
+    if (wdrQ.data?.settings) setWdrForm(withdrawalSettingsToForm(wdrQ.data.settings));
+  }, [wdrQ.data]);
 
   const applySettingsSave = async (section: "general" | "support" | "gateway" | "sms", payload: Record<string, unknown>, onOk?: () => void, successMsg = "Platform settings saved") => {
     if (!real) { toast.success("Saved locally — prototype controls don't change any real service"); return; }
@@ -165,6 +175,28 @@ export function SettingsPage() {
     );
   };
 
+  const saveWithdrawalSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = validateWithdrawalSettingsForm(wdrForm);
+    if (!parsed.ok) { toast.error(parsed.error); return; }
+    if (!real) {
+      demo?.saveWithdrawalSettings(parsed.payload);
+      toast.success("Withdrawal settings saved (demo)");
+      return;
+    }
+    setBusySection("withdrawal");
+    try {
+      const res = await api.put<{ settings: WithdrawalSettings }>("/admin/withdrawal-settings", parsed.payload);
+      qc.setQueryData(["admin-withdrawal-settings"], res);
+      setWdrForm(withdrawalSettingsToForm(res.settings));
+      void qc.invalidateQueries({ queryKey: ["withdrawal-settings"] });
+      void qc.invalidateQueries({ queryKey: ["admin-withdrawals"] });
+      void qc.invalidateQueries({ queryKey: ["admin-activity-logs"] });
+      toast.success("Withdrawal settings saved for new requests only");
+    } catch (er) { toast.error(errMessage(er)); }
+    finally { setBusySection(null); }
+  };
+
   const clearSecret = async (section: "gateway" | "sms", key: SecretKey) => {
     await applySettingsSave(section, { clear_secrets: [key] }, undefined, "Database key cleared — server config.php fallback active");
   };
@@ -248,7 +280,7 @@ export function SettingsPage() {
       <Card title="Payment Gateway" icon={CreditCard} art={<img src={wallet.url} alt="" className="h-32 object-contain" />} action={<SaveBtn form="gateway-form" busy={busySection === "gateway"} />}>
         <form id="gateway-form" onSubmit={e => void saveGateway(e)} className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-3 py-1.5 text-[11px] font-semibold">
-            <span>Gateway: <strong className="text-foreground">MXPay</strong> · Min Withdrawal: <strong className="text-foreground">₹100</strong></span>
+            <span>Gateway: <strong className="text-foreground">MXPay</strong> · Min Withdrawal: <strong className="text-foreground">₹{wdrForm.minimum || "100"}</strong></span>
             <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-success"><Lock className="size-3" />AES-256-GCM Encrypted</span>
           </div>
           <Row label="Channel ID (chid)"><Input placeholder="Enter MXPay channel ID" value={mxpayChid} onChange={e => setMxpayChid(e.target.value)} /></Row>
@@ -272,6 +304,11 @@ export function SettingsPage() {
               }
             />
           </Row>
+        </form>
+      </Card>
+      <Card title="Withdrawal Settings" icon={ArrowDownToLine} art={<ArrowDownToLine className="h-24 w-24 text-primary" strokeWidth={1.6} />} action={<SaveBtn form="withdrawal-form" busy={busySection === "withdrawal"} />}>
+        <form id="withdrawal-form" onSubmit={e => void saveWithdrawalSettings(e)}>
+          <WithdrawalSettingsFields values={wdrForm} onChange={setWdrForm} idPrefix="settings-wdr" />
         </form>
       </Card>
       <Card title="SMS Gateway" icon={MessageSquare} art={<MessageSquare className="h-28 w-28 fill-primary/10 text-primary" strokeWidth={1.6} />} action={<SaveBtn form="sms-form" busy={busySection === "sms"} />}>

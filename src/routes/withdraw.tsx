@@ -33,7 +33,8 @@ export function Withdraw() {
   const balance = q.data?.wallet.withdrawableBalance ?? 0;
   const bank = accounts.find(a => a.id === bankId);
   const calculation = settings ? withdrawalCalculation(amt, settings) : null;
-  const ready = real && !!settings && !!q.data;
+  const withdrawalsPaused = settings?.withdrawalsEnabled === false;
+  const ready = real && !!settings && !!q.data && !withdrawalsPaused;
   useEffect(() => {
     if (accounts.length && !accounts.some(a => a.id === bankId)) {
       const first = accounts.find(a => a.isDefault) ?? accounts[0];
@@ -69,6 +70,7 @@ export function Withdraw() {
   };
   return <MobileShell nav={false}><GreenHeader back title="Withdraw Funds" image={walletImg.url} /><main className="pb-money-content">
     {(q.isError || settingsQ.isError) && <p role="alert" className="mb-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{errMessage(q.error ?? settingsQ.error)}</p>}
+    {withdrawalsPaused && <p role="status" className="mb-4 rounded-xl border border-warning/40 bg-warning/15 p-3 text-sm font-medium text-foreground">Withdrawals are currently paused by admin. Please try again later.</p>}
     {!real && <p className="mb-4 text-sm text-muted-foreground">Withdrawals are unavailable until the server is connected.</p>}
     <div className="mb-5 text-center"><p className="text-sm font-semibold">Withdrawable Balance</p><p className="text-3xl font-extrabold text-primary-deep">{inr(balance)}</p></div>
     <div className="mb-5 grid grid-cols-2 gap-3"><div className="rounded-xl bg-secondary p-3"><p className="text-xs text-muted-foreground">Pending Withdrawal</p><strong>{inr(q.data?.wallet.pendingWithdrawalBalance ?? 0)}</strong></div><div className="rounded-xl bg-muted p-3"><p className="text-xs text-muted-foreground">Total Bank Payouts</p><strong>{inr(q.data?.wallet.totalWithdrawn ?? 0)}</strong></div></div>
@@ -78,7 +80,7 @@ export function Withdraw() {
     <div className="mt-5"><div className="flex items-center justify-between"><label htmlFor="bank">Bank Account</label><Button variant="ghost" size="sm" disabled={!real} onClick={()=>setBankOpen(true)} className="text-primary"><Plus className="size-3.5"/>Add Bank</Button></div><div className="pb-money-input gap-2"><Landmark className="size-5 shrink-0 text-primary"/><select id="bank" value={bankId} onChange={e=>{setBankId(e.target.value);pendingKey.current=null;}} className="w-full min-w-0 bg-transparent text-sm outline-none"><option value="">Select bank account</option>{accounts.map(a=><option value={a.id} key={a.id}>{a.bankName} {a.accountNumber}</option>)}</select></div>
     {bank && <dl className="mt-3 space-y-1 text-xs">{[["Bank Name",bank.bankName],["Account Holder",bank.accountName],["Account Number",bank.accountNumber],["IFSC",bank.ifsc]].map(([k,v])=><div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="break-words text-right font-semibold">{v}</dd></div>)}</dl>}</div>
     <div className="mt-5 rounded-xl bg-secondary p-4 text-sm"><div className="flex justify-between"><span>Withdrawal Amount</span><b>{inr((calculation?.amountPaise ?? 0)/100)}</b></div><div className="mt-2 flex justify-between"><span>Processing Fee ({settings?.feeEnabled ? settings.feeBasisPoints/100 : 0}%)</span><b>{inr((calculation?.feePaise ?? 0)/100)}</b></div><div className="mt-3 flex justify-between border-t border-primary/20 pt-3 font-extrabold text-primary-deep"><span>You Will Receive</span><span>{inr((calculation?.netPaise ?? 0)/100)}</span></div></div>
-    <div className="mt-5"><PrimaryButton disabled={!ready || busy} onClick={()=>void review()}>{busy?"Please wait…":"Review Withdrawal"}</PrimaryButton></div><p className="pb-security"><ShieldCheck/>Bank payout only after admin approval</p>
+    <div className="mt-5"><PrimaryButton disabled={!ready || busy} onClick={()=>void review()}>{busy?"Please wait…":withdrawalsPaused?"Withdrawals Paused":"Review Withdrawal"}</PrimaryButton></div><p className="pb-security"><ShieldCheck/>Bank payout only after admin approval</p>
     {confirmed && <p role="status" className="mb-3 rounded-xl bg-secondary p-3 text-sm text-primary-deep">{confirmed} is pending.</p>}
     <Button asChild variant="outline" className="w-full rounded-full"><Link to="/history" search={{ tab: "Withdrawal" }}><History/>Transaction History</Link></Button>
     <AddBankDialog open={bankOpen} onOpenChange={setBankOpen} onAdded={b=>setBankId(b.id)}/>

@@ -20,6 +20,7 @@ $quote=withdrawal_quote(100000,$settings);
 check($quote['feePaise']===5000,'₹1,000 has a ₹50 processing fee');
 check($quote['netPaise']===95000,'₹1,000 sends ₹950 to bank');
 check(withdrawal_quote(100000,array_replace($settings,['feeEnabled'=>false]))['netPaise']===100000,'Disabled fees preserve the full amount');
+check(rejects(fn()=>withdrawal_quote(100000,array_replace($settings,['withdrawalsEnabled'=>false])),'withdrawals_disabled'),'Paused withdrawals reject new quotes');
 check(withdrawal_quote(10010,$settings)['feePaise']===501,'Fee rounds half-up to paise');
 check(rejects(fn()=>withdrawal_quote(9900,$settings),'withdrawal_limit'),'Minimum enforced on server');
 check(rejects(fn()=>withdrawal_quote(50000001,$settings),'withdrawal_limit'),'Maximum enforced on server');

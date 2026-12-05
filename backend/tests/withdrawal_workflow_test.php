@@ -36,6 +36,7 @@ check(tx_display_status('pending','SUCCESS')==='success','Settled payout maps to
 check(tx_display_status('pending','FAILED')==='failed','Failed payout maps to failed in transaction history');
 check(tx_display_status('pending','REJECTED')==='failed','Rejected withdrawal maps to failed in transaction history');
 check(tx_display_status('success',null)==='success','Non-withdrawal transactions retain ledger status');
+check((tx_out(['tx_ref'=>'TX1','type'=>'withdrawal','bucket'=>'withdrawable','direction'=>'debit','amount_paise'=>10000,'balance_after_paise'=>0,'ref_id'=>'WDR1','status'=>'pending','withdrawal_status'=>'PENDING_ADMIN_APPROVAL','note'=>'Withdrawal requested — full amount held pending admin approval','created_at'=>'2026-12-05 00:00:00'])['note'] ?? '')==='','Legacy withdrawal note removed cleanly from transaction output');
 check(rejects(fn()=>withdrawal_gateway_ready(),'payout_verification_unconfigured'),'Undocumented callback contract blocks live payouts');
 
 $p=db();

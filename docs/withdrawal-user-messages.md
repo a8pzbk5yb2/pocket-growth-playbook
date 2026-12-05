@@ -70,18 +70,18 @@ Sources: `src/routes/withdraw.tsx`, `backend/api/v1/services/withdrawals.php`, `
 When `POST /me/withdrawals` succeeds:
 
 1. **Success Toast (`toast.success`):**
-   - `"Withdrawal submitted for admin approval"`
+   - `"Withdrawal submitted"`
 2. **Inline Confirmation Banner on `/withdraw` (`role="status"`):**
-   - `"<WDR_ORDER_ID> is pending admin approval."`
+   - `"<WDR_ORDER_ID> is pending."`
 3. **In-App Notification (`/notifications`):**
    - **Title:** `"Withdrawal <WDR_ORDER_ID>"`
-   - **Body:** `"Your withdrawal request is pending admin approval."`
+   - **Body:** `"Your withdrawal is pending"`
 4. **Transaction History Entry (`/history` → Withdrawal tab):**
    - **Type:** `"Withdrawal"`
-   - **Status Badge:** `pending`
-   - **Note:** `"Withdrawal requested — full amount held pending admin approval"`
+   - **Status Badge:** `Pending` *(all withdrawal statuses display cleanly as `Pending`, `Processing`, `Success`, or `Failed`)*
+   - **Note:** *(none — note removed)*
 5. **Withdrawal Details Timeline (`Details` button in `/history`):**
-   - **Description:** `"User submitted request — awaiting admin approval"`
+   - **Description:** `"User submitted request — awaiting"`
 
 ---
 
@@ -110,32 +110,33 @@ Shown if the API rejects the quote or withdrawal submission:
 Sources: `backend/api/v1/services/withdrawals.php`, `backend/api/v1/services/ledger.php`, `backend/api/v1/controllers/AdminMoneyController.php`, `src/routes/admin.index.tsx`, `src/components/pb/withdrawal-detail.tsx`, `src/lib/withdrawal.ts`
 
 ### A. Admin Approves & Sent to Payout Gateway (`APPROVED` / `PROCESSING`)
-- **Transaction History Status Badge:** `processing`
-- **Withdrawal Details Label (`Status` field):** `approved` / `processing`
+- **Transaction History Status Badge:** `Processing`
+- **Withdrawal Details Label (`Status` field):** `Processing`
 - **Timeline Entries:**
   - `"Admin approved bank payout"`
   - `"MXPay accepted payout; awaiting verified final confirmation"`
 
 ### B. Uncertain Gateway Response (`API_UNKNOWN`)
-- **Transaction History Status Badge:** `processing`
-- **Withdrawal Details Label (`Status` field):** `"Needs Verification"`
+- **Transaction History Status Badge:** `Processing`
+- **Withdrawal Details Label (`Status` field):** `Processing`
 - **Timeline / Note:**
   - `"Payout result is uncertain. Funds remain locked; verify status before any further action."`
 
 ### C. Bank Payout Succeeds (`SUCCESS`)
-- **Transaction History Status Badge:** `success`
+- **Transaction History Status Badge:** `Success`
 - **In-App Notification (`Withdrawal <WDR_ORDER_ID>`):**
   - `"Bank payout successful. Received ₹<netPayout>; processing fee ₹<earnedFee>."`
 - **Timeline Fallback (when gateway returns no custom message):**
   - `"Payment successful"`
 
 ### D. Admin Rejects or Bank Payout Fails (`REJECTED` / `FAILED`)
-- **Transaction History Status Badge (Withdrawal row):** `failed`
+- **Transaction History Status Badge (Withdrawal row):** `Failed`
 - **In-App Notification (`Withdrawal <WDR_ORDER_ID>`):**
   - `"<reason> Full amount ₹<refundedAmount> refunded; no fee charged."`
   - *(Example `<reason>`: admin-entered rejection note 3–255 chars, quick-reject default `"Rejected by admin"`, or payout failure default `"Payment permanently failed"`)*
 - **Refund Entry in Transaction History (`Other Income` tab → Type `Refund`):**
-  - **Status Badge:** `success`
+  - **Status Badge:** `Success`
   - **Note:** `"Full withdrawal refund — no processing fee charged"`
 - **Withdrawal Details Timeline Refund Entry:**
   - `"Full requested amount refunded to withdrawable balance"`
+

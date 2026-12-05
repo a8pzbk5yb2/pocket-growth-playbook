@@ -3,6 +3,7 @@ import type { ApiTransaction } from "./api";
 export const HISTORY_TABS = ["Deposit", "Withdrawal", "Other Income"] as const;
 export type HistoryTab = (typeof HISTORY_TABS)[number];
 export type TxDisplayStatus = "pending" | "processing" | "success" | "failed";
+export type TxDisplayLabel = "Pending" | "Processing" | "Success" | "Failed";
 
 type FilterableTx = {
   type: string;
@@ -36,6 +37,17 @@ export function normalizeTxStatus(status?: string | null): TxDisplayStatus {
   if (upper === "SUCCESS" || upper === "APPROVED_TX" || s.toLowerCase() === "approved") return "success";
   if (upper === "FAILED" || upper === "REJECTED") return "failed";
   return "pending";
+}
+
+/** Formats normalized status into user-facing label: Pending, Processing, Success, or Failed. */
+export function txStatusLabel(status?: string | null): TxDisplayLabel {
+  const map: Record<TxDisplayStatus, TxDisplayLabel> = {
+    pending: "Pending",
+    processing: "Processing",
+    success: "Success",
+    failed: "Failed",
+  };
+  return map[normalizeTxStatus(status)];
 }
 
 /** Filters wallet history items into Deposit, Withdrawal, or Other Income buckets. */

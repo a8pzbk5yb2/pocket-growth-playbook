@@ -99,10 +99,10 @@ describe("Unified Transaction History and Withdrawal links", () => {
     renderWithQuery(<TransactionHistory initialTab="Withdrawal" />);
 
     expect(await screen.findByText(/WDR001 ·/i)).toBeTruthy();
-    expect(screen.getByText("pending")).toBeTruthy();
-    expect(screen.getByText("processing")).toBeTruthy();
-    expect(screen.getByText("success")).toBeTruthy();
-    expect(screen.getByText("failed")).toBeTruthy();
+    expect(screen.getByText("Pending")).toBeTruthy();
+    expect(screen.getByText("Processing")).toBeTruthy();
+    expect(screen.getByText("Success")).toBeTruthy();
+    expect(screen.getByText("Failed")).toBeTruthy();
 
     fireEvent.click(screen.getAllByRole("button", { name: /Details/i })[1]!);
     await waitFor(() => expect(screen.getByTestId("withdrawal-detail")).toHaveTextContent("WDR002"));

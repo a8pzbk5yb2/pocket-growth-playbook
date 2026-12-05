@@ -9,7 +9,7 @@ import { Status } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, type ApiTransaction } from "@/lib/api";
 import { inr } from "@/lib/demo-data";
 import { fmtDate } from "@/lib/demo-store";
-import { HISTORY_TABS, filterHistoryTransactions, isWithdrawalTx, normalizeTxStatus, parseHistoryTab, type HistoryTab } from "@/lib/history";
+import { HISTORY_TABS, filterHistoryTransactions, isWithdrawalTx, parseHistoryTab, txStatusLabel, type HistoryTab } from "@/lib/history";
 import { usePreservedState } from "@/lib/navigation";
 import { useMe } from "@/lib/use-me";
 
@@ -84,7 +84,7 @@ export function TransactionHistory({ initialTab }: { initialTab?: HistoryTab | u
       {real && q.isLoading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
         : real && q.isError ? <p role="alert" className="py-6 text-center text-sm text-destructive">{errMessage(q.error)}</p>
         : rows.length ? <ul className="space-y-2">{rows.map(x => {
-          const displayStatus = normalizeTxStatus(x.status);
+          const displayStatus = txStatusLabel(x.status);
           const isWdr = isWithdrawalTx(x);
           return <li key={x.id} className="rounded-2xl bg-card p-3 text-sm shadow-card">
             <div className="flex items-center justify-between gap-3">

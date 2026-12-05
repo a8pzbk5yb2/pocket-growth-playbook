@@ -28,6 +28,10 @@ function tx_out(array $t): array {
   $typeLabel = $t['type'] === 'referral'
     ? referral_history_label($t['note'] ?? null)
     : ($labels[$t['type']] ?? ucfirst($t['type']));
+  $note = $t['note'];
+  if ($t['type'] === 'withdrawal' && $note === 'Withdrawal requested — full amount held pending admin approval') {
+    $note = '';
+  }
   return [
     'id' => $t['tx_ref'],
     'type' => $typeLabel,
@@ -38,7 +42,7 @@ function tx_out(array $t): array {
     'balanceAfter' => paise_to_inr((int)$t['balance_after_paise']),
     'ref' => $t['ref_id'] ?? $t['tx_ref'],
     'status' => tx_display_status((string)$t['status'], is_string($t['withdrawal_status'] ?? null) ? $t['withdrawal_status'] : null),
-    'note' => $t['note'],
+    'note' => $note,
     'date' => iso_utc($t['created_at']),
   ];
 }

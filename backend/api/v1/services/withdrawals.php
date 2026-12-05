@@ -97,10 +97,10 @@ function withdrawal_submit(PDO $p, int $uid, int $amount, int $bankId, string $k
   $p->prepare("INSERT INTO withdrawals (order_id,user_id,bank_account_id,bank_name,account_number,account_name,ifsc,amount_paise,fee_basis_points,fee_paise,net_paise,request_key,request_fingerprint,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDING_ADMIN_APPROVAL')")
     ->execute([$order,$uid,$bankId,$bank['bank_name'],$bank['account_number'],$bank['account_name'],$bank['ifsc'],$amount,$quote['feeBasisPoints'],$quote['feePaise'],$quote['netPaise'],$key,$fingerprint]);
   $p->prepare('UPDATE wallets SET withdrawable_paise=withdrawable_paise-?,pending_withdrawal_paise=pending_withdrawal_paise+? WHERE user_id=?')->execute([$amount,$amount,$uid]);
-  record_wallet_tx($p,$uid,'withdrawal','withdrawable','debit',$amount,(int)$wallet['deposit_paise']+(int)$wallet['withdrawable_paise']-$amount,$order,'pending','Withdrawal requested — full amount held pending admin approval');
+  record_wallet_tx($p,$uid,'withdrawal','withdrawable','debit',$amount,(int)$wallet['deposit_paise']+(int)$wallet['withdrawable_paise']-$amount,$order,'pending','');
   $w = withdrawal_row($p,$order);
-  withdrawal_event($p,$w,'submitted','PENDING_ADMIN_APPROVAL','User submitted request — awaiting admin approval');
-  withdrawal_notify($p,$w,'Your withdrawal request is pending admin approval.');
+  withdrawal_event($p,$w,'submitted','PENDING_ADMIN_APPROVAL','User submitted request — awaiting');
+  withdrawal_notify($p,$w,'Your withdrawal is pending');
   return $w;
 }
 

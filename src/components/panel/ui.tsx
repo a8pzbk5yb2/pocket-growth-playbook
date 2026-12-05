@@ -19,7 +19,7 @@ export function Avatar({ name, size = "h-9 w-9" }: { name: string; size?: string
 }
 
 const tone: Record<string, string> = { active: "bg-success/15 text-success", success: "bg-success/15 text-success", approved: "bg-success/15 text-success", verified: "bg-success/15 text-success", completed: "bg-sky/15 text-sky", processing: "bg-sky/15 text-sky", pending: "bg-warning/20 text-orange", inactive: "bg-muted text-muted-foreground", paused: "bg-muted text-muted-foreground", blocked: "bg-destructive/15 text-destructive", rejected: "bg-destructive/15 text-destructive", failed: "bg-destructive/15 text-destructive", read: "bg-muted text-muted-foreground", unread: "bg-primary/15 text-primary-deep" };
-export function Status({ s }: { s: string }) { return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${tone[s] ?? "bg-muted"}`}>{s}</span>; }
+export function Status({ s }: { s: string }) { return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${tone[s.toLowerCase()] ?? "bg-muted"}`}>{s}</span>; }
 
 const sparkTone: Record<string, string> = { "text-primary": "var(--primary)", "text-violet": "var(--violet)", "text-sky": "var(--sky)", "text-orange": "var(--orange)", "text-rose": "var(--rose)", "text-destructive": "var(--destructive)", "text-success": "var(--success)" };
 export function StatCard({ icon: Icon, label, value, trend, color = "text-primary bg-primary/12", spark }: { icon: LucideIcon; label: string; value: ReactNode; trend?: string; color?: string; spark?: number[] }) {

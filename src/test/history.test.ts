@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterHistoryTransactions, isWithdrawalTx, normalizeTxStatus, parseHistoryTab } from "@/lib/history";
+import { filterHistoryTransactions, isWithdrawalTx, normalizeTxStatus, parseHistoryTab, txStatusLabel } from "@/lib/history";
 
 describe("Transaction History filters", () => {
   const apiRows = [
@@ -57,6 +57,15 @@ describe("Transaction History filters", () => {
     expect(normalizeTxStatus("FAILED")).toBe("failed");
     expect(normalizeTxStatus("REJECTED")).toBe("failed");
     expect(normalizeTxStatus("failed")).toBe("failed");
+
+    expect(txStatusLabel("pending")).toBe("Pending");
+    expect(txStatusLabel("PENDING_ADMIN_APPROVAL")).toBe("Pending");
+    expect(txStatusLabel("APPROVED")).toBe("Processing");
+    expect(txStatusLabel("PROCESSING")).toBe("Processing");
+    expect(txStatusLabel("API_UNKNOWN")).toBe("Processing");
+    expect(txStatusLabel("SUCCESS")).toBe("Success");
+    expect(txStatusLabel("FAILED")).toBe("Failed");
+    expect(txStatusLabel("REJECTED")).toBe("Failed");
 
     expect(parseHistoryTab("Withdrawal")).toBe("Withdrawal");
     expect(parseHistoryTab("Invalid")).toBeUndefined();

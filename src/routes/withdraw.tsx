@@ -60,7 +60,7 @@ export function Withdraw() {
       const response = await api.post<{ withdrawal: { id: string } }>("/me/withdrawals", { amount: quote.amount.toFixed(2), bankAccountId: Number(bankId), requestKey: pendingKey.current, quote: { feeBasisPoints: quote.feeBasisPoints, feePaise: quote.feePaise, netPaise: quote.netPaise } });
       setConfirmed(response.withdrawal.id); setQuote(null); setAmt(""); pendingKey.current = null;
       invalidateMoneyQueries(qc);
-      toast.success("Withdrawal submitted for admin approval");
+      toast.success("Withdrawal submitted");
     } catch (e) {
       toast.error(errMessage(e));
       void settingsQ.refetch();
@@ -79,7 +79,7 @@ export function Withdraw() {
     {bank && <dl className="mt-3 space-y-1 text-xs">{[["Bank Name",bank.bankName],["Account Holder",bank.accountName],["Account Number",bank.accountNumber],["IFSC",bank.ifsc]].map(([k,v])=><div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="break-words text-right font-semibold">{v}</dd></div>)}</dl>}</div>
     <div className="mt-5 rounded-xl bg-secondary p-4 text-sm"><div className="flex justify-between"><span>Withdrawal Amount</span><b>{inr((calculation?.amountPaise ?? 0)/100)}</b></div><div className="mt-2 flex justify-between"><span>Processing Fee ({settings?.feeEnabled ? settings.feeBasisPoints/100 : 0}%)</span><b>{inr((calculation?.feePaise ?? 0)/100)}</b></div><div className="mt-3 flex justify-between border-t border-primary/20 pt-3 font-extrabold text-primary-deep"><span>You Will Receive</span><span>{inr((calculation?.netPaise ?? 0)/100)}</span></div></div>
     <div className="mt-5"><PrimaryButton disabled={!ready || busy} onClick={()=>void review()}>{busy?"Please wait…":"Review Withdrawal"}</PrimaryButton></div><p className="pb-security"><ShieldCheck/>Bank payout only after admin approval</p>
-    {confirmed && <p role="status" className="mb-3 rounded-xl bg-secondary p-3 text-sm text-primary-deep">{confirmed} is pending admin approval.</p>}
+    {confirmed && <p role="status" className="mb-3 rounded-xl bg-secondary p-3 text-sm text-primary-deep">{confirmed} is pending.</p>}
     <Button asChild variant="outline" className="w-full rounded-full"><Link to="/history" search={{ tab: "Withdrawal" }}><History/>Transaction History</Link></Button>
     <AddBankDialog open={bankOpen} onOpenChange={setBankOpen} onAdded={b=>setBankId(b.id)}/>
     <Dialog open={!!quote} onOpenChange={o=>{if(!o&&!busy)setQuote(null);}}><DialogContent><DialogHeader><DialogTitle>Confirm Withdrawal</DialogTitle><DialogDescription>Your full requested amount is held until the bank payout completes. A rejected or failed payout receives a full refund.</DialogDescription></DialogHeader>{quote && <dl className="space-y-3 text-sm">{[["Withdrawal Amount",inr(quote.amount)],[`Withdrawal Fee (${quote.feePercent}%)`,inr(quote.feeAmount)],["You Will Receive",inr(quote.netPayout)],["Bank",bank?.bankName],["Account",bank?.accountNumber]].map(([k,v])=><div key={k} className="flex justify-between gap-4"><dt>{k}</dt><dd className="font-bold">{v}</dd></div>)}</dl>}<DialogFooter><Button variant="outline" disabled={busy} onClick={()=>setQuote(null)}>Cancel</Button><Button disabled={busy} onClick={()=>void submit()}>{busy?"Submitting…":"Confirm Withdrawal"}</Button></DialogFooter></DialogContent></Dialog>

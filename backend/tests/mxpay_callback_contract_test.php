@@ -113,6 +113,20 @@ $errLongIp = withdrawal_gateway_error_message([
 ]);
 check(strlen($errLongIp) <= 255 && str_contains($errLongIp, 'Server IP: 2a02:4780:11:2054:0:18c7:cdc1:10'), 'Keeps long error + IPv6 Server IP within 255 chars');
 
+$errDualIp = withdrawal_gateway_error_message([
+  'http' => 200,
+  'error' => null,
+  'local_ipv4' => '145.79.210.92',
+  'local_ipv6' => '2a02:4780:11:2054:0:18c7:cdc1:10',
+  'json' => ['status' => false, 'message' => 'Illegal IP address. Please whitelist your IP in your profile or contact support.'],
+]);
+check(
+  strlen($errDualIp) <= 255
+  && str_contains($errDualIp, 'IPv4: 145.79.210.92')
+  && str_contains($errDualIp, 'IPv6: 2a02:4780:11:2054:0:18c7:cdc1:10'),
+  'Includes both IPv4 and IPv6 within 255 chars when available'
+);
+
 $errPrivIp = withdrawal_gateway_error_message([
   'http' => 200,
   'error' => null,

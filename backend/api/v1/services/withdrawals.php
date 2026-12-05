@@ -149,15 +149,47 @@ function withdrawal_gateway_ready(): array {
 }
 
 /** Returns the first valid public IPv4/IPv6 candidate for gateway IP whitelist diagnostics. */
-function withdrawal_first_public_ip(array $candidates): ?string {
+function withdrawal_first_public_ip(array $candidates, int $familyFlag = 0): ?string {
+  $flags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | $familyFlag;
   foreach ($candidates as $c) {
     if (!is_string($c)) continue;
     $t = trim($c);
-    if ($t !== '' && filter_var($t, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false) {
+    if ($t !== '' && filter_var($t, FILTER_VALIDATE_IP, $flags) !== false) {
       return $t;
     }
   }
   return null;
+}
+
+/** Collects public IPv4 and IPv6 addresses from cURL, local interfaces, and host DNS on failures. */
+function withdrawal_discover_public_ips(?string $curlLocalIp): array {
+  $candidates = [$curlLocalIp, $_SERVER['SERVER_ADDR'] ?? null];
+  if (function_exists('net_get_interfaces')) {
+    $ifaces = @net_get_interfaces();
+    if (is_array($ifaces)) {
+      foreach ($ifaces as $iface) {
+        foreach ($iface['unicast'] ?? [] as $u) {
+          if (is_string($u['address'] ?? null)) $candidates[] = $u['address'];
+        }
+      }
+    }
+  }
+  $ipv4 = withdrawal_first_public_ip($candidates, FILTER_FLAG_IPV4);
+  $ipv6 = withdrawal_first_public_ip($candidates, FILTER_FLAG_IPV6);
+  $host = php_uname('n');
+  if ($host !== '') {
+    if ($ipv4 === null) {
+      $h4 = @gethostbyname($host);
+      $ipv4 = withdrawal_first_public_ip([is_string($h4) ? $h4 : null], FILTER_FLAG_IPV4);
+    }
+    if ($ipv6 === null && function_exists('dns_get_record')) {
+      $recs = @dns_get_record($host, DNS_AAAA);
+      if (is_array($recs)) {
+        $ipv6 = withdrawal_first_public_ip(array_map(fn($r) => $r['ipv6'] ?? null, $recs), FILTER_FLAG_IPV6);
+      }
+    }
+  }
+  return ['ipv4' => $ipv4, 'ipv6' => $ipv6];
 }
 
 /** Sends once, with no retries. Even invalid JSON or HTTP errors remain uncertain. */
@@ -184,9 +216,18 @@ function withdrawal_gateway_request(array $params, string $path = '/api/payout')
   $http = (int)curl_getinfo($ch,CURLINFO_HTTP_CODE);
   $curlLocalIp = defined('CURLINFO_LOCAL_IP') ? (string)curl_getinfo($ch, CURLINFO_LOCAL_IP) : '';
   curl_close($ch);
-  $hostIp = ($host = php_uname('n')) !== '' ? @gethostbyname($host) : '';
-  $publicIp = withdrawal_first_public_ip([$curlLocalIp, $_SERVER['SERVER_ADDR'] ?? null, is_string($hostIp) ? $hostIp : null]);
-  return ['raw'=>is_string($raw)?$raw:'','json'=>is_string($raw)?json_decode($raw,true):null,'http'=>$http,'local_ip'=>$publicIp ?? trim($curlLocalIp),'error'=>$errno ? 'transport_error_'.$errno : null];
+  $json = is_string($raw) ? json_decode($raw, true) : null;
+  $ok = !$errno && $http >= 200 && $http < 300 && is_array($json) && ($json['status'] ?? null) === true;
+  $ips = $ok ? ['ipv4' => null, 'ipv6' => null] : withdrawal_discover_public_ips($curlLocalIp);
+  return [
+    'raw'=>is_string($raw)?$raw:'',
+    'json'=>$json,
+    'http'=>$http,
+    'local_ip'=>$ips['ipv4'] ?? $ips['ipv6'] ?? trim($curlLocalIp),
+    'local_ipv4'=>$ips['ipv4'],
+    'local_ipv6'=>$ips['ipv6'],
+    'error'=>$errno ? 'transport_error_'.$errno : null,
+  ];
 }
 
 /** Formats a concise, secret-redacted MXPay failure reason without losing fail-closed locks. */
@@ -194,7 +235,9 @@ function withdrawal_gateway_error_message(array $result): string {
   $http = (int)($result['http'] ?? 0);
   $err = is_string($result['error'] ?? null) ? trim($result['error']) : '';
   $json = is_array($result['json'] ?? null) ? $result['json'] : [];
-  $ip = withdrawal_first_public_ip([$json['ip'] ?? null, $json['client_ip'] ?? null, $json['server_ip'] ?? null, $result['local_ip'] ?? null]);
+  $candidates = [$json['ip'] ?? null, $json['client_ip'] ?? null, $json['server_ip'] ?? null, $json['ipv4'] ?? null, $json['ipv6'] ?? null, $result['local_ip'] ?? null, $result['local_ipv4'] ?? null, $result['local_ipv6'] ?? null];
+  $ipv4 = withdrawal_first_public_ip($candidates, FILTER_FLAG_IPV4);
+  $ipv6 = withdrawal_first_public_ip($candidates, FILTER_FLAG_IPV6);
   $rawMsg = null;
   foreach (['message', 'error', 'msg'] as $k) {
     if (isset($json[$k]) && is_string($json[$k]) && trim($json[$k]) !== '') {
@@ -202,7 +245,9 @@ function withdrawal_gateway_error_message(array $result): string {
       break;
     }
   }
-  $ipLabel = $ip !== null ? "Server IP: $ip" : null;
+  $ipLabel = ($ipv4 !== null && $ipv6 !== null)
+    ? "IPv4: $ipv4, IPv6: $ipv6"
+    : ($ipv4 !== null ? "Server IP: $ipv4" : ($ipv6 !== null ? "Server IP: $ipv6" : null));
   if ($rawMsg !== null) {
     $clean = trim((string)preg_replace('/\s+/', ' ', $rawMsg));
     $clean = (string)preg_replace(['/\b[A-F0-9]{8}(?:-[A-F0-9]{8}){3,}\b/i', '/\b[a-f0-9]{32,}\b/i'], '***', $clean);

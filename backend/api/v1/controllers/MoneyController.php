@@ -299,7 +299,16 @@ function money_investment_create(): never {
     $dailyPaise = (int)$plan['display_daily'] * 100;
     $days = (int)$plan['duration_days'];
 
-    $w = lock_wallet($p, $uid);
+    // Resolve inviter before acquiring wallet locks so buyer & referrer locks are always taken in ascending user_id order.
+    $referrerId = plan_referral_referrer_for_buyer($p, $uid);
+    $walletUserIds = array_values(array_unique($referrerId !== null ? [$uid, $referrerId] : [$uid]));
+    sort($walletUserIds, SORT_NUMERIC);
+    $lockedWallets = [];
+    foreach ($walletUserIds as $wid) {
+      $lockedWallets[$wid] = lock_wallet($p, (int)$wid);
+    }
+
+    $w = $lockedWallets[$uid];
     $dep = (int)$w['deposit_paise'];
     $wdr = (int)$w['withdrawable_paise'];
     if ($dep + $wdr < $pricePaise) {
@@ -317,12 +326,18 @@ function money_investment_create(): never {
       ->execute([$invId, $uid, $planId, $pricePaise, $dailyPaise, $days]);
     record_wallet_tx($p, $uid, 'investment', $bucket, 'debit', $pricePaise, $newDep + $newWdr, $invId, 'success', 'Invested in ' . $plan['name']);
     $joiningBonus = award_joining_bonus($p, $uid, $invId);
+    $planReferral = award_plan_referral_reward($p, $uid, $plan, $invId, $pricePaise, $referrerId);
 
     $is = $p->prepare('SELECT i.*, p.name AS plan_name, p.icon AS plan_icon, p.image_url AS plan_image_url FROM investments i JOIN plans p ON p.id = i.plan_id WHERE i.public_id = ?');
     $is->execute([$invId]);
     $ws = $p->prepare('SELECT * FROM wallets WHERE user_id = ?');
     $ws->execute([$uid]);
-    return ['investment' => investment_out($is->fetch()), 'wallet' => wallet_out($ws->fetch()), 'joiningBonus' => $joiningBonus];
+    return [
+      'investment' => investment_out($is->fetch()),
+      'wallet' => wallet_out($ws->fetch()),
+      'joiningBonus' => $joiningBonus,
+      'planReferralAwarded' => (bool)$planReferral['credited'],
+    ];
   });
 
   ok($res, 201);

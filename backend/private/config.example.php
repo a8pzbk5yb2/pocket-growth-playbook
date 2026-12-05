@@ -22,11 +22,11 @@ return [
     // Payout credentials are read ONLY from MXPAY_API_KEY and MXPAY_PAYOUT_CALLBACK_SECRET environment variables.
     // Do not enable until MXPay confirms authentication and final-status/status-query contract.
     'payout_verification_confirmed' => false,
-    'payout_callback_auth' => '', // provider-confirmed 'hmac_sha256' (X-MXPay-Signature over raw body) or 'callback_token'
+    'payout_callback_auth' => '', // provider-confirmed 'hmac_sha256' or 'callback_token' (MXPay POSTs form data to passed callback URL)
     'payout_callback_url' => 'https://app.yourdomain.com/api/public/v1/mxpay/callback',
-    'payout_status_path' => '', // provider-confirmed relative /api/... POST accepting api_key and order_id
-    'payout_success_values' => ['SUCCESS'], // replace ONLY with documented final status values
-    'payout_failure_values' => ['FAILED'],
+    'payout_status_path' => '', // leave '' when provider has no status-check API; reconcile will fail closed safely
+    'payout_success_values' => ['success'], // MXPay sends lowercase 'success' / 'failed' with payamount + tradeId
+    'payout_failure_values' => ['failed'],
     'payout_processing_values' => ['PROCESSING'],
     'payout_debug_log' => false, // Temporary diagnostic: logs sanitized callback payload to storage/logs/mxpay-payout-callback.txt
   ],

@@ -106,7 +106,12 @@ try { tx(function(PDO $p) use($rollback){ withdrawal_settle($p,withdrawal_row($p
 check(wallet_test()===$before&&withdrawal_row($p,$rollback['order_id'])['status']==='PENDING_ADMIN_APPROVAL','Failed transaction rolls back wallet, status and refund ledger');
 $constraint=false;try{$p->prepare("UPDATE withdrawals SET earned_fee_paise=1 WHERE id=?")->execute([(int)$rollback['id']]);}catch(PDOException $e){$constraint=true;}
 check($constraint,'Database prevents earned fee before successful payout');
-$cfg['mxpay']=['payout_verification_confirmed'=>true,'payout_callback_auth'=>'hmac_sha256','payout_callback_url'=>'https://example.test/api/public/v1/mxpay/callback'];
+$cfg['mxpay']=['payout_verification_confirmed'=>true,'payout_callback_auth'=>'hmac_sha256','payout_callback_url'=>'https://example.test/api/public/v1/mxpay/callback','payout_success_values'=>['success','SUCCESS'],'payout_failure_values'=>['failed','FAILED']];
+$mxFail=submit_test('withdrawal-request-key-0006',$expected);
+$p->prepare("UPDATE withdrawals SET status='PROCESSING' WHERE id=?")->execute([(int)$mxFail['id']]);
+tx(fn(PDO $p)=>withdrawal_apply_verified($p,['order_id'=>$mxFail['order_id'],'payamount'=>'950','status'=>'failed','tradeId'=>'TXN_MX_FAIL_01','bank_name'=>'HDFC Bank','acc_number'=>'123456789012','acc_name'=>'Rahul Sharma','ifsc'=>'HDFC0001234']));
+$mxRow=withdrawal_row($p,$mxFail['order_id']);
+check($mxRow['status']==='FAILED'&&(int)$mxRow['refunded_paise']===100000&&$mxRow['gateway_transaction_id']==='TXN_MX_FAIL_01','MXPay form callback fields (payamount, tradeId, failed) settle refund and store tradeId');
 putenv('MXPAY_API_KEY=isolated-payout-fixture-only');putenv('MXPAY_PAYOUT_CALLBACK_SECRET=isolated-callback-fixture-only');
 $_SERVER['HTTP_X_MXPAY_SIGNATURE']='invalid';
 check(rejects(fn()=>withdrawal_callback_auth('fixture'),'forbidden'),'Invalid callback signature rejected');

@@ -2,14 +2,20 @@
 declare(strict_types=1);
 /** MxPay payment collection and payout webhook handlers (CSRF-exempt, token-authenticated). */
 
+/** Decodes webhook payloads across JSON, $_POST multipart/form-data, and form-urlencoded bodies. */
+function mxpay_parse_webhook_payload(string $raw, array $post): array {
+  $decoded = $raw !== '' ? json_decode($raw, true) : null;
+  if (is_array($decoded)) return $decoded;
+  if (!empty($post)) return $post;
+  if ($raw === '') return [];
+  parse_str($raw, $parsed);
+  return is_array($parsed) ? $parsed : [];
+}
+
 function mxpay_webhook_input(): array {
   $raw = file_get_contents('php://input') ?: '';
   if (strlen($raw) > 65536) fail(413, 'too_large', 'Payload too large');
-  $decoded = $raw !== '' ? json_decode($raw, true) : null;
-  if (is_array($decoded)) return $decoded;
-  if (!empty($_POST)) return $_POST;
-  parse_str($raw, $parsed);
-  return is_array($parsed) ? $parsed : [];
+  return mxpay_parse_webhook_payload($raw, $_POST);
 }
 
 function mxpay_is_success(mixed $v): bool {
@@ -64,8 +70,7 @@ function webhook_withdrawal_callback(): never {
   $raw = file_get_contents('php://input') ?: '';
   if (strlen($raw)>65536) fail(413,'too_large','Payload too large');
   withdrawal_callback_auth($raw);
-  $input = json_decode($raw,true);
-  if (!is_array($input)) { parse_str($raw,$input); }
+  $input = mxpay_parse_webhook_payload($raw, $_POST);
   if (!is_array($input) || count($input)>40) fail(422,'validation','Invalid callback payload');
   $result = tx(fn(PDO $p)=>withdrawal_apply_verified($p,$input));
   ok(['received'=>true]+$result);

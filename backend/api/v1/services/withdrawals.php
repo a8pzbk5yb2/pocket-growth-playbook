@@ -22,7 +22,7 @@ function withdrawal_settings(PDO $p, bool $lock = false): array {
 
 function withdrawal_amount(mixed $value): int {
   if (!is_int($value) && !is_float($value) && !is_string($value)) fail(422,'validation','Enter a valid withdrawal amount');
-  $v = (string)$value;
+  $v = trim((string)$value);
   if (!preg_match('/^\d{1,7}(?:\.\d{1,2})?$/', $v)) fail(422,'validation','Use a positive amount with at most two decimal places');
   $parts = explode('.', $v);
   return (int)$parts[0] * 100 + (int)str_pad($parts[1] ?? '', 2, '0');
@@ -206,14 +206,29 @@ function withdrawal_verified_status(array $input): string {
   return 'API_UNKNOWN';
 }
 
+/** Normalizes verified provider callback fields (supports standard and MXPay payamount/tradeId form keys). */
+function withdrawal_callback_fields(array $input): array {
+  $rawAmount = $input['amount'] ?? $input['payamount'] ?? null;
+  if (isset($input['amount'], $input['payamount']) && withdrawal_amount($input['amount']) !== withdrawal_amount($input['payamount'])) {
+    fail(422,'amount_mismatch','Conflicting payout amount fields');
+  }
+  $status = withdrawal_verified_status($input);
+  $rawId = $input['transaction_id'] ?? $input['tradeId'] ?? null;
+  $id = (is_string($rawId) || is_int($rawId)) && trim((string)$rawId) !== '' ? substr(trim((string)$rawId),0,128) : null;
+  $msg = is_string($input['message'] ?? null) ? trim($input['message']) : '';
+  $reason = $msg !== '' ? substr($msg,0,255) : ($status==='SUCCESS'?'Payment successful':($status==='FAILED'?'Payment permanently failed':'Awaiting verified final payment'));
+  return ['net_paise'=>withdrawal_amount($rawAmount),'status'=>$status,'transaction_id'=>$id,'reason'=>$reason];
+}
+
 function withdrawal_apply_verified(PDO $p, array $input): array {
-  $order = is_string($input['order_id'] ?? null)?$input['order_id']:'';
+  $order = is_string($input['order_id'] ?? null)?trim($input['order_id']):'';
   $w = withdrawal_row($p,$order,true);
   if (!in_array($w['status'],WITHDRAWAL_OPEN,true) && !in_array($w['status'],['SUCCESS','FAILED'],true)) fail(409,'invalid_state','This withdrawal has no approved payout');
-  if (withdrawal_amount($input['amount'] ?? null)!==(int)$w['net_paise']) fail(422,'amount_mismatch','Payout amount does not match the saved net amount');
-  $status = withdrawal_verified_status($input);
-  $id = isset($input['transaction_id']) && is_string($input['transaction_id']) ? substr($input['transaction_id'],0,128) : null;
-  $reason = is_string($input['message'] ?? null)?substr($input['message'],0,255):($status==='SUCCESS'?'Payment successful':($status==='FAILED'?'Payment permanently failed':'Awaiting verified final payment'));
+  $fields = withdrawal_callback_fields($input);
+  if ($fields['net_paise']!==(int)$w['net_paise']) fail(422,'amount_mismatch','Payout amount does not match the saved net amount');
+  $status = $fields['status'];
+  $id = $fields['transaction_id'];
+  $reason = $fields['reason'];
   if (in_array($w['status'],['SUCCESS','FAILED'],true)) {
     if ($status!==$w['status']) fail(409,'conflicting_callback','Conflicting final payout result; manual reconciliation required');
     return ['duplicate'=>true,'status'=>$w['status']];

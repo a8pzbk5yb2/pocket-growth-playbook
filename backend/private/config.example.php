@@ -28,7 +28,6 @@ return [
     'payout_success_values' => ['success'], // MXPay sends lowercase 'success' / 'failed' with payamount + tradeId
     'payout_failure_values' => ['failed'],
     'payout_processing_values' => ['PROCESSING'],
-    'payout_force_ipv4' => true, // Forces IPv4 outbound socket so IPv6 shared hosting doesn't mismatch MXPay IPv4 whitelist
     'payout_debug_log' => false, // Temporary diagnostic: logs sanitized callback payload to storage/logs/mxpay-payout-callback.txt
   ],
   // ImgBB API v1 image hosting (or set IMGBB_API_KEY server environment variable)

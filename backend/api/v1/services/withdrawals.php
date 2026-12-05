@@ -148,86 +148,17 @@ function withdrawal_gateway_ready(): array {
   return $cfg + ['payout_api_key'=>$key,'payout_callback_secret'=>$callbackSecret];
 }
 
-/** Returns the first valid public IPv4/IPv6 candidate for gateway IP whitelist diagnostics. */
-function withdrawal_first_public_ip(array $candidates, int $familyFlag = 0): ?string {
-  $flags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | $familyFlag;
-  foreach ($candidates as $c) {
-    if (!is_string($c)) continue;
-    $t = trim($c);
-    if ($t !== '' && filter_var($t, FILTER_VALIDATE_IP, $flags) !== false) {
-      return $t;
-    }
-  }
-  return null;
-}
-
-/** Collects public IPv4 and IPv6 addresses from cURL, local interfaces, and host DNS on failures. */
-function withdrawal_discover_public_ips(?string $curlLocalIp): array {
-  $candidates = [$curlLocalIp, $_SERVER['SERVER_ADDR'] ?? null];
-  if (function_exists('net_get_interfaces')) {
-    $ifaces = @net_get_interfaces();
-    if (is_array($ifaces)) {
-      foreach ($ifaces as $iface) {
-        foreach ($iface['unicast'] ?? [] as $u) {
-          if (is_string($u['address'] ?? null)) $candidates[] = $u['address'];
-        }
-      }
-    }
-  }
-  $ipv4 = withdrawal_first_public_ip($candidates, FILTER_FLAG_IPV4);
-  $ipv6 = withdrawal_first_public_ip($candidates, FILTER_FLAG_IPV6);
-  $host = php_uname('n');
-  if ($host !== '') {
-    if ($ipv4 === null) {
-      $h4 = @gethostbyname($host);
-      $ipv4 = withdrawal_first_public_ip([is_string($h4) ? $h4 : null], FILTER_FLAG_IPV4);
-    }
-    if ($ipv6 === null && function_exists('dns_get_record')) {
-      $recs = @dns_get_record($host, DNS_AAAA);
-      if (is_array($recs)) {
-        $ipv6 = withdrawal_first_public_ip(array_map(fn($r) => $r['ipv6'] ?? null, $recs), FILTER_FLAG_IPV6);
-      }
-    }
-  }
-  return ['ipv4' => $ipv4, 'ipv6' => $ipv6];
-}
-
 /** Sends once, with no retries. Even invalid JSON or HTTP errors remain uncertain. */
 function withdrawal_gateway_request(array $params, string $path = '/api/payout'): array {
   $cfg = withdrawal_gateway_ready();
   if (!preg_match('#^/api/[A-Za-z0-9/_-]+$#',$path)) fail(503,'invalid_gateway_path','Invalid MXPay status API path');
-  $forceIpv4 = ($cfg['payout_force_ipv4'] ?? true) !== false;
-  $opts = [
-    CURLOPT_POST=>true,
-    CURLOPT_POSTFIELDS=>http_build_query(['api_key'=>$cfg['payout_api_key']]+$params),
-    CURLOPT_RETURNTRANSFER=>true,
-    CURLOPT_TIMEOUT=>30,
-    CURLOPT_CONNECTTIMEOUT=>10,
-    CURLOPT_FOLLOWLOCATION=>false,
-    CURLOPT_HTTPHEADER=>['Content-Type: application/x-www-form-urlencoded','Accept: application/json'],
-  ];
-  if ($forceIpv4 && defined('CURL_IPRESOLVE_V4')) {
-    $opts[CURLOPT_IPRESOLVE] = CURL_IPRESOLVE_V4;
-  }
   $ch = curl_init('https://mxpay.one'.$path);
-  curl_setopt_array($ch, $opts);
+  curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>http_build_query(['api_key'=>$cfg['payout_api_key']]+$params),CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>30,CURLOPT_CONNECTTIMEOUT=>10,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_HTTPHEADER=>['Content-Type: application/x-www-form-urlencoded','Accept: application/json']]);
   $raw = curl_exec($ch);
   $errno = curl_errno($ch);
   $http = (int)curl_getinfo($ch,CURLINFO_HTTP_CODE);
-  $curlLocalIp = defined('CURLINFO_LOCAL_IP') ? (string)curl_getinfo($ch, CURLINFO_LOCAL_IP) : '';
   curl_close($ch);
-  $json = is_string($raw) ? json_decode($raw, true) : null;
-  $ok = !$errno && $http >= 200 && $http < 300 && is_array($json) && ($json['status'] ?? null) === true;
-  $ips = $ok ? ['ipv4' => null, 'ipv6' => null] : withdrawal_discover_public_ips($curlLocalIp);
-  return [
-    'raw'=>is_string($raw)?$raw:'',
-    'json'=>$json,
-    'http'=>$http,
-    'local_ip'=>$ips['ipv4'] ?? $ips['ipv6'] ?? trim($curlLocalIp),
-    'local_ipv4'=>$ips['ipv4'],
-    'local_ipv6'=>$ips['ipv6'],
-    'error'=>$errno ? 'transport_error_'.$errno : null,
-  ];
+  return ['raw'=>is_string($raw)?$raw:'','json'=>is_string($raw)?json_decode($raw,true):null,'http'=>$http,'error'=>$errno ? 'transport_error_'.$errno : null];
 }
 
 /** Formats a concise, secret-redacted MXPay failure reason without losing fail-closed locks. */
@@ -235,9 +166,6 @@ function withdrawal_gateway_error_message(array $result): string {
   $http = (int)($result['http'] ?? 0);
   $err = is_string($result['error'] ?? null) ? trim($result['error']) : '';
   $json = is_array($result['json'] ?? null) ? $result['json'] : [];
-  $candidates = [$json['ip'] ?? null, $json['client_ip'] ?? null, $json['server_ip'] ?? null, $json['ipv4'] ?? null, $json['ipv6'] ?? null, $result['local_ip'] ?? null, $result['local_ipv4'] ?? null, $result['local_ipv6'] ?? null];
-  $ipv4 = withdrawal_first_public_ip($candidates, FILTER_FLAG_IPV4);
-  $ipv6 = withdrawal_first_public_ip($candidates, FILTER_FLAG_IPV6);
   $rawMsg = null;
   foreach (['message', 'error', 'msg'] as $k) {
     if (isset($json[$k]) && is_string($json[$k]) && trim($json[$k]) !== '') {
@@ -245,22 +173,15 @@ function withdrawal_gateway_error_message(array $result): string {
       break;
     }
   }
-  $ipLabel = ($ipv4 !== null && $ipv6 !== null)
-    ? "IPv4: $ipv4, IPv6: $ipv6"
-    : ($ipv4 !== null ? "Server IP: $ipv4" : ($ipv6 !== null ? "Server IP: $ipv6" : null));
   if ($rawMsg !== null) {
     $clean = trim((string)preg_replace('/\s+/', ' ', $rawMsg));
     $clean = (string)preg_replace(['/\b[A-F0-9]{8}(?:-[A-F0-9]{8}){3,}\b/i', '/\b[a-f0-9]{32,}\b/i'], '***', $clean);
-    $meta = array_values(array_filter([$http > 0 ? "HTTP $http" : null, $ipLabel]));
-    $tail = ($meta ? ' (' . implode(', ', $meta) . ')' : '') . '. Funds remain locked; verify status before any action.';
-    $maxDetail = max(40, 255 - 13 - strlen($tail));
-    return 'MXPay error: ' . substr($clean, 0, $maxDetail) . $tail;
+    $detail = substr($clean, 0, 140);
+    return 'MXPay error: ' . $detail . ($http > 0 ? " (HTTP $http)" : '') . '. Funds remain locked; verify status before any action.';
   }
-  $ipSuffix = $ipLabel !== null ? ", $ipLabel" : '';
-  $ipParen = $ipLabel !== null ? " ($ipLabel)" : '';
-  if ($err !== '') return substr("MXPay connection failed ($err$ipSuffix). Funds remain locked; verify status before any action.", 0, 255);
-  if ($http >= 400 || $http === 0) return substr("MXPay returned HTTP $http with an unreadable response$ipParen. Funds remain locked; verify status before any action.", 0, 255);
-  return substr("MXPay returned an unconfirmed response (HTTP $http$ipSuffix). Funds remain locked; verify status before any action.", 0, 255);
+  if ($err !== '') return "MXPay connection failed ($err). Funds remain locked; verify status before any action.";
+  if ($http >= 400 || $http === 0) return "MXPay returned HTTP $http with an unreadable response. Funds remain locked; verify status before any action.";
+  return "MXPay returned an unconfirmed response (HTTP $http). Funds remain locked; verify status before any action.";
 }
 
 function withdrawal_approve(string $order, array $admin): array {

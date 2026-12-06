@@ -1,11 +1,13 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { DEMO_INVITE_CODES } from "./demo-data";
+import { istDateString, type PlanReferralConfig } from "./plan-referral-rewards";
 
 export type UserStatus = "active" | "inactive" | "blocked";
 export type Kyc = "verified" | "pending" | "rejected";
 export type DemoUser = { id: string; name: string; mobile: string; email?: string; joined: string; balance: number; depositBalance?: number; withdrawableBalance?: number; status: UserStatus; kyc: Kyc; password: string; invite?: string; inviteCode: string; avatarUrl?: string };
 export type PlanStatus = "active" | "inactive";
-export type DemoPlan = { id: string; name: string; icon: "zap" | "star" | "crown" | "gem"; imageUrl?: string | null; price: number; daily: number; duration: number; validity: string; description: string; status: PlanStatus };
+export type DemoPlan = { id: string; name: string; icon: "zap" | "star" | "crown" | "gem"; imageUrl?: string | null; price: number; daily: number; duration: number; validity: string; description: string; status: PlanStatus; referralRewards?: PlanReferralConfig };
+export type DemoPlanReferralAward = { id: string; planId: string; referrerId: string; referredId: string; rewardDate: string; cycleNumber: number; positionInCycle: 1 | 2 | 3; rewardAmount: number; createdAt: string };
 export type InvStatus = "active" | "completed" | "pending";
 export type DemoInvestment = { id: string; userId: string; planId: string; amount: number; daily: number; duration: number; start: string; status: InvStatus };
 export type TxType = "Deposit" | "Withdrawal" | "Investment" | "Adjustment" | "Refund" | "Other";
@@ -30,10 +32,10 @@ function seed() {
   }));
   const me = users[users.length - 1]!; me.id = "PB123456"; me.mobile = "9876543210"; me.status = "active"; me.inviteCode = "PB50RK";
   const plans: DemoPlan[] = [
-    { id: "PL1", name: "Basic Plan", icon: "zap", price: 100, daily: 10, duration: 30, validity: "30 days", description: "Entry-level sample plan for exploring the prototype.", status: "active" },
-    { id: "PL2", name: "Silver Plan", icon: "star", price: 500, daily: 60, duration: 30, validity: "30 days", description: "Popular sample tier shown for illustration.", status: "active" },
-    { id: "PL3", name: "Gold Plan", icon: "crown", price: 1000, daily: 130, duration: 45, validity: "45 days", description: "Premium sample tier with crown badge.", status: "active" },
-    { id: "PL4", name: "Diamond Plan", icon: "gem", price: 2000, daily: 280, duration: 60, validity: "60 days", description: "Top sample tier shown for illustration.", status: "active" },
+    { id: "PL1", name: "Basic Plan", icon: "zap", price: 100, daily: 10, duration: 30, validity: "30 days", description: "Entry-level sample plan for exploring the prototype.", status: "active", referralRewards: { enabled: true, reward1: 50, reward2: 75, reward3: 100 } },
+    { id: "PL2", name: "Silver Plan", icon: "star", price: 500, daily: 60, duration: 30, validity: "30 days", description: "Popular sample tier shown for illustration.", status: "active", referralRewards: { enabled: true, reward1: 100, reward2: 150, reward3: 200 } },
+    { id: "PL3", name: "Gold Plan", icon: "crown", price: 1000, daily: 130, duration: 45, validity: "45 days", description: "Premium sample tier with crown badge.", status: "active", referralRewards: { enabled: true, reward1: 150, reward2: 200, reward3: 300 } },
+    { id: "PL4", name: "Diamond Plan", icon: "gem", price: 2000, daily: 280, duration: 60, validity: "60 days", description: "Top sample tier shown for illustration.", status: "active", referralRewards: { enabled: true, reward1: 200, reward2: 300, reward3: 500 } },
   ];
   const investments: DemoInvestment[] = Array.from({ length: 36 }, (_, i) => { const p = pick(plans, i * 3 + 1); return { id: `INV${2026001 + i}`, userId: pick(users, i * 5).id, planId: p.id, amount: p.price, daily: p.daily, duration: p.duration, start: day(150 - i * 4), status: pick<InvStatus>(["active","active","completed","pending"], i) }; });
   const types: TxType[] = ["Withdrawal","Deposit","Investment","Withdrawal","Deposit","Refund","Other"];
@@ -51,7 +53,17 @@ function seed() {
   ];
   const support = { whatsapp: "+91 9876543210", telegram: "@FruitgoSupport", supportContact: "support@fruitgo.in", pdfUrl: "" };
   const withdrawalSettings = { withdrawalsEnabled: true, feeEnabled: true, feeBasisPoints: 500, minimum: 100, maximum: 500000 };
-  return { users, plans, investments, transactions, requests, giftCodes, notifications, support, withdrawalSettings, currentUserId: null as string | null, adminUnread: 3 };
+  const todayIst = istDateString();
+  const yesterdayIst = istDateString(new Date(Date.now() - 86400000));
+  const nowIso = new Date().toISOString();
+  const yesterdayIso = new Date(Date.now() - 86400000).toISOString();
+  const planReferralAwards: DemoPlanReferralAward[] = [
+    { id: "PRA1", planId: "PL1", referrerId: me.id, referredId: users[0]!.id, rewardDate: todayIst, cycleNumber: 1, positionInCycle: 1, rewardAmount: 50, createdAt: nowIso },
+    { id: "PRA2", planId: "PL1", referrerId: me.id, referredId: users[1]!.id, rewardDate: todayIst, cycleNumber: 1, positionInCycle: 2, rewardAmount: 75, createdAt: nowIso },
+    { id: "PRA3", planId: "PL2", referrerId: users[0]!.id, referredId: users[2]!.id, rewardDate: todayIst, cycleNumber: 1, positionInCycle: 1, rewardAmount: 100, createdAt: nowIso },
+    { id: "PRA4", planId: "PL1", referrerId: users[3]!.id, referredId: users[4]!.id, rewardDate: yesterdayIst, cycleNumber: 1, positionInCycle: 1, rewardAmount: 50, createdAt: yesterdayIso },
+  ];
+  return { users, plans, investments, transactions, requests, giftCodes, notifications, planReferralAwards, support, withdrawalSettings, currentUserId: null as string | null, adminUnread: 3 };
 }
 
 export type DemoState = ReturnType<typeof seed>;
@@ -115,6 +127,7 @@ function useDemoCore() {
       return null;
     },
     savePlan: (p: DemoPlan) => up(d => ({ ...d, plans: d.plans.some(x => x.id === p.id) ? d.plans.map(x => x.id === p.id ? p : x) : [...d.plans, p] })),
+    updatePlanReferralConfig: (planId: string, cfg: PlanReferralConfig) => up(d => ({ ...d, plans: d.plans.map(p => p.id === planId ? { ...p, referralRewards: { ...cfg } } : p) })),
     deletePlan: (id: string) => up(d => ({ ...d, plans: d.plans.filter(p => p.id !== id) })),
     newPlanId: () => uid("PL"),
     setInvestment: (id: string, status: InvStatus) => up(d => ({ ...d, investments: d.investments.map(i => i.id === id ? { ...i, status } : i) })),

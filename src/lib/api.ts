@@ -79,10 +79,13 @@ export const api = {
   put: <T,>(p: string, b?: unknown) => request<T>("PUT", p, b ?? {}),
   del: <T,>(p: string) => request<T>("DELETE", p),
   upload: <T,>(p: string, formData: FormData, onProgress?: (pct: number) => void) => uploadRequest<T>(p, formData, onProgress),
+  adminUpdatePlanReferrals: (planId: string, body: ApiPlanReferralConfig) =>
+    request<{ planReferral: ApiPlanReferralConfig & { planId: string; planName: string } }>("PUT", `/admin/plan-referrals/${planId}`, body),
 };
 
 export type ApiUser = { id: string; name: string; mobile: string; status: "active" | "inactive" | "blocked"; joined: string };
-export type ApiPlan = { id: string; name: string; icon: "zap" | "star" | "crown" | "gem"; imageUrl?: string | null; price: number; daily: number; duration: number; validity: string; description: string; status: "active" | "inactive"; sortOrder?: number };
+export type ApiPlanReferralConfig = { enabled: boolean; reward1: number; reward2: number; reward3: number };
+export type ApiPlan = { id: string; name: string; icon: "zap" | "star" | "crown" | "gem"; imageUrl?: string | null; price: number; daily: number; duration: number; validity: string; description: string; status: "active" | "inactive"; sortOrder?: number; referralRewards?: ApiPlanReferralConfig };
 export type ApiUploadedImage = { id: string; url: string; displayUrl: string; viewerUrl: string; deleteUrl: string; width: number; height: number; size: number };
 export type ApiNotification = { id: string; title: string; body: string; audience: "all" | "user"; date: string; read: boolean };
 export type ApiWallet = { depositBalance: number; withdrawableBalance: number; pendingWithdrawalBalance?: number; availableBalance: number; totalDeposited: number; totalEarned: number; totalWithdrawn: number };
@@ -120,7 +123,34 @@ export type ApiDashboard = {
 export type ReferralLevel = "B" | "C" | "D";
 export type DownlineMember = { id: string; name: string; mobile: string; status: "active" | "inactive"; joined: string; invested: number; earned: number; reward: number };
 export type ApiDownline = { members: Record<ReferralLevel, DownlineMember[]>; stats: Record<ReferralLevel, { total: number; active: number; inactive: number; invested: number; earned: number }> };
-export type ApiReferrals = { downline?: ApiDownline; inviteCode: string; invitedBy: { code: string; name: string } | null; bonusEarned: number; commissionEarned?: number; commissionByLevel?: { B: number; C: number; D: number }; membersByLevel?: { B: number; C: number; D: number }; teamIncome?: number; referrals: { id: string; name: string; status: string; reward: number; joined: string }[] };
+export type ApiUserPlanReferralSummary = {
+  todayDate: string;
+  todayEligibleReferrals: number;
+  todayCompletedCycles: number;
+  todayEarnings: number;
+  totalEligibleReferrals: number;
+  totalCompletedCycles: number;
+  totalEarnings: number;
+};
+export type ApiUserPlanReferral = {
+  planId: string;
+  planName: string;
+  planPrice: number;
+  enabled: boolean;
+  reward1: number;
+  reward2: number;
+  reward3: number;
+  todayEligibleReferrals: number;
+  todayCompletedCycles: number;
+  currentCycleCount: number;
+  nextPosition: 1 | 2 | 3;
+  nextReward: number;
+  todayEarnings: number;
+  totalEligibleReferrals: number;
+  totalCompletedCycles: number;
+  totalEarnings: number;
+};
+export type ApiReferrals = { downline?: ApiDownline; inviteCode: string; invitedBy: { code: string; name: string } | null; bonusEarned: number; commissionEarned?: number; commissionByLevel?: { B: number; C: number; D: number }; membersByLevel?: { B: number; C: number; D: number }; teamIncome?: number; referrals: { id: string; name: string; status: string; reward: number; joined: string }[]; planReferralSummary?: ApiUserPlanReferralSummary; planReferrals?: ApiUserPlanReferral[] };
 export type ApiAdmin = { id: number; username: string; name: string; role: "super_admin" | "admin" | "viewer" };
 export type MissingCommissionUser = { id: string; name: string; mobile: string; total: number; byLevel: Record<ReferralLevel, number>; items: { from: string; fromId: string; level: ReferralLevel; days: number; amount: number }[] };
 export type ApiMissingCommissions = { users: MissingCommissionUser[]; total: number };
@@ -144,12 +174,58 @@ export type ApiAdminWithdrawalsPage = { items: ApiAdminWithdrawal[]; counts: { p
 export type ApiAdminInvestmentsPage = { items: (ApiInvestment & { userId: string; userName: string })[]; counts: { active: number; completed: number; totalAmount: number }; distribution: { name: string; value: number }[]; monthly: { m: string; count: number; value: number }[] };
 export type ApiAdminTx = ApiTransaction & { userId: string; userName: string };
 export type ApiAdminGiftCode = { id: string; code: string; title: string; reward: number; maxUses: number | null; uses: number; expiresAt: string | null; status: "active" | "paused"; createdAt: string | null };
+export type ApiAdminPlanReferralRow = {
+  planId: string;
+  planName: string;
+  planStatus: "active" | "inactive";
+  planPrice: number;
+  enabled: boolean;
+  reward1: number;
+  reward2: number;
+  reward3: number;
+  todayEligibleReferrals: number;
+  todayCompletedCycles: number;
+  todayEarnings: number;
+  totalEligibleReferrals: number;
+  totalCompletedCycles: number;
+  totalEarnings: number;
+};
+export type ApiAdminPlanReferralAward = {
+  id: string;
+  planId: string;
+  planName: string;
+  referrerId: string;
+  referrerName: string;
+  referredId: string;
+  referredName: string;
+  investmentId: string;
+  rewardDate: string;
+  cycleNumber: number;
+  positionInCycle: 1 | 2 | 3;
+  rewardAmount: number;
+  createdAt: string | null;
+};
+export type ApiAdminPlanReferralsDashboard = {
+  todayDate: string;
+  summary: {
+    todayEligibleReferrals: number;
+    todayCompletedCycles: number;
+    todayRewardEarnings: number;
+    totalEligibleReferrals: number;
+    totalCompletedCycles: number;
+    totalRewardEarnings: number;
+    enabledPlansCount: number;
+  };
+  plans: ApiAdminPlanReferralRow[];
+  recentAwards: ApiAdminPlanReferralAward[];
+};
 export type ApiAdminReferrals = {
   weekly?: { label: string; users: { id: string; name: string; invited: number; active: number; invested: number }[] };
   codes: { id: string; code: string; owner: string; ownerId: string | null; uses: number; maxUses: number | null; status: "active" | "disabled"; expiresAt: string | null }[];
-  referrals: { userId: string; userName: string; code: string; referredBy: string; joined: string; status: string }[];
+  referrals: { userId: string; userName: string; code: string; referredBy: string; joined: string; status: string; reward?: number }[];
   topReferrers: { id: string; code: string; owner: string; uses: number }[];
   stats: { total: number; active: number; codes: number };
+  planReferralRewards?: ApiAdminPlanReferralsDashboard;
 };
 export type ApiAdminNotification = { id: string; title: string; body: string; audience: "all" | "user"; targetUser: { id: string; name: string } | null; date: string; readCount: number };
 export type ApiAdminOverview = {
@@ -195,4 +271,9 @@ export function invalidateMoneyQueries(qc: QueryClient) {
 const ADMIN_MONEY_KEYS = ["admin-overview", "admin-withdrawals", "admin-deposits", "admin-investments", "admin-transactions", "admin-gift-codes", "admin-reports", "admin-users", "admin-user"];
 export function invalidateAdminMoneyQueries(qc: QueryClient) {
   for (const key of ADMIN_MONEY_KEYS) void qc.invalidateQueries({ queryKey: [key] });
+}
+
+const PLAN_REFERRAL_KEYS = ["admin-referrals", "admin-plans", "plans", "me-referrals"];
+export function invalidatePlanReferralQueries(qc: QueryClient) {
+  for (const key of PLAN_REFERRAL_KEYS) void qc.invalidateQueries({ queryKey: [key] });
 }

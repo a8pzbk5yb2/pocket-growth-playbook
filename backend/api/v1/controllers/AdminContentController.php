@@ -38,29 +38,68 @@ function admin_plan_image_upload(): never {
   ok(['image' => ['id' => (string)$id] + $img], 201);
 }
 
+/** Fetches a single non-deleted plan joined with its referral reward config. */
+function admin_plan_fetch_joined(PDO $p, int $planId): ?array {
+  $s = $p->prepare(
+    'SELECT pl.*, prr.enabled AS prr_enabled, prr.reward_1_paise AS prr_reward_1_paise,
+            prr.reward_2_paise AS prr_reward_2_paise, prr.reward_3_paise AS prr_reward_3_paise
+     FROM plans pl
+     LEFT JOIN plan_referral_rewards prr ON prr.plan_id = pl.id
+     WHERE pl.id = ? AND pl.deleted_at IS NULL LIMIT 1'
+  );
+  $s->execute([$planId]);
+  $row = $s->fetch();
+  return $row ?: null;
+}
+
+/** Validates optional referralRewards sub-payload before opening a DB write transaction. */
+function admin_plan_referral_input(array $b): ?array {
+  if (!array_key_exists('referralRewards', $b) || $b['referralRewards'] === null) return null;
+  if (!is_array($b['referralRewards'])) {
+    fail(422, 'validation', 'Please fix the highlighted fields', ['referralRewards' => 'Invalid referral reward settings']);
+  }
+  $val = plan_referral_validate_input($b['referralRewards']);
+  if ($val['errors'] !== []) {
+    fail(422, 'validation', 'Please fix the highlighted fields', $val['errors']);
+  }
+  return $b['referralRewards'];
+}
+
 function admin_plans_list(): never {
   require_admin('viewer');
   $q = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
   $status = is_string($_GET['status'] ?? null) ? $_GET['status'] : 'all';
-  $where = ['deleted_at IS NULL'];
+  $where = ['pl.deleted_at IS NULL'];
   $params = [];
-  if (in_array($status, ['active', 'inactive'], true)) { $where[] = 'status = ?'; $params[] = $status; }
-  if ($q !== '') { $where[] = 'name LIKE ?'; $params[] = like_esc($q); }
-  $s = db()->prepare('SELECT * FROM plans WHERE ' . implode(' AND ', $where) . ' ORDER BY sort_order ASC, id ASC');
+  if (in_array($status, ['active', 'inactive'], true)) { $where[] = 'pl.status = ?'; $params[] = $status; }
+  if ($q !== '') { $where[] = 'pl.name LIKE ?'; $params[] = like_esc($q); }
+  $s = db()->prepare(
+    'SELECT pl.*, prr.enabled AS prr_enabled, prr.reward_1_paise AS prr_reward_1_paise,
+            prr.reward_2_paise AS prr_reward_2_paise, prr.reward_3_paise AS prr_reward_3_paise
+     FROM plans pl
+     LEFT JOIN plan_referral_rewards prr ON prr.plan_id = pl.id
+     WHERE ' . implode(' AND ', $where) . ' ORDER BY pl.sort_order ASC, pl.id ASC'
+  );
   $s->execute($params);
   ok(['plans' => array_map('plan_out', $s->fetchAll())]);
 }
 
 function admin_plan_create(): never {
   $a = require_admin('admin');
+  $b = body();
   $in = plan_input();
-  $p = db();
-  $p->prepare('INSERT INTO plans (name, icon, image_url, display_price, display_daily, duration_days, description, status, sort_order) VALUES (?,?,?,?,?,?,?,?,?)')
-    ->execute([$in['name'], $in['icon'], $in['imageUrl'], $in['price'], $in['daily'], $in['duration'], $in['description'], $in['status'], $in['sortOrder']]);
-  $id = (int)$p->lastInsertId();
-  $s = $p->prepare('SELECT * FROM plans WHERE id = ?'); $s->execute([$id]);
-  admin_log($a, 'plan_create', 'plan', $id, ['name' => $in['name']]);
-  ok(['plan' => plan_out($s->fetch())], 201);
+  $refInput = admin_plan_referral_input($b);
+  $adminId = (int)$a['id'];
+  $out = tx(function (PDO $p) use ($in, $refInput, $adminId) {
+    $p->prepare('INSERT INTO plans (name, icon, image_url, display_price, display_daily, duration_days, description, status, sort_order) VALUES (?,?,?,?,?,?,?,?,?)')
+      ->execute([$in['name'], $in['icon'], $in['imageUrl'], $in['price'], $in['daily'], $in['duration'], $in['description'], $in['status'], $in['sortOrder']]);
+    $id = (int)$p->lastInsertId();
+    plan_referral_upsert_config($p, $id, $refInput ?? ['enabled' => false, 'reward1' => 0, 'reward2' => 0, 'reward3' => 0], $adminId);
+    $row = admin_plan_fetch_joined($p, $id) ?: fail(500, 'server_error', 'Failed to load created plan');
+    return plan_out($row);
+  });
+  admin_log($a, 'plan_create', 'plan', (int)$out['id'], ['name' => $in['name']]);
+  ok(['plan' => $out], 201);
 }
 
 function admin_plan_update(string $id): never {
@@ -68,26 +107,49 @@ function admin_plan_update(string $id): never {
   if (!ctype_digit($id)) fail(404, 'not_found', 'Plan not found');
   $pid = (int)$id;
   $p = db();
-  $chk = $p->prepare('SELECT * FROM plans WHERE id = ? AND deleted_at IS NULL'); $chk->execute([$pid]);
-  $cur = $chk->fetch();
+  $cur = admin_plan_fetch_joined($p, $pid);
   if (!$cur) fail(404, 'not_found', 'Plan not found');
 
   $b = body();
-  // Allow status-only toggle or full edit cleanly
+  $adminId = (int)$a['id'];
+  // Allow status-only toggle or full edit cleanly without disturbing referral config on status toggle
   if (array_keys($b) === ['status']) {
     $v = new V($b);
     $st = $v->oneOf('status', ['active', 'inactive']);
     $v->done();
     $p->prepare('UPDATE plans SET status = ? WHERE id = ?')->execute([$st, $pid]);
+    $row = admin_plan_fetch_joined($p, $pid) ?: fail(404, 'not_found', 'Plan not found');
+    $out = plan_out($row);
   } else {
     $in = plan_input();
-    $p->prepare('UPDATE plans SET name = ?, icon = ?, image_url = ?, display_price = ?, display_daily = ?, duration_days = ?, description = ?, status = ?, sort_order = ? WHERE id = ?')
-      ->execute([$in['name'], $in['icon'], $in['imageUrl'], $in['price'], $in['daily'], $in['duration'], $in['description'], $in['status'], $in['sortOrder'], $pid]);
+    $refInput = admin_plan_referral_input($b);
+    $out = tx(function (PDO $pdo) use ($pid, $in, $refInput, $adminId) {
+      $pdo->prepare('UPDATE plans SET name = ?, icon = ?, image_url = ?, display_price = ?, display_daily = ?, duration_days = ?, description = ?, status = ?, sort_order = ? WHERE id = ?')
+        ->execute([$in['name'], $in['icon'], $in['imageUrl'], $in['price'], $in['daily'], $in['duration'], $in['description'], $in['status'], $in['sortOrder'], $pid]);
+      if ($refInput !== null) {
+        plan_referral_upsert_config($pdo, $pid, $refInput, $adminId);
+      }
+      $row = admin_plan_fetch_joined($pdo, $pid) ?: fail(404, 'not_found', 'Plan not found');
+      return plan_out($row);
+    });
   }
-  $s = $p->prepare('SELECT * FROM plans WHERE id = ?'); $s->execute([$pid]);
-  $out = plan_out($s->fetch());
   admin_log($a, 'plan_update', 'plan', $pid, ['status' => $out['status']]);
   ok(['plan' => $out]);
+}
+
+function admin_plan_referral_update(string $id): never {
+  $a = require_admin('admin');
+  if (!ctype_digit($id)) fail(404, 'not_found', 'Plan not found');
+  $pid = (int)$id;
+  $p = db();
+  $chk = $p->prepare('SELECT id, name FROM plans WHERE id = ? AND deleted_at IS NULL');
+  $chk->execute([$pid]);
+  $plan = $chk->fetch();
+  if (!$plan) fail(404, 'not_found', 'Plan not found');
+
+  $cfg = plan_referral_upsert_config($p, $pid, body(), (int)$a['id']);
+  admin_log($a, 'plan_referral_update', 'plan', $pid, $cfg);
+  ok(['planReferral' => ['planId' => (string)$pid, 'planName' => (string)$plan['name']] + $cfg]);
 }
 
 function admin_plan_delete(string $id): never {
@@ -124,7 +186,7 @@ function admin_referrals(): never {
     $where[] = '(u.full_name LIKE ? OR u.public_id LIKE ? OR ic.code LIKE ?)';
     array_push($params, $like, $like, $like);
   }
-  $rs = $p->prepare('SELECT u.public_id, u.full_name, IF(EXISTS(SELECT 1 FROM investments i WHERE i.user_id=u.id AND i.status=\'active\' AND DATE_ADD(i.started_at, INTERVAL i.duration_days DAY)>UTC_TIMESTAMP()),\'active\',\'inactive\') AS status, r.created_at, ic.code, ru.full_name AS referrer_name
+  $rs = $p->prepare('SELECT u.public_id, u.full_name, IF(EXISTS(SELECT 1 FROM investments i WHERE i.user_id=u.id AND i.status=\'active\' AND DATE_ADD(i.started_at, INTERVAL i.duration_days DAY)>UTC_TIMESTAMP()),\'active\',\'inactive\') AS status, r.created_at, r.reward_paise, ic.code, ru.full_name AS referrer_name
     FROM referrals r
     JOIN users u ON u.id = r.referred_user_id
     JOIN invitation_codes ic ON ic.id = r.invitation_code_id
@@ -138,6 +200,7 @@ function admin_referrals(): never {
     'referredBy' => $r['referrer_name'] ?? 'Fruitgo (system)',
     'joined' => iso_utc($r['created_at']),
     'status' => $r['status'],
+    'reward' => paise_to_inr((int)$r['reward_paise']),
   ], $rs->fetchAll());
 
   $totalReferrals = (int)$p->query('SELECT COUNT(*) FROM referrals r JOIN users u ON u.id=r.referred_user_id WHERE u.deleted_at IS NULL')->fetchColumn();
@@ -149,6 +212,7 @@ function admin_referrals(): never {
     'referrals' => $referrals,
     'topReferrers' => $top,
     'weekly' => admin_weekly_referrals($p, $q, time()),
+    'planReferralRewards' => plan_referral_admin_dashboard($p),
     'stats' => ['total' => $totalReferrals, 'active' => $activeReferrals, 'codes' => count($codes)],
   ]);
 }

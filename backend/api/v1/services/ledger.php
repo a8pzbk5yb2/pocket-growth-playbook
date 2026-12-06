@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/gift-codes.php';
 require_once __DIR__ . '/joining-bonus.php';
+require_once __DIR__ . '/plan-referral-rewards.php';
 const DAILY_REFERRAL_RATES = ['B' => 8, 'C' => 4, 'D' => 2];
 const DAILY_CLAIM_INTERVAL_SECONDS = 86400;
 

@@ -26,7 +26,9 @@ import { DEMO_INVITE_CODES } from "@/lib/demo-data";
 import {
   computeCycleSlot,
   emptyPlanReferralConfig,
+  extractPlanReferralFieldErrors,
   istDateString,
+  parseTierValue,
   PLAN_REFERRAL_MAX_INR,
   validatePlanReferralConfig,
   type PlanReferralConfig,
@@ -151,20 +153,6 @@ function buildDemoPlanReferralDashboard(
   return { todayDate, summary, plans: planRows, recentAwards };
 }
 
-function parseTierValue(raw: string): number {
-  const trimmed = raw.trim();
-  return trimmed === "" ? Number.NaN : Number(trimmed);
-}
-
-function extractApiFields(err: unknown): Record<string, string> {
-  if (typeof err !== "object" || err === null || !("fields" in err)) return {};
-  const raw = (err as { fields?: unknown }).fields;
-  if (typeof raw !== "object" || raw === null) return {};
-  return Object.fromEntries(
-    Object.entries(raw as Record<string, unknown>).filter(([, v]) => typeof v === "string" && v.length > 0),
-  ) as Record<string, string>;
-}
-
 const TIER_FIELDS = [
   ["reward1", "1st"],
   ["reward2", "2nd"],
@@ -249,14 +237,9 @@ function PlanReferralRowEditor({ row, variant, real, onSaveDemo, onSavedApi }: P
       onSavedApi();
       toast.success(`Saved ${row.planName} referral rewards`);
     } catch (er) {
-      const fields = extractApiFields(er);
-      const mapped: PlanReferralValidationErrors = {
-        ...(fields["reward1"] ? { reward1: fields["reward1"] } : {}),
-        ...(fields["reward2"] ? { reward2: fields["reward2"] } : {}),
-        ...(fields["reward3"] ? { reward3: fields["reward3"] } : {}),
-      };
+      const { fieldErrors: mapped, firstError } = extractPlanReferralFieldErrors(er);
       if (Object.keys(mapped).length > 0) setFieldErrors(mapped);
-      const msg = mapped.reward1 ?? mapped.reward2 ?? mapped.reward3 ?? fields["enabled"] ?? errMessage(er);
+      const msg = firstError || errMessage(er);
       setRowError(msg);
       toast.error(msg);
     } finally {
@@ -568,34 +551,38 @@ export function Referrals() {
     </Section>
 
     <Section title="Recent Plan Referral Awards" icon={Award}>
-      <Table
-        empty={!planRefDashboard.recentAwards.length}
-        head={["Date & Time", "Referrer", "Invited User", "Plan", "Cycle / Slot", "Reward Credited"]}
-      >
-        {planRefDashboard.recentAwards.map(a => (
-          <tr key={a.id}>
-            <td className="px-3 py-2.5 whitespace-nowrap">
-              <div className="font-medium">{a.rewardDate}</div>
-              <div className="text-xs text-muted-foreground">{a.createdAt ? fmtDate(a.createdAt, true) : "—"}</div>
-            </td>
-            <td className="px-3 py-2.5">
-              <span className="font-medium">{a.referrerName}</span>
-              <span className="block text-xs text-muted-foreground">{a.referrerId}</span>
-            </td>
-            <td className="px-3 py-2.5">
-              <span className="font-medium">{a.referredName}</span>
-              <span className="block text-xs text-muted-foreground">{a.referredId}</span>
-            </td>
-            <td className="px-3 py-2.5 font-medium">{a.planName}</td>
-            <td className="px-3 py-2.5">
-              <span className="inline-flex whitespace-nowrap rounded-full bg-primary/12 px-2.5 py-0.5 text-xs font-semibold text-primary-deep">
-                {`Cycle #${a.cycleNumber} · ${a.positionInCycle}/3`}
-              </span>
-            </td>
-            <td className="px-3 py-2.5 font-bold text-primary-deep">{money(a.rewardAmount)}</td>
-          </tr>
-        ))}
-      </Table>
+      {real && apiQ.isLoading && <p className="py-6 text-center text-sm text-muted-foreground">Loading recent awards…</p>}
+      {real && apiQ.isError && <p role="alert" className="py-4 text-sm text-destructive">{errMessage(apiQ.error)}</p>}
+      {(!real || (!apiQ.isLoading && !apiQ.isError)) && (
+        <Table
+          empty={!planRefDashboard.recentAwards.length}
+          head={["Date & Time", "Referrer", "Invited User", "Plan", "Cycle / Slot", "Reward Credited"]}
+        >
+          {planRefDashboard.recentAwards.map(a => (
+            <tr key={a.id}>
+              <td className="px-3 py-2.5 whitespace-nowrap">
+                <div className="font-medium">{a.rewardDate}</div>
+                <div className="text-xs text-muted-foreground">{a.createdAt ? fmtDate(a.createdAt, true) : "—"}</div>
+              </td>
+              <td className="px-3 py-2.5">
+                <span className="font-medium">{a.referrerName}</span>
+                <span className="block text-xs text-muted-foreground">{a.referrerId}</span>
+              </td>
+              <td className="px-3 py-2.5">
+                <span className="font-medium">{a.referredName}</span>
+                <span className="block text-xs text-muted-foreground">{a.referredId}</span>
+              </td>
+              <td className="px-3 py-2.5 font-medium">{a.planName}</td>
+              <td className="px-3 py-2.5">
+                <span className="inline-flex whitespace-nowrap rounded-full bg-primary/12 px-2.5 py-0.5 text-xs font-semibold text-primary-deep">
+                  {`Cycle #${a.cycleNumber} · ${a.positionInCycle}/3`}
+                </span>
+              </td>
+              <td className="px-3 py-2.5 font-bold text-primary-deep">{money(a.rewardAmount)}</td>
+            </tr>
+          ))}
+        </Table>
+      )}
     </Section>
 
     <div className="grid gap-4 xl:grid-cols-3">

@@ -16,7 +16,15 @@ import { PlanCard } from "@/components/panel/plan-card";
 import { Detail, FilterSelect, SearchBox, Section, Status, Table, money } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, invalidatePlanReferralQueries, type ApiPlan } from "@/lib/api";
 import { useDemo, type DemoPlan } from "@/lib/demo-store";
-import { emptyPlanReferralConfig, PLAN_REFERRAL_MAX_INR, validatePlanReferralConfig, type PlanReferralConfig, type PlanReferralValidationErrors } from "@/lib/plan-referral-rewards";
+import {
+  emptyPlanReferralConfig,
+  extractPlanReferralFieldErrors,
+  parseTierValue,
+  PLAN_REFERRAL_MAX_INR,
+  validatePlanReferralConfig,
+  type PlanReferralConfig,
+  type PlanReferralValidationErrors,
+} from "@/lib/plan-referral-rewards";
 
 export const Route = createFileRoute("/admin/plans")({ head: () => meta("Plans", "Manage the illustrative plan cards shown across Fruitgo."), component: Plans });
 
@@ -29,20 +37,6 @@ function normalizePlanReferralConfig(cfg?: PlanReferralConfig): PlanReferralConf
         reward3: Number(cfg.reward3 ?? 0),
       }
     : emptyPlanReferralConfig();
-}
-
-function parseTierValue(raw: string): number {
-  const trimmed = raw.trim();
-  return trimmed === "" ? Number.NaN : Number(trimmed);
-}
-
-function extractApiFields(err: unknown): Record<string, string> {
-  if (typeof err !== "object" || err === null || !("fields" in err)) return {};
-  const raw = (err as { fields?: unknown }).fields;
-  if (typeof raw !== "object" || raw === null) return {};
-  return Object.fromEntries(
-    Object.entries(raw as Record<string, unknown>).filter(([, v]) => typeof v === "string" && v.length > 0),
-  ) as Record<string, string>;
 }
 
 function PlanReferralPill({ config }: { config?: PlanReferralConfig | undefined }) {
@@ -223,17 +217,10 @@ function PlanForm({ plan, existingIds, real, close }: { plan: DemoPlan; existing
       toast.success("Plan saved");
       close();
     } catch (er) {
-      const fields = extractApiFields(er);
-      const mapped: PlanReferralValidationErrors = {
-        ...(fields["reward1"] ? { reward1: fields["reward1"] } : {}),
-        ...(fields["reward2"] ? { reward2: fields["reward2"] } : {}),
-        ...(fields["reward3"] ? { reward3: fields["reward3"] } : {}),
-      };
-      if (Object.keys(mapped).length > 0) setRefErrs(mapped);
-      const general = fields["enabled"] ?? fields["referralRewards"] ?? "";
-      if (general) setRefGeneralErr(general);
-      const toastMsg = mapped.reward1 ?? mapped.reward2 ?? mapped.reward3 ?? (general || errMessage(er));
-      toast.error(toastMsg);
+      const { fieldErrors, generalError, firstError } = extractPlanReferralFieldErrors(er);
+      if (Object.keys(fieldErrors).length > 0) setRefErrs(fieldErrors);
+      if (generalError) setRefGeneralErr(generalError);
+      toast.error(firstError || errMessage(er));
     } finally {
       setBusy(false);
     }

@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import {
   computeCycleSlot,
   emptyPlanReferralConfig,
+  extractApiFields,
+  extractPlanReferralFieldErrors,
   istDateString,
+  parseTierValue,
   PLAN_REFERRAL_MAX_INR,
   referralOrdinalLabel,
   validatePlanReferralConfig,
@@ -108,5 +111,69 @@ describe("plan referral reward helpers", () => {
       { queryKey: ["plans"] },
       { queryKey: ["me-referrals"] },
     ]);
+  });
+
+  it("parses referral tier input values cleanly", () => {
+    expect(parseTierValue("50")).toBe(50);
+    expect(parseTierValue(" 75 ")).toBe(75);
+    expect(parseTierValue("0")).toBe(0);
+    expect(parseTierValue("")).toBeNaN();
+    expect(parseTierValue("   ")).toBeNaN();
+    expect(parseTierValue("abc")).toBeNaN();
+  });
+
+  it("extracts non-empty string fields from arbitrary error objects", () => {
+    expect(extractApiFields(null)).toEqual({});
+    expect(extractApiFields(new Error("boom"))).toEqual({});
+    expect(extractApiFields({ fields: null })).toEqual({});
+    expect(extractApiFields({ fields: ["bad"] })).toEqual({});
+    expect(
+      extractApiFields({
+        fields: {
+          reward1: "Too low",
+          reward2: "",
+          reward3: 123,
+          enabled: "Cannot enable",
+        },
+      }),
+    ).toEqual({
+      reward1: "Too low",
+      enabled: "Cannot enable",
+    });
+  });
+
+  it("maps API field errors into plan referral field and general errors", () => {
+    expect(extractPlanReferralFieldErrors(new Error("generic"))).toEqual({
+      fieldErrors: {},
+      generalError: "",
+      firstError: "",
+    });
+
+    expect(
+      extractPlanReferralFieldErrors({
+        fields: {
+          reward2: "Tier 2 invalid",
+          reward3: "Tier 3 invalid",
+          enabled: "Toggle invalid",
+        },
+      }),
+    ).toEqual({
+      fieldErrors: {
+        reward2: "Tier 2 invalid",
+        reward3: "Tier 3 invalid",
+      },
+      generalError: "Toggle invalid",
+      firstError: "Tier 2 invalid",
+    });
+
+    expect(
+      extractPlanReferralFieldErrors({
+        fields: { referralRewards: "Invalid payload" },
+      }),
+    ).toEqual({
+      fieldErrors: {},
+      generalError: "Invalid payload",
+      firstError: "Invalid payload",
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { Plans } from "@/routes/admin.plans";
@@ -387,6 +387,28 @@ describe("Admin Referrals Plan-Wise Config & Analytics", () => {
       reward2: 90,
       reward3: 100,
     });
+  });
+
+  it("shows loading and error states in Recent Plan Referral Awards instead of empty-filter table state", async () => {
+    let rejectReferrals!: (err: Error) => void;
+    getMock.mockImplementation((path: string) => {
+      if (path.startsWith("/admin/users")) return Promise.resolve({ items: [] });
+      return new Promise((_, reject) => {
+        rejectReferrals = reject;
+      });
+    });
+
+    renderWithQuery(<Referrals />);
+
+    const recentSection = screen.getByText("Recent Plan Referral Awards").closest("section")!;
+    expect(within(recentSection).getByText("Loading recent awards…")).toBeTruthy();
+    expect(within(recentSection).queryByText("No records match your filters.")).toBeNull();
+
+    rejectReferrals(new Error("Referral metrics unavailable"));
+
+    const alert = await within(recentSection).findByRole("alert");
+    expect(alert.textContent).toContain("Referral metrics unavailable");
+    expect(within(recentSection).queryByText("No records match your filters.")).toBeNull();
   });
 });
 

@@ -140,8 +140,11 @@ function buildDemoUserPlanReferrals(
   return { summary, planReferrals };
 }
 
-function formatInviteBannerCopy(planReferrals: ApiUserPlanReferral[], loading: boolean): string {
-  if (loading) return "Earn Plan & Level Referral Rewards";
+function formatInviteBannerCopy(
+  planReferrals: ApiUserPlanReferral[],
+  unavailable: boolean,
+): string {
+  if (unavailable) return "Earn Plan & Level Referral Rewards";
   const enabledPlans = planReferrals.filter((p) => p.enabled);
   if (enabledPlans.length === 0) return "Earn Daily Level B, C & D Commissions";
   const maxReward = Math.max(...enabledPlans.flatMap((p) => [p.reward1, p.reward2, p.reward3]), 0);
@@ -301,11 +304,12 @@ export function Team() {
     ? (q.data?.teamIncome ?? q.data?.bonusEarned ?? 0)
     : (demoData?.summary.totalEarnings ?? 0);
   const inviteCode = real ? (q.data?.inviteCode ?? "—") : (demoData?.inviteCode ?? user.inviteCode);
+  const hasInviteCode = !real || Boolean(q.data?.inviteCode);
   const planSummary = real
     ? (q.data?.planReferralSummary ?? emptyUserPlanReferralSummary())
     : (demoData?.summary ?? emptyUserPlanReferralSummary());
   const planReferrals = real ? (q.data?.planReferrals ?? []) : (demoData?.planReferrals ?? []);
-  const bannerCopy = formatInviteBannerCopy(planReferrals, real && q.isLoading);
+  const bannerCopy = formatInviteBannerCopy(planReferrals, real && (q.isLoading || apiError));
 
   return (
     <MobileShell>
@@ -366,7 +370,9 @@ export function Team() {
               </h2>
               <Button
                 variant="ghost"
+                disabled={!hasInviteCode}
                 onClick={() => {
+                  if (!hasInviteCode) return;
                   void navigator.clipboard?.writeText(
                     `${window.location.origin}/signup?ref=${encodeURIComponent(inviteCode)}`,
                   );
@@ -388,35 +394,37 @@ export function Team() {
               {`Daily cycle resets at 12:00 AM IST · ${planSummary.todayDate}`}
             </p>
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {[
-                {
-                  l: "Today Eligible",
-                  v: String(planSummary.todayEligibleReferrals),
-                  sub: `${planSummary.totalEligibleReferrals} total`,
-                  i: UserCheck,
-                },
-                {
-                  l: "Completed Cycles",
-                  v: String(planSummary.todayCompletedCycles),
-                  sub: `${planSummary.totalCompletedCycles} total`,
-                  i: CalendarCheck2,
-                },
-                {
-                  l: "Plan Rewards",
-                  v: inr(planSummary.totalEarnings),
-                  sub: `Today ${inr(planSummary.todayEarnings)}`,
-                  i: Coins,
-                },
-              ].map(({ l, v, sub, i: Icon }) => (
-                <div key={l} className="pb-stat !min-h-24">
-                  <Icon />
-                  <p className="pb-stat-label">{l}</p>
-                  <p className="pb-stat-value">{v}</p>
-                  <p className="mt-0.5 text-[10px] text-muted-foreground">{sub}</p>
-                </div>
-              ))}
-            </div>
+            {(!real || (!q.isLoading && !apiError)) && (
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {[
+                  {
+                    l: "Today Eligible",
+                    v: String(planSummary.todayEligibleReferrals),
+                    sub: `${planSummary.totalEligibleReferrals} total`,
+                    i: UserCheck,
+                  },
+                  {
+                    l: "Completed Cycles",
+                    v: String(planSummary.todayCompletedCycles),
+                    sub: `${planSummary.totalCompletedCycles} total`,
+                    i: CalendarCheck2,
+                  },
+                  {
+                    l: "Plan Rewards",
+                    v: inr(planSummary.totalEarnings),
+                    sub: `Today ${inr(planSummary.todayEarnings)}`,
+                    i: Coins,
+                  },
+                ].map(({ l, v, sub, i: Icon }) => (
+                  <div key={l} className="pb-stat !min-h-24">
+                    <Icon />
+                    <p className="pb-stat-label">{l}</p>
+                    <p className="pb-stat-value">{v}</p>
+                    <p className="mt-0.5 text-[10px] text-muted-foreground">{sub}</p>
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div className="mt-3 space-y-3">
               {real && q.isLoading ? (

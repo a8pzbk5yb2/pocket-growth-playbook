@@ -62,3 +62,39 @@ export function validatePlanReferralConfig(cfg: PlanReferralConfig): PlanReferra
   }
   return errs;
 }
+
+/** Parses a raw tier input string, treating blank input as NaN so required checks catch it. */
+export function parseTierValue(raw: string): number {
+  const trimmed = raw.trim();
+  return trimmed === "" ? Number.NaN : Number(trimmed);
+}
+
+/** Extracts non-empty string field messages from an API error object. */
+export function extractApiFields(err: unknown): Record<string, string> {
+  if (typeof err !== "object" || err === null || !("fields" in err)) return {};
+  const raw = (err as { fields?: unknown }).fields;
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>).filter(
+      ([, v]) => typeof v === "string" && v.length > 0,
+    ),
+  ) as Record<string, string>;
+}
+
+/** Maps API field errors into plan referral tier errors, general error, and first toastable message. */
+export function extractPlanReferralFieldErrors(err: unknown): {
+  fieldErrors: PlanReferralValidationErrors;
+  generalError: string;
+  firstError: string;
+} {
+  const fields = extractApiFields(err);
+  const fieldErrors: PlanReferralValidationErrors = {
+    ...(fields["reward1"] ? { reward1: fields["reward1"] } : {}),
+    ...(fields["reward2"] ? { reward2: fields["reward2"] } : {}),
+    ...(fields["reward3"] ? { reward3: fields["reward3"] } : {}),
+  };
+  const generalError = fields["enabled"] ?? fields["referralRewards"] ?? "";
+  const firstError =
+    fieldErrors.reward1 ?? fieldErrors.reward2 ?? fieldErrors.reward3 ?? generalError;
+  return { fieldErrors, generalError, firstError };
+}

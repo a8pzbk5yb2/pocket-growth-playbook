@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { ApiError } from "@/lib/api";
@@ -324,5 +324,97 @@ describe("User /team Plan-Wise Referral Dashboard", () => {
     expect(screen.getByText("Priya Verma")).toBeTruthy();
     expect(screen.queryByText("₹100 + ₹150 + ₹200")).toBeNull();
     expect(getMock).not.toHaveBeenCalled();
+  });
+
+  it("hides plan KPI tiles and disables Copy Referral Link while loading", () => {
+    getMock.mockImplementation(() => new Promise(() => {}));
+    const writeText = vi.fn();
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+
+    renderWithQuery(<Team />);
+
+    expect(screen.getByText("Loading plan referral rewards…")).toBeTruthy();
+    expect(screen.queryByText("Today Eligible")).toBeNull();
+    expect(screen.queryByText("Completed Cycles")).toBeNull();
+    expect(screen.queryByText("Plan Rewards")).toBeNull();
+    expect(screen.queryByText(/Earn Daily Level B, C & D Commissions/i)).toBeNull();
+
+    const copyBtn = screen.getByRole("button", {
+      name: /Copy Referral Link/i,
+    }) as HTMLButtonElement;
+    expect(copyBtn.disabled).toBe(true);
+    fireEvent.click(copyBtn);
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("hides plan KPI tiles, disables copy on non-401 API error, and refetches on Retry", async () => {
+    getMock
+      .mockRejectedValueOnce(new ApiError(500, "server_error", "Temporary server failure"))
+      .mockResolvedValueOnce({
+        inviteCode: "PB50RK",
+        invitedBy: null,
+        bonusEarned: 150,
+        teamIncome: 150,
+        referrals: [],
+        planReferralSummary: {
+          todayDate: "2026-12-06",
+          todayEligibleReferrals: 1,
+          todayCompletedCycles: 0,
+          todayEarnings: 50,
+          totalEligibleReferrals: 2,
+          totalCompletedCycles: 0,
+          totalEarnings: 150,
+        },
+        planReferrals: [
+          {
+            planId: "1",
+            planName: "Basic Plan",
+            planPrice: 100,
+            enabled: true,
+            reward1: 50,
+            reward2: 75,
+            reward3: 100,
+            todayEligibleReferrals: 1,
+            todayCompletedCycles: 0,
+            currentCycleCount: 1,
+            nextPosition: 2,
+            nextReward: 75,
+            todayEarnings: 50,
+            totalEligibleReferrals: 2,
+            totalCompletedCycles: 0,
+            totalEarnings: 150,
+          },
+        ],
+      });
+
+    const writeText = vi.fn();
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+
+    renderWithQuery(<Team />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Temporary server failure");
+    expect(screen.queryByText("Today Eligible")).toBeNull();
+    expect(screen.queryByText("Completed Cycles")).toBeNull();
+    expect(screen.queryByText("Plan Rewards")).toBeNull();
+    expect(screen.queryByText(/Earn Daily Level B, C & D Commissions/i)).toBeNull();
+
+    const copyBtn = screen.getByRole("button", {
+      name: /Copy Referral Link/i,
+    }) as HTMLButtonElement;
+    expect(copyBtn.disabled).toBe(true);
+    fireEvent.click(copyBtn);
+    expect(writeText).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+    expect(await screen.findByText("Basic Plan")).toBeTruthy();
+    expect(screen.getByText("Plan Rewards")).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: /Copy Referral Link/i }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Copy Referral Link/i }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/signup?ref=PB50RK`);
+    expect(getMock).toHaveBeenCalledTimes(2);
   });
 });

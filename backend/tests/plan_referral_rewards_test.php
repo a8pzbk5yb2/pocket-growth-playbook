@@ -57,11 +57,47 @@ check(isset($invalidZeroTier['errors']['reward2']), 'Enabled plan with 0 reward 
 $validDisabled = plan_referral_validate_input(['enabled' => false, 'reward1' => 0, 'reward2' => 75, 'reward3' => 0]);
 check($validDisabled['errors'] === [] && $validDisabled['enabled'] === false, 'Disabled plan allows 0 rewards');
 
-// 6. Guard against double-inclusion via index.php glob() after ledger.php require_once
+// 6. Task 3 plan_out / plan_referral_out_from_row / route contract checks
+require_once dirname(__DIR__) . '/api/v1/controllers/UserController.php';
+$rowMissingPrr = [
+  'id' => 99, 'name' => 'No Join Plan', 'icon' => 'zap', 'image_url' => null,
+  'display_price' => 100, 'display_daily' => 10, 'duration_days' => 5,
+  'description' => 'Fallback test', 'status' => 'active', 'sort_order' => 1,
+];
+check(
+  plan_referral_out_from_row($rowMissingPrr) === ['enabled' => false, 'reward1' => 0, 'reward2' => 0, 'reward3' => 0],
+  'plan_referral_out_from_row defaults disabled 0/0/0 when prr_* columns are absent'
+);
+check(
+  plan_out($rowMissingPrr)['referralRewards'] === ['enabled' => false, 'reward1' => 0, 'reward2' => 0, 'reward3' => 0],
+  'plan_out defaults referralRewards cleanly when prr_* columns are absent'
+);
+$rowNullPrr = $rowMissingPrr + [
+  'prr_enabled' => null, 'prr_reward_1_paise' => null, 'prr_reward_2_paise' => null, 'prr_reward_3_paise' => null,
+];
+check(
+  plan_out($rowNullPrr)['referralRewards'] === ['enabled' => false, 'reward1' => 0, 'reward2' => 0, 'reward3' => 0],
+  'plan_out defaults referralRewards cleanly when prr_* columns are null'
+);
+$rowWithPrr = $rowMissingPrr + [
+  'prr_enabled' => 1, 'prr_reward_1_paise' => 5000, 'prr_reward_2_paise' => 7500, 'prr_reward_3_paise' => 10000,
+];
+check(
+  plan_referral_out_from_row($rowWithPrr) === ['enabled' => true, 'reward1' => 50, 'reward2' => 75, 'reward3' => 100],
+  'plan_referral_out_from_row extracts enabled and INR tier amounts'
+);
+check(
+  plan_out($rowWithPrr)['referralRewards'] === ['enabled' => true, 'reward1' => 50, 'reward2' => 75, 'reward3' => 100],
+  'plan_out exposes joined referralRewards shape'
+);
+$adminRoutes = require dirname(__DIR__) . '/api/v1/controllers/admin.routes.php';
+check(isset($adminRoutes['PUT /admin/plan-referrals/{id}']), 'admin.routes.php registers PUT /admin/plan-referrals/{id}');
+
+// 7. Guard against double-inclusion via index.php glob() after ledger.php require_once
 require dirname(__DIR__) . '/api/v1/services/plan-referral-rewards.php';
 check(defined('PLAN_REFERRAL_MAX_INR') && PLAN_REFERRAL_MAX_INR === 1000000, 'Direct repeat require preserves PLAN_REFERRAL_MAX_INR without fatal redeclare');
 
-// 7. Boot api/v1/index.php end-to-end (loads config, helpers, middleware, services/*, controllers/*)
+// 8. Boot api/v1/index.php end-to-end (loads config, helpers, middleware, services/*, controllers/*)
 $tmpCfg = tempnam(sys_get_temp_dir(), 'pbcfg');
 file_put_contents($tmpCfg, "<?php return ['allowed_origins' => [], 'cookie_domain' => ''];\n");
 try {
@@ -99,26 +135,72 @@ if (in_array('--with-db', $argv, true)) {
   require dirname(__DIR__) . '/api/v1/config/database.php';
   require dirname(__DIR__) . '/api/v1/helpers/validator.php';
   require dirname(__DIR__) . '/api/v1/controllers/MoneyController.php';
+  require dirname(__DIR__) . '/api/v1/controllers/AdminContentController.php';
 
   final class PlanRefTestResult extends RuntimeException {
-    public function __construct(public array $data) { parent::__construct('response'); }
+    public function __construct(public array $data, public int $status = 200) { parent::__construct('response'); }
   }
-  function ok(array $data, int $status = 200): never { throw new PlanRefTestResult($data); }
-  function fail(int $status, string $code, string $message, array $fields = []): never { throw new RuntimeException($code); }
-  function require_user(): array { return ['id' => $GLOBALS['test_buyer']]; }
-  function body(): array { return ['planId' => $GLOBALS['test_plan_id']]; }
+  final class PlanRefTestError extends RuntimeException {
+    public function __construct(public int $status, string $code, public string $errMessage, public array $fields = []) {
+      parent::__construct($code);
+    }
+  }
+  function ok(array $data, int $status = 200): never { throw new PlanRefTestResult($data, $status); }
+  function fail(int $status, string $code, string $message, array $fields = []): never { throw new PlanRefTestError($status, $code, $message, $fields); }
+  function require_user(): array { return $GLOBALS['test_user_row'] ?? ['id' => $GLOBALS['test_buyer']]; }
+  function require_admin(string $minRole = 'viewer'): array { return $GLOBALS['test_admin_row'] ?? ['id' => 1, 'username' => 'admin1', 'full_name' => 'Admin One', 'role' => 'admin']; }
+  function admin_log(array $admin, string $action, ?string $type = null, $id = null, array $details = []): void {
+    $GLOBALS['test_admin_logs'][] = compact('action', 'type', 'id', 'details');
+  }
+  function like_esc(string $q): string { return '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%'; }
+  function user_out(array $u): array {
+    return ['id' => (string)($u['public_id'] ?? ''), 'name' => (string)($u['full_name'] ?? ''), 'mobile' => (string)($u['mobile'] ?? '')];
+  }
+  function body(): array { return $GLOBALS['test_body'] ?? ['planId' => $GLOBALS['test_plan_id']]; }
   function iso_utc(?string $value): ?string { return $value === null ? null : $value . 'Z'; }
+  function call_controller(callable $fn, ?array $body = null): array {
+    $prevBody = $GLOBALS['test_body'] ?? null;
+    $GLOBALS['test_body'] = $body;
+    try {
+      $fn();
+      throw new LogicException('Expected ok() response');
+    } catch (PlanRefTestResult $r) {
+      return ['status' => $r->status, 'data' => $r->data];
+    } finally {
+      $GLOBALS['test_body'] = $prevBody;
+    }
+  }
+  function expect_api_error(callable $fn, int $status, string $code, array $fieldKeys = [], ?array $body = null): PlanRefTestError {
+    $prevBody = $GLOBALS['test_body'] ?? null;
+    $GLOBALS['test_body'] = $body;
+    try {
+      $fn();
+      throw new LogicException("Expected $status $code error");
+    } catch (PlanRefTestError $e) {
+      check($e->status === $status && $e->getMessage() === $code, "Expected $status/$code, got {$e->status}/{$e->getMessage()}");
+      foreach ($fieldKeys as $k) {
+        check(isset($e->fields[$k]), "Expected validation field '$k' in error fields");
+      }
+      return $e;
+    } finally {
+      $GLOBALS['test_body'] = $prevBody;
+    }
+  }
   function buy_plan(int $uid, int $planId): array {
     $GLOBALS['test_buyer'] = $uid;
     $GLOBALS['test_plan_id'] = $planId;
+    unset($GLOBALS['test_user_row'], $GLOBALS['test_body']);
     try { money_investment_create(); } catch (PlanRefTestResult $r) { return $r->data; }
   }
 
   $p = db();
   if ($p->query('SHOW TABLES')->fetchColumn()) throw new RuntimeException('Test database must be empty');
-  foreach (['001_schema.sql', '005_money_mxpay.sql', '009_plan_image.sql', '011_joining_bonus.sql', '012_gift_codes.sql', '015_plan_referral_rewards.sql'] as $file) {
+  foreach (['001_schema.sql', '005_money_mxpay.sql', '007_referral_commissions.sql', '009_plan_image.sql', '011_joining_bonus.sql', '012_gift_codes.sql', '015_plan_referral_rewards.sql'] as $file) {
     $p->exec((string)file_get_contents(dirname(__DIR__) . '/database/migrations/' . $file));
   }
+
+  $hash = password_hash('local-test-only', PASSWORD_DEFAULT);
+  $p->prepare("INSERT INTO admin_users (id, username, full_name, password_hash, role, status) VALUES (1, 'admin1', 'Admin One', ?, 'admin', 'active')")->execute([$hash]);
 
   $p->exec("INSERT INTO plans (id, name, display_price, display_daily, duration_days, status, sort_order) VALUES
     (1, 'Basic Plan', 100, 10, 5, 'active', 1),
@@ -130,7 +212,6 @@ if (in_array('--with-db', $argv, true)) {
     (3, 0, 5000, 7500, 10000)
     ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), reward_1_paise = VALUES(reward_1_paise), reward_2_paise = VALUES(reward_2_paise), reward_3_paise = VALUES(reward_3_paise)");
 
-  $hash = password_hash('local-test-only', PASSWORD_DEFAULT);
   $us = $p->prepare('INSERT INTO users (id, public_id, full_name, mobile, password_hash) VALUES (?, ?, ?, ?, ?)');
   $us->execute([1, 'REF0001', 'Referrer One', '9000000001', $hash]);
   $p->exec("INSERT INTO invitation_codes (id, code, owner_user_id) VALUES (1, 'REF1CODE', 1)");
@@ -188,6 +269,21 @@ if (in_array('--with-db', $argv, true)) {
 
   $txNote = (string)$p->query("SELECT note FROM wallet_transactions WHERE user_id = 1 AND type = 'referral' ORDER BY id ASC LIMIT 1")->fetchColumn();
   check($txNote === 'Plan referral reward (Basic Plan • 1/3) from BUY0002', 'Ledger note uses UTF-8 bullet and buyer public ID');
+
+  // Verify read-only admin & user dashboard aggregations match DB ledger
+  $adminDash = plan_referral_admin_dashboard($p);
+  check((int)$adminDash['summary']['enabledPlansCount'] === 2, 'Admin dashboard shows 2 enabled plans');
+  check((int)$adminDash['summary']['todayEligibleReferrals'] === 5, 'Admin dashboard shows 5 today eligible referrals');
+  check((int)$adminDash['summary']['todayCompletedCycles'] === 1, 'Admin dashboard shows 1 today completed cycle');
+  check((float)$adminDash['summary']['todayRewardEarnings'] === 375.0, 'Admin dashboard shows ₹375 today reward payouts');
+  check(count($adminDash['recentAwards']) === 5, 'Admin dashboard returns 5 recent awards');
+
+  $userDash = plan_referral_user_dashboard($p, 1);
+  check((int)$userDash['summary']['todayEligibleReferrals'] === 5, 'User dashboard shows 5 today eligible referrals');
+  check((int)$userDash['summary']['todayCompletedCycles'] === 1, 'User dashboard shows 1 completed cycle');
+  check((float)$userDash['summary']['totalEarnings'] === 375.0, 'User dashboard shows ₹375 total earnings');
+  $basicUserRow = array_values(array_filter($userDash['planReferrals'], fn($x) => $x['planId'] === '1'))[0] ?? null;
+  check($basicUserRow !== null && $basicUserRow['currentCycleCount'] === 1 && $basicUserRow['nextPosition'] === 2 && $basicUserRow['nextReward'] === 75, 'User Basic Plan shows 1/3 progress and next 2nd = ₹75');
 
   // Verify duplicate protection via direct second call on already-awarded investment ID (both real and unknown IDs)
   $samePlan = $p->query('SELECT * FROM plans WHERE id = 1')->fetch();
@@ -271,6 +367,169 @@ if (in_array('--with-db', $argv, true)) {
   $p2->commit();
   $p->commit();
   check(($c18['credited'] ?? false) === true && ($c19['credited'] ?? false) === true, 'Concurrent first-time referred buyers on distinct plans/referrers succeed without gap-lock wait or deadlock');
+
+  // Verify post-concurrent dashboard aggregations, historical vs today split, and read-only endpoints
+  $awardsBeforeReads = (int)$p->query('SELECT COUNT(*) FROM plan_referral_awards')->fetchColumn();
+  $w1BeforeReads = (int)$p->query('SELECT withdrawable_paise FROM wallets WHERE user_id = 1')->fetchColumn();
+
+  $adminDashNow = plan_referral_admin_dashboard($p);
+  check((int)$adminDashNow['summary']['todayEligibleReferrals'] === 8 && (float)$adminDashNow['summary']['todayRewardEarnings'] === 600.0, 'Admin dashboard separates today eligible (8) and payouts (₹600)');
+  check((int)$adminDashNow['summary']['totalEligibleReferrals'] === 10 && (float)$adminDashNow['summary']['totalRewardEarnings'] === 700.0, 'Admin dashboard totals include historical awards (10 / ₹700)');
+  check(count($adminDashNow['recentAwards']) === 10, 'Admin dashboard lists all 10 recent awards');
+
+  $user11Dash = plan_referral_user_dashboard($p, 11);
+  check((int)$user11Dash['summary']['todayEligibleReferrals'] === 2 && (float)$user11Dash['summary']['todayEarnings'] === 150.0, 'User 11 today earnings reflect today awards only (₹150)');
+  check((int)$user11Dash['summary']['totalEligibleReferrals'] === 4 && (float)$user11Dash['summary']['totalEarnings'] === 250.0, 'User 11 total earnings include historical awards (₹250)');
+  check(count($user11Dash['planReferrals']) === 2, 'User 11 sees only active enabled plans (Paused Plan 3 hidden when 0 earnings)');
+  $user11HistDash = plan_referral_user_dashboard($p, 11, new DateTimeImmutable('2025-01-10 18:29:59', new DateTimeZone('UTC')));
+  check((int)$user11HistDash['summary']['todayEligibleReferrals'] === 1 && (float)$user11HistDash['summary']['todayEarnings'] === 50.0 && (float)$user11HistDash['summary']['totalEarnings'] === 250.0, 'User dashboard filters todayDate in IST while keeping all-time totals');
+
+  $user1RowAfter = array_values(array_filter(plan_referral_user_dashboard($p, 1)['planReferrals'], fn($x) => $x['planId'] === '1'))[0] ?? null;
+  check($user1RowAfter !== null && $user1RowAfter['currentCycleCount'] === 2 && $user1RowAfter['nextPosition'] === 3 && $user1RowAfter['nextReward'] === 100, 'User 1 Basic Plan advances to 2/3 and next 3rd = ₹100');
+
+  // Read endpoints: GET /plans, GET /me/dashboard, GET /me/referrals, GET /admin/plans, GET /admin/referrals
+  $pubPlans = call_controller(fn() => user_plans())['data']['plans'];
+  check(count($pubPlans) === 3 && ($pubPlans[0]['referralRewards']['reward1'] ?? 0) === 50 && ($pubPlans[2]['referralRewards']['enabled'] ?? true) === false, 'user_plans exposes joined referralRewards');
+
+  $GLOBALS['test_user_row'] = $p->query('SELECT * FROM users WHERE id = 1')->fetch();
+  $u1Dash = call_controller(fn() => user_dashboard())['data'];
+  check(count($u1Dash['plans']) === 3 && ($u1Dash['plans'][1]['referralRewards']['reward3'] ?? 0) === 200, 'user_dashboard exposes plans with joined referralRewards');
+
+  $u1Refs = call_controller(fn() => user_referrals())['data'];
+  check(($u1Refs['planReferralSummary']['totalEarnings'] ?? 0) === 450.0 && count($u1Refs['planReferrals']) === 2, 'user_referrals includes planReferralSummary and planReferrals');
+
+  $admPlans = call_controller(fn() => admin_plans_list())['data']['plans'];
+  check(count($admPlans) === 3 && ($admPlans[0]['referralRewards']['enabled'] ?? false) === true, 'admin_plans_list exposes joined referralRewards');
+  $prevGet = $_GET;
+  $_GET = ['q' => 'Silver', 'status' => 'active'];
+  $admPlansFiltered = call_controller(fn() => admin_plans_list())['data']['plans'];
+  check(count($admPlansFiltered) === 1 && $admPlansFiltered[0]['name'] === 'Silver Plan' && ($admPlansFiltered[0]['referralRewards']['reward1'] ?? 0) === 100, 'admin_plans_list supports q and status filters with joined referralRewards');
+
+  $_GET = [];
+  $admRefs = call_controller(fn() => admin_referrals())['data'];
+  $buy2Row = array_values(array_filter($admRefs['referrals'], fn($r) => $r['userId'] === 'BUY0002'))[0] ?? null;
+  $buy7Row = array_values(array_filter($admRefs['referrals'], fn($r) => $r['userId'] === 'BUY0007'))[0] ?? null;
+  check($buy2Row !== null && (float)$buy2Row['reward'] === 50.0 && $buy7Row !== null && (float)$buy7Row['reward'] === 0.0, 'admin_referrals maps r.reward_paise to INR reward field');
+  check(($admRefs['planReferralRewards']['summary']['totalEligibleReferrals'] ?? 0) === 10, 'admin_referrals exposes planReferralRewards dashboard');
+  $_GET = ['q' => 'BUY0002'];
+  $admRefsFiltered = call_controller(fn() => admin_referrals())['data'];
+  check(count($admRefsFiltered['referrals']) === 1 && $admRefsFiltered['referrals'][0]['userId'] === 'BUY0002' && (float)$admRefsFiltered['referrals'][0]['reward'] === 50.0, 'admin_referrals supports q filter alongside reward field');
+  $_GET = $prevGet;
+
+  check((int)$p->query('SELECT COUNT(*) FROM plan_referral_awards')->fetchColumn() === $awardsBeforeReads, 'Read endpoints never insert referral awards');
+  check((int)$p->query('SELECT withdrawable_paise FROM wallets WHERE user_id = 1')->fetchColumn() === $w1BeforeReads, 'Read endpoints never mutate wallets');
+
+  // Admin plan create/update + validation + status-only toggle + dedicated PUT /admin/plan-referrals/{id}
+  $planCountBefore = (int)$p->query('SELECT COUNT(*) FROM plans')->fetchColumn();
+  expect_api_error(
+    fn() => admin_plan_create(),
+    422,
+    'validation',
+    ['referralRewards'],
+    ['name' => 'Bad Shape', 'icon' => 'gem', 'price' => 300, 'daily' => 30, 'duration' => 10, 'referralRewards' => 'invalid']
+  );
+  expect_api_error(
+    fn() => admin_plan_create(),
+    422,
+    'validation',
+    ['reward1'],
+    ['name' => 'Bad Plan', 'icon' => 'gem', 'price' => 300, 'daily' => 30, 'duration' => 10, 'referralRewards' => ['enabled' => true, 'reward1' => 0, 'reward2' => 20, 'reward3' => 30]]
+  );
+  check((int)$p->query('SELECT COUNT(*) FROM plans')->fetchColumn() === $planCountBefore, 'Invalid referralRewards aborts admin_plan_create before DB write');
+
+  $created = call_controller(
+    fn() => admin_plan_create(),
+    ['name' => 'Gold Plan', 'icon' => 'crown', 'price' => 1000, 'daily' => 120, 'duration' => 15, 'status' => 'active', 'referralRewards' => ['enabled' => true, 'reward1' => 120, 'reward2' => 180, 'reward3' => 250]]
+  );
+  check($created['status'] === 201 && $created['data']['plan']['referralRewards'] === ['enabled' => true, 'reward1' => 120, 'reward2' => 180, 'reward3' => 250], 'admin_plan_create persists referralRewards atomically');
+  $goldId = (string)$created['data']['plan']['id'];
+
+  $createdDefault = call_controller(
+    fn() => admin_plan_create(),
+    ['name' => 'Starter Plan', 'icon' => 'zap', 'price' => 150, 'daily' => 15, 'duration' => 7]
+  );
+  check($createdDefault['status'] === 201 && $createdDefault['data']['plan']['referralRewards'] === ['enabled' => false, 'reward1' => 0, 'reward2' => 0, 'reward3' => 0], 'admin_plan_create without referralRewards defaults disabled 0/0/0');
+  $starterId = (string)$createdDefault['data']['plan']['id'];
+
+  $toggled = call_controller(fn() => admin_plan_update($goldId), ['status' => 'inactive']);
+  check($toggled['data']['plan']['status'] === 'inactive' && $toggled['data']['plan']['referralRewards'] === ['enabled' => true, 'reward1' => 120, 'reward2' => 180, 'reward3' => 250], 'Status-only plan toggle preserves existing plan_referral_rewards');
+
+  $editedNoRef = call_controller(
+    fn() => admin_plan_update($goldId),
+    ['name' => 'Gold Edited', 'icon' => 'crown', 'price' => 1100, 'daily' => 130, 'duration' => 18, 'status' => 'active']
+  );
+  check($editedNoRef['data']['plan']['name'] === 'Gold Edited' && $editedNoRef['data']['plan']['referralRewards'] === ['enabled' => true, 'reward1' => 120, 'reward2' => 180, 'reward3' => 250], 'Full plan edit omitting referralRewards preserves existing plan_referral_rewards');
+
+  expect_api_error(
+    fn() => admin_plan_update($goldId),
+    422,
+    'validation',
+    ['reward2'],
+    ['name' => 'Should Not Save', 'icon' => 'crown', 'price' => 1000, 'daily' => 120, 'duration' => 15, 'status' => 'active', 'referralRewards' => ['enabled' => true, 'reward1' => 100, 'reward2' => 1000001, 'reward3' => 250]]
+  );
+  $goldDbName = (string)$p->query("SELECT name FROM plans WHERE id = $goldId")->fetchColumn();
+  check($goldDbName === 'Gold Edited', 'Invalid referralRewards aborts admin_plan_update before DB write');
+
+  $updated = call_controller(
+    fn() => admin_plan_update($goldId),
+    ['name' => 'Gold Plus', 'icon' => 'crown', 'price' => 1200, 'daily' => 150, 'duration' => 20, 'status' => 'active', 'referralRewards' => ['enabled' => true, 'reward1' => 140, 'reward2' => 200, 'reward3' => 300]]
+  );
+  check($updated['data']['plan']['name'] === 'Gold Plus' && $updated['data']['plan']['referralRewards'] === ['enabled' => true, 'reward1' => 140, 'reward2' => 200, 'reward3' => 300], 'admin_plan_update persists plan and referralRewards atomically');
+
+  // Dedicated PUT /admin/plan-referrals/{id} endpoint
+  $adminRoutesMap = require dirname(__DIR__) . '/api/v1/controllers/admin.routes.php';
+  expect_api_error(fn() => $adminRoutesMap['PUT /admin/plan-referrals/{id}'](['id' => 'abc']), 404, 'not_found', [], ['enabled' => false, 'reward1' => 0, 'reward2' => 0, 'reward3' => 0]);
+  expect_api_error(fn() => admin_plan_referral_update('99999'), 404, 'not_found', [], ['enabled' => false, 'reward1' => 0, 'reward2' => 0, 'reward3' => 0]);
+  expect_api_error(
+    fn() => admin_plan_referral_update($goldId),
+    422,
+    'validation',
+    ['reward1', 'reward2', 'reward3'],
+    ['enabled' => true, 'reward1' => 0, 'reward2' => '50', 'reward3' => 1000001]
+  );
+  expect_api_error(
+    fn() => admin_plan_referral_update($goldId),
+    422,
+    'validation',
+    ['enabled', 'reward1'],
+    ['enabled' => 'true', 'reward1' => -1, 'reward2' => 10, 'reward3' => 20]
+  );
+
+  $GLOBALS['test_admin_logs'] = [];
+  $refDisabled = call_controller(
+    fn() => admin_plan_referral_update($goldId),
+    ['enabled' => false, 'reward1' => 0, 'reward2' => 0, 'reward3' => 0]
+  );
+  check($refDisabled['data']['planReferral'] === ['planId' => $goldId, 'planName' => 'Gold Plus', 'enabled' => false, 'reward1' => 0, 'reward2' => 0, 'reward3' => 0], 'admin_plan_referral_update allows 0/0/0 when disabled');
+  $refBoundary = call_controller(
+    fn() => admin_plan_referral_update($goldId),
+    ['enabled' => true, 'reward1' => 1, 'reward2' => 1000000, 'reward3' => 500]
+  );
+  check($refBoundary['data']['planReferral'] === ['planId' => $goldId, 'planName' => 'Gold Plus', 'enabled' => true, 'reward1' => 1, 'reward2' => 1000000, 'reward3' => 500], 'admin_plan_referral_update accepts boundary min 1 and max 1000000 when enabled');
+  $refEnabled = call_controller(
+    fn() => admin_plan_referral_update($goldId),
+    ['enabled' => true, 'reward1' => 111, 'reward2' => 222, 'reward3' => 333]
+  );
+  check($refEnabled['data']['planReferral'] === ['planId' => $goldId, 'planName' => 'Gold Plus', 'enabled' => true, 'reward1' => 111, 'reward2' => 222, 'reward3' => 333], 'admin_plan_referral_update saves enabled positive rewards');
+  check((int)$p->query("SELECT updated_by_admin_id FROM plan_referral_rewards WHERE plan_id = $goldId")->fetchColumn() === 1, 'plan_referral_rewards records updated_by_admin_id');
+  check(count($GLOBALS['test_admin_logs']) === 3 && $GLOBALS['test_admin_logs'][2]['action'] === 'plan_referral_update', 'admin_plan_referral_update records admin activity log');
+
+  // Soft-deleted plans return 404 on referral/plan updates and disappear from plan dashboards
+  $deleted = call_controller(fn() => admin_plan_delete($starterId));
+  check(($deleted['data']['deleted'] ?? false) === true, 'admin_plan_delete soft-deletes Starter Plan');
+  expect_api_error(fn() => admin_plan_update($starterId), 404, 'not_found', [], ['status' => 'active']);
+  expect_api_error(fn() => admin_plan_referral_update($starterId), 404, 'not_found', [], ['enabled' => false, 'reward1' => 0, 'reward2' => 0, 'reward3' => 0]);
+  $adminPlansAfterDelete = plan_referral_admin_dashboard($p)['plans'];
+  check(count(array_filter($adminPlansAfterDelete, fn($x) => $x['planId'] === $starterId)) === 0, 'Soft-deleted plan is excluded from admin plan referral dashboard');
+
+  // Disabled plan with prior user earnings remains visible in user dashboard with nextReward = 0
+  plan_referral_upsert_config($p, 2, ['enabled' => false, 'reward1' => 100, 'reward2' => 150, 'reward3' => 200], 1);
+  $u1AfterDisable = plan_referral_user_dashboard($p, 1);
+  $silverRowU1 = array_values(array_filter($u1AfterDisable['planReferrals'], fn($x) => $x['planId'] === '2'))[0] ?? null;
+  check($silverRowU1 !== null && $silverRowU1['enabled'] === false && $silverRowU1['nextReward'] === 0 && (float)$silverRowU1['totalEarnings'] === 100.0, 'User with prior earnings still sees disabled plan with nextReward = 0');
+  $buyer2Dash = plan_referral_user_dashboard($p, 2);
+  check(count(array_filter($buyer2Dash['planReferrals'], fn($x) => $x['planId'] === '2')) === 0, 'User with zero prior earnings does not see disabled plan');
+  unset($GLOBALS['test_user_row'], $GLOBALS['test_body']);
 }
 
 echo "ALL $passed PLAN REFERRAL REWARDS ASSERTIONS PASSED\n";

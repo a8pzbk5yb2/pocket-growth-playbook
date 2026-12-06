@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 function plan_out(array $p): array {
   $days = (int)$p['duration_days'];
+  $hasPr = isset($p['prr_enabled']) || isset($p['prr_reward_1_paise']) || isset($p['prr_reward_2_paise']) || isset($p['prr_reward_3_paise']);
+  $referralRewards = ($hasPr && function_exists('plan_referral_out_from_row'))
+    ? plan_referral_out_from_row($p)
+    : ['enabled' => false, 'reward1' => 0, 'reward2' => 0, 'reward3' => 0];
   return [
     'id' => (string)$p['id'],
     'name' => $p['name'],
@@ -16,6 +20,7 @@ function plan_out(array $p): array {
     'description' => $p['description'],
     'status' => $p['status'],
     'sortOrder' => (int)$p['sort_order'],
+    'referralRewards' => $referralRewards,
   ];
 }
 
@@ -58,8 +63,10 @@ function referral_income_breakdown(PDO $p, int $uid, ?int $directBonusPaise = nu
   ];
 }
 
+const PLAN_SELECT_JOIN_REF = "SELECT p.*, prr.enabled AS prr_enabled, prr.reward_1_paise AS prr_reward_1_paise, prr.reward_2_paise AS prr_reward_2_paise, prr.reward_3_paise AS prr_reward_3_paise FROM plans p LEFT JOIN plan_referral_rewards prr ON prr.plan_id = p.id";
+
 function user_plans(): never {
-  $rows = db()->query("SELECT * FROM plans WHERE status = 'active' AND deleted_at IS NULL ORDER BY sort_order ASC, id ASC")->fetchAll();
+  $rows = db()->query(PLAN_SELECT_JOIN_REF . " WHERE p.status = 'active' AND p.deleted_at IS NULL ORDER BY p.sort_order ASC, p.id ASC")->fetchAll();
   ok(['plans' => array_map('plan_out', $rows)]);
 }
 
@@ -103,7 +110,7 @@ function user_dashboard(): never {
 
   $recentTx = array_map('tx_out', fetch_user_wallet_transactions($p, $uid, 5));
 
-  $plans = array_map('plan_out', $p->query("SELECT * FROM plans WHERE status = 'active' AND deleted_at IS NULL ORDER BY sort_order ASC, id ASC")->fetchAll());
+  $plans = array_map('plan_out', $p->query(PLAN_SELECT_JOIN_REF . " WHERE p.status = 'active' AND p.deleted_at IS NULL ORDER BY p.sort_order ASC, p.id ASC")->fetchAll());
   $referralIncome = referral_income_breakdown($p, $uid);
   $todayIncome = paise_to_inr(user_today_income_paise($p, $uid, time()));
 
@@ -225,6 +232,7 @@ function user_referrals(): never {
   $income = referral_income_breakdown($p, $uid, $bonusPaise);
   $counts = ['B' => 0, 'C' => 0, 'D' => 0];
   foreach (['B', 'C', 'D'] as $lv) $counts[$lv] = $downline['stats'][$lv]['total'];
+  $planRefDash = plan_referral_user_dashboard($p, $uid);
 
   ok([
     'inviteCode' => $inviteCode,
@@ -236,6 +244,8 @@ function user_referrals(): never {
     'invitedBy' => $invRow ? ['code' => $invRow['code'], 'name' => $invRow['referrer_name'] ?? 'Fruitgo'] : null,
     'bonusEarned' => paise_to_inr($bonusPaise),
     'referrals' => $list,
+    'planReferralSummary' => $planRefDash['summary'],
+    'planReferrals' => $planRefDash['planReferrals'],
   ]);
 }
 

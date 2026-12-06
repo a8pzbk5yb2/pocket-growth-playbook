@@ -26,6 +26,7 @@ return [
 
   'GET /admin/users/{id}/downline' => fn(array $p) => admin_user_downline($p['id'] ?? ''),
   'GET /admin/referrals' => fn() => admin_referrals(),
+  'PUT /admin/plan-referrals/{id}' => fn(array $p) => admin_plan_referral_update($p['id'] ?? ''),
   'GET /admin/missing-commissions' => fn() => admin_missing_commissions(),
   'POST /admin/missing-commissions/credit' => fn() => admin_missing_commissions_credit(),
   'POST /admin/invitation-codes' => fn() => admin_invite_create(),

@@ -224,4 +224,248 @@ if (!defined('PLAN_REFERRAL_MAX_INR')) {
       'txRef' => $txRef,
     ];
   }
+
+  /** Extracts API shape for plan.referralRewards from joined plan_referral_rewards columns (defaults disabled 0/0/0). */
+  function plan_referral_out_from_row(array $row): array {
+    return [
+      'enabled' => (bool)($row['prr_enabled'] ?? 0),
+      'reward1' => (int)floor(((int)($row['prr_reward_1_paise'] ?? 0)) / 100),
+      'reward2' => (int)floor(((int)($row['prr_reward_2_paise'] ?? 0)) / 100),
+      'reward3' => (int)floor(((int)($row['prr_reward_3_paise'] ?? 0)) / 100),
+    ];
+  }
+
+  /** Validates and upserts per-plan referral configuration inside current DB connection/transaction. */
+  function plan_referral_upsert_config(PDO $p, int $planId, array $input, ?int $adminId = null): array {
+    $val = plan_referral_validate_input($input);
+    if ($val['errors'] !== []) {
+      fail(422, 'validation', 'Please fix the highlighted fields', $val['errors']);
+    }
+    $p->prepare(
+      'INSERT INTO plan_referral_rewards (plan_id, enabled, reward_1_paise, reward_2_paise, reward_3_paise, updated_by_admin_id)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         enabled = VALUES(enabled),
+         reward_1_paise = VALUES(reward_1_paise),
+         reward_2_paise = VALUES(reward_2_paise),
+         reward_3_paise = VALUES(reward_3_paise),
+         updated_by_admin_id = VALUES(updated_by_admin_id)'
+    )->execute([$planId, $val['enabled'] ? 1 : 0, $val['reward1Paise'], $val['reward2Paise'], $val['reward3Paise'], $adminId]);
+
+    $s = $p->prepare(
+      'SELECT enabled AS prr_enabled, reward_1_paise AS prr_reward_1_paise, reward_2_paise AS prr_reward_2_paise, reward_3_paise AS prr_reward_3_paise
+       FROM plan_referral_rewards WHERE plan_id = ? LIMIT 1'
+    );
+    $s->execute([$planId]);
+    return plan_referral_out_from_row($s->fetch() ?: []);
+  }
+
+  /** Lists non-deleted plans joined with their referral reward configuration ordered for display. */
+  function plan_referral_list_plan_rows(PDO $p): array {
+    return $p->query(
+      'SELECT pl.id, pl.name, pl.status, pl.display_price,
+              COALESCE(prr.enabled, 0) AS prr_enabled,
+              COALESCE(prr.reward_1_paise, 0) AS prr_reward_1_paise,
+              COALESCE(prr.reward_2_paise, 0) AS prr_reward_2_paise,
+              COALESCE(prr.reward_3_paise, 0) AS prr_reward_3_paise
+       FROM plans pl
+       LEFT JOIN plan_referral_rewards prr ON prr.plan_id = pl.id
+       WHERE pl.deleted_at IS NULL
+       ORDER BY pl.sort_order ASC, pl.id ASC'
+    )->fetchAll();
+  }
+
+  /** Read-only platform-wide grouped plan referral dashboard for /admin/referrals. */
+  function plan_referral_admin_dashboard(PDO $p, ?DateTimeImmutable $now = null): array {
+    $today = plan_referral_ist_date($now);
+    $planRows = plan_referral_list_plan_rows($p);
+
+    $todayProg = [];
+    $ts = $p->prepare(
+      'SELECT plan_id,
+              COALESCE(SUM(eligible_count), 0) AS eligible,
+              COALESCE(SUM(completed_cycles), 0) AS cycles,
+              COALESCE(SUM(total_reward_paise), 0) AS reward_paise
+       FROM plan_referral_progress WHERE reward_date = ? GROUP BY plan_id'
+    );
+    $ts->execute([$today]);
+    foreach ($ts->fetchAll() as $r) $todayProg[(int)$r['plan_id']] = $r;
+
+    $allProg = [];
+    foreach ($p->query(
+      'SELECT plan_id,
+              COALESCE(SUM(eligible_count), 0) AS eligible,
+              COALESCE(SUM(completed_cycles), 0) AS cycles,
+              COALESCE(SUM(total_reward_paise), 0) AS reward_paise
+       FROM plan_referral_progress GROUP BY plan_id'
+    )->fetchAll() as $r) {
+      $allProg[(int)$r['plan_id']] = $r;
+    }
+
+    $summary = [
+      'todayEligibleReferrals' => 0,
+      'todayCompletedCycles' => 0,
+      'todayRewardEarnings' => 0.0,
+      'totalEligibleReferrals' => 0,
+      'totalCompletedCycles' => 0,
+      'totalRewardEarnings' => 0.0,
+      'enabledPlansCount' => 0,
+    ];
+    $plansOut = [];
+    foreach ($planRows as $row) {
+      $pid = (int)$row['id'];
+      $cfg = plan_referral_out_from_row($row);
+      $tp = $todayProg[$pid] ?? ['eligible' => 0, 'cycles' => 0, 'reward_paise' => 0];
+      $ap = $allProg[$pid] ?? ['eligible' => 0, 'cycles' => 0, 'reward_paise' => 0];
+      $todayEarned = paise_to_inr((int)$tp['reward_paise']);
+      $totalEarned = paise_to_inr((int)$ap['reward_paise']);
+
+      if ($cfg['enabled']) $summary['enabledPlansCount']++;
+      $summary['todayEligibleReferrals'] += (int)$tp['eligible'];
+      $summary['todayCompletedCycles'] += (int)$tp['cycles'];
+      $summary['todayRewardEarnings'] = round($summary['todayRewardEarnings'] + $todayEarned, 2);
+      $summary['totalEligibleReferrals'] += (int)$ap['eligible'];
+      $summary['totalCompletedCycles'] += (int)$ap['cycles'];
+      $summary['totalRewardEarnings'] = round($summary['totalRewardEarnings'] + $totalEarned, 2);
+
+      $plansOut[] = [
+        'planId' => (string)$pid,
+        'planName' => (string)$row['name'],
+        'planStatus' => (string)$row['status'],
+        'planPrice' => (int)$row['display_price'],
+        'enabled' => $cfg['enabled'],
+        'reward1' => $cfg['reward1'],
+        'reward2' => $cfg['reward2'],
+        'reward3' => $cfg['reward3'],
+        'todayEligibleReferrals' => (int)$tp['eligible'],
+        'todayCompletedCycles' => (int)$tp['cycles'],
+        'todayEarnings' => $todayEarned,
+        'totalEligibleReferrals' => (int)$ap['eligible'],
+        'totalCompletedCycles' => (int)$ap['cycles'],
+        'totalEarnings' => $totalEarned,
+      ];
+    }
+
+    $recent = array_map(fn($r) => [
+      'id' => (string)$r['id'],
+      'planId' => (string)$r['plan_id'],
+      'planName' => (string)$r['plan_name'],
+      'referrerId' => (string)$r['referrer_public_id'],
+      'referrerName' => (string)$r['referrer_name'],
+      'referredId' => (string)$r['referred_public_id'],
+      'referredName' => (string)$r['referred_name'],
+      'investmentId' => (string)$r['investment_public_id'],
+      'rewardDate' => (string)$r['reward_date'],
+      'cycleNumber' => (int)$r['cycle_number'],
+      'positionInCycle' => (int)$r['position_in_cycle'],
+      'rewardAmount' => paise_to_inr((int)$r['reward_paise']),
+      'createdAt' => iso_utc($r['created_at']),
+    ], $p->query(
+      'SELECT a.*, pl.name AS plan_name,
+              rr.public_id AS referrer_public_id, rr.full_name AS referrer_name,
+              ru.public_id AS referred_public_id, ru.full_name AS referred_name
+       FROM plan_referral_awards a
+       JOIN plans pl ON pl.id = a.plan_id
+       JOIN users rr ON rr.id = a.referrer_user_id
+       JOIN users ru ON ru.id = a.referred_user_id
+       ORDER BY a.id DESC LIMIT 50'
+    )->fetchAll());
+
+    return [
+      'todayDate' => $today,
+      'summary' => $summary,
+      'plans' => $plansOut,
+      'recentAwards' => $recent,
+    ];
+  }
+
+  /** Read-only user-scoped grouped plan referral dashboard for /me/referrals (/team). */
+  function plan_referral_user_dashboard(PDO $p, int $userId, ?DateTimeImmutable $now = null): array {
+    $today = plan_referral_ist_date($now);
+    $planRows = plan_referral_list_plan_rows($p);
+
+    $todayMap = [];
+    $ts = $p->prepare(
+      'SELECT plan_id, eligible_count, completed_cycles, total_reward_paise
+       FROM plan_referral_progress WHERE referrer_user_id = ? AND reward_date = ?'
+    );
+    $ts->execute([$userId, $today]);
+    foreach ($ts->fetchAll() as $r) $todayMap[(int)$r['plan_id']] = $r;
+
+    $allMap = [];
+    $as = $p->prepare(
+      'SELECT plan_id,
+              COALESCE(SUM(eligible_count), 0) AS eligible,
+              COALESCE(SUM(completed_cycles), 0) AS cycles,
+              COALESCE(SUM(total_reward_paise), 0) AS reward_paise
+       FROM plan_referral_progress WHERE referrer_user_id = ? GROUP BY plan_id'
+    );
+    $as->execute([$userId]);
+    foreach ($as->fetchAll() as $r) $allMap[(int)$r['plan_id']] = $r;
+
+    $summary = [
+      'todayDate' => $today,
+      'todayEligibleReferrals' => 0,
+      'todayCompletedCycles' => 0,
+      'todayEarnings' => 0.0,
+      'totalEligibleReferrals' => 0,
+      'totalCompletedCycles' => 0,
+      'totalEarnings' => 0.0,
+    ];
+    $plansOut = [];
+
+    foreach ($planRows as $row) {
+      $pid = (int)$row['id'];
+      $cfg = plan_referral_out_from_row($row);
+      $tp = $todayMap[$pid] ?? ['eligible_count' => 0, 'completed_cycles' => 0, 'total_reward_paise' => 0];
+      $ap = $allMap[$pid] ?? ['eligible' => 0, 'cycles' => 0, 'reward_paise' => 0];
+
+      $todayElig = (int)$tp['eligible_count'];
+      $todayCycles = (int)$tp['completed_cycles'];
+      $todayEarn = paise_to_inr((int)$tp['total_reward_paise']);
+      $totalElig = (int)$ap['eligible'];
+      $totalCycles = (int)$ap['cycles'];
+      $totalEarn = paise_to_inr((int)$ap['reward_paise']);
+
+      $summary['todayEligibleReferrals'] += $todayElig;
+      $summary['todayCompletedCycles'] += $todayCycles;
+      $summary['todayEarnings'] = round($summary['todayEarnings'] + $todayEarn, 2);
+      $summary['totalEligibleReferrals'] += $totalElig;
+      $summary['totalCompletedCycles'] += $totalCycles;
+      $summary['totalEarnings'] = round($summary['totalEarnings'] + $totalEarn, 2);
+
+      $isVisibleToUser = ($row['status'] === 'active' && $cfg['enabled']) || $totalElig > 0 || $totalEarn > 0;
+      if (!$isVisibleToUser) continue;
+
+      $slot = plan_referral_next_slot($todayElig);
+      $nextPos = $slot['positionInCycle'];
+      $nextReward = match ($nextPos) {
+        1 => $cfg['reward1'],
+        2 => $cfg['reward2'],
+        3 => $cfg['reward3'],
+        default => 0,
+      };
+
+      $plansOut[] = [
+        'planId' => (string)$pid,
+        'planName' => (string)$row['name'],
+        'planPrice' => (int)$row['display_price'],
+        'enabled' => $cfg['enabled'],
+        'reward1' => $cfg['reward1'],
+        'reward2' => $cfg['reward2'],
+        'reward3' => $cfg['reward3'],
+        'todayEligibleReferrals' => $todayElig,
+        'todayCompletedCycles' => $todayCycles,
+        'currentCycleCount' => $todayElig % 3,
+        'nextPosition' => $nextPos,
+        'nextReward' => $cfg['enabled'] ? $nextReward : 0,
+        'todayEarnings' => $todayEarn,
+        'totalEligibleReferrals' => $totalElig,
+        'totalCompletedCycles' => $totalCycles,
+        'totalEarnings' => $totalEarn,
+      ];
+    }
+
+    return ['summary' => $summary, 'planReferrals' => $plansOut];
+  }
 }

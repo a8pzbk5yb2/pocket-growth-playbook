@@ -7,20 +7,41 @@ import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, Res
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { meta } from "@/components/pb/shell";
-import { Avatar, DateRange, Demo, Detail, ExportBtn, FilterSelect, SearchBox, Section, StatCard, Status, Table, Toolbar, inRange, money, usePaged } from "@/components/panel/ui";
+import { Avatar, ChartPills, DateRange, Demo, Detail, ExportBtn, FilterSelect, SearchBox, Section, StatCard, Status, Table, Toolbar, inRange, money, usePaged } from "@/components/panel/ui";
 import { api, apiConfigured, errMessage, invalidateAdminMoneyQueries, type ApiAdminInvestmentsPage } from "@/lib/api";
+import {
+  DAY_CHART_RANGES,
+  buildDemoInvestmentDailySeries,
+  buildDemoInvestmentMonthlySeries,
+  formatCompactInr,
+  formatDayTick,
+  formatDayTooltip,
+  formatMonthTick,
+  resolveDemoChartAnchor,
+  sliceDaySeries,
+  sliceMonthSeries,
+  type DayRange,
+  type MonthRange,
+} from "@/lib/admin-charts";
 import { downloadCsv, fmtDate, useDemo, useLookups } from "@/lib/demo-store";
 
 export const Route = createFileRoute("/admin/investments")({ head: () => meta("Investments", "Platform investment records and analytics."), component: Investments });
 const COLORS = ["var(--primary)", "var(--sky)", "var(--gold)", "var(--violet)", "var(--orange)"];
+const DAY_RANGE_OPTS: readonly DayRange[] = ["7D", "30D", "90D", "1Y"];
+const MONTH_RANGE_OPTS: readonly MonthRange[] = ["6M", "1Y"];
+const MONTH_METRICS = ["Amount", "Records"] as const;
+type MonthMetric = (typeof MONTH_METRICS)[number];
 type RowInv = { id: string; userName: string; planName: string; amount: number; daily: number; duration: number; daysCredited: number; start: string; status: string };
 
-function Investments() {
+export function Investments() {
   const d = useDemo(); const L = useLookups(); const qc = useQueryClient();
   const real = apiConfigured();
   const [q, setQ] = useState(""); const [st, setSt] = useState("all"); const [pl, setPl] = useState("all"); const [from, setFrom] = useState(""); const [to, setTo] = useState("");
   const [selId, setSelId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [growthRange, setGrowthRange] = useState<DayRange>("30D");
+  const [monthRange, setMonthRange] = useState<MonthRange>("6M");
+  const [monthMetric, setMonthMetric] = useState<MonthMetric>("Amount");
 
   const apiQ = useQuery({ queryKey: ["admin-investments"], queryFn: () => api.get<ApiAdminInvestmentsPage>("/admin/investments"), enabled: real, staleTime: 15_000 });
 
@@ -40,9 +61,24 @@ function Investments() {
   const completedCount = real ? (apiQ.data?.counts.completed ?? 0) : d.investments.filter(i => i.status === "completed").length;
   const fourthCount = real ? all.length : d.investments.filter(i => i.status === "pending").length;
 
-  const monthly = real
-    ? (apiQ.data?.monthly ?? [])
-    : ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"].map((m, i) => ({ m, count: d.investments.filter((_, k) => k % 6 === i).length, value: d.investments.filter((_, k) => k % 6 === i).reduce((a, x) => a + x.amount, 0) }));
+  const demoNow = useMemo(() => resolveDemoChartAnchor(d.investments.map(i => i.start)), [d.investments]);
+  const fullDaily = useMemo(
+    () => (real ? (apiQ.data?.daily ?? buildDemoInvestmentDailySeries(all, 365)) : buildDemoInvestmentDailySeries(d.investments, 365, demoNow)),
+    [real, apiQ.data?.daily, all, d.investments, demoNow],
+  );
+  const dailyGrowth = useMemo(() => sliceDaySeries(fullDaily, growthRange), [fullDaily, growthRange]);
+  const growthPeriodValue = useMemo(() => dailyGrowth.reduce((s, p) => s + p.value, 0), [dailyGrowth]);
+  const hasDailyGrowth = dailyGrowth.some(x => x.cum > 0 || x.value > 0);
+
+  const fullMonthly = useMemo(
+    () => (real ? (apiQ.data?.monthly ?? []) : buildDemoInvestmentMonthlySeries(d.investments, 12, demoNow)),
+    [real, apiQ.data?.monthly, d.investments, demoNow],
+  );
+  const monthly = useMemo(() => sliceMonthSeries(fullMonthly, monthRange), [fullMonthly, monthRange]);
+  const monthlySumAmount = useMemo(() => monthly.reduce((s, p) => s + p.value, 0), [monthly]);
+  const monthlySumCount = useMemo(() => monthly.reduce((s, p) => s + p.count, 0), [monthly]);
+  const hasMonthly = monthly.some(x => x.count > 0 || x.value > 0);
+
   const dist = real
     ? (apiQ.data?.distribution ?? [])
     : d.plans.map(p => ({ name: p.name, value: d.investments.filter(i => i.planId === p.id).length })).filter(x => x.value);
@@ -68,9 +104,93 @@ function Investments() {
       <StatCard icon={Clock} color="bg-warning/15 text-orange" label={real ? "Total Records" : "Pending"} value={fourthCount} />
     </div>
     <div className="grid gap-4 xl:grid-cols-3">
-      <Section title="Investment Growth" icon={TrendingUp}><div className="h-56 min-w-0">{monthly.length ? <ResponsiveContainer><LineChart data={monthly.map((x, i, a) => ({ ...x, cum: a.slice(0, i + 1).reduce((s, y) => s + y.value, 0) }))}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="m" fontSize={12} /><YAxis fontSize={12} /><Tooltip formatter={(v: number) => money(v) + (real ? "" : " (sample)")} /><Line dataKey="cum" name="Cumulative" stroke="var(--primary)" strokeWidth={3} /></LineChart></ResponsiveContainer> : <p className="pt-20 text-center text-sm text-muted-foreground">No investments yet.</p>}</div></Section>
-      <Section title="Monthly Statistics" icon={TrendingUp}><div className="h-56 min-w-0">{monthly.length ? <ResponsiveContainer><BarChart data={monthly}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="m" fontSize={12} /><YAxis fontSize={12} /><Tooltip /><Bar dataKey="count" name="Records" fill="var(--primary)" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer> : <p className="pt-20 text-center text-sm text-muted-foreground">No investments yet.</p>}</div></Section>
-      <Section title="Plan Distribution" icon={PieIcon}><div className="h-56 min-w-0">{dist.length ? <ResponsiveContainer><PieChart><Pie data={dist} dataKey="value" nameKey="name" innerRadius={45} outerRadius={80} paddingAngle={3}>{dist.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer> : <p className="pt-20 text-center text-sm text-muted-foreground">No plan data yet.</p>}</div></Section>
+      <Section title="Investment Growth" icon={TrendingUp} action={<ChartPills value={growthRange} onChange={setGrowthRange} options={DAY_RANGE_OPTS} />}>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+          <span>Day-wise cumulative investment value (IST)</span>
+          {(!real || (!apiQ.isLoading && !apiQ.isError)) && <span className="font-semibold text-foreground">{DAY_CHART_RANGES[growthRange]}-day added: {money(growthPeriodValue)}</span>}
+        </div>
+        <div className="h-56 min-w-0">
+          {real && apiQ.isLoading ? <p className="pt-20 text-center text-sm text-muted-foreground">Loading investment analytics…</p>
+            : real && apiQ.isError ? <p role="alert" className="pt-20 text-center text-sm text-destructive">{errMessage(apiQ.error)}</p>
+            : hasDailyGrowth ? (
+              <ResponsiveContainer>
+                <LineChart data={dailyGrowth}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                  <XAxis dataKey="m" fontSize={11} minTickGap={24} tickLine={false} axisLine={false} tickFormatter={formatDayTick} />
+                  <YAxis width={56} fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} tickFormatter={formatCompactInr} />
+                  <Tooltip
+                    labelFormatter={v => formatDayTooltip(String(v))}
+                    formatter={(v: number, _name, item) => {
+                      const pt = item?.payload as { count?: number; value?: number } | undefined;
+                      const extra = pt && typeof pt.value === "number" ? ` · Day: ${money(pt.value)} (${pt.count ?? 0})` : "";
+                      return [`${money(v)}${extra}${real ? "" : " (sample)"}`, "Cumulative"];
+                    }}
+                  />
+                  <Line dataKey="cum" name="Cumulative" type="monotone" stroke="var(--primary)" strokeWidth={2.5} dot={DAY_CHART_RANGES[growthRange] <= 30 ? { r: 3, fill: "var(--primary)" } : false} />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : <p className="pt-20 text-center text-sm text-muted-foreground">No investments yet.</p>}
+        </div>
+      </Section>
+      <Section
+        title="Monthly Statistics"
+        icon={TrendingUp}
+        action={
+          <div className="flex flex-wrap gap-1.5">
+            <ChartPills value={monthMetric} onChange={setMonthMetric} options={MONTH_METRICS} />
+            <ChartPills value={monthRange} onChange={setMonthRange} options={MONTH_RANGE_OPTS} />
+          </div>
+        }
+      >
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+          <span>Month-wise investment totals (IST)</span>
+          {(!real || (!apiQ.isLoading && !apiQ.isError)) && (
+            <span className="font-semibold text-foreground">{money(monthlySumAmount)} · {monthlySumCount} plans</span>
+          )}
+        </div>
+        <div className="h-56 min-w-0">
+          {real && apiQ.isLoading ? <p className="pt-20 text-center text-sm text-muted-foreground">Loading monthly statistics…</p>
+            : real && apiQ.isError ? <p role="alert" className="pt-20 text-center text-sm text-destructive">{errMessage(apiQ.error)}</p>
+            : hasMonthly ? (
+              <ResponsiveContainer>
+                <BarChart data={monthly}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                  <XAxis dataKey="m" fontSize={11} tickLine={false} axisLine={false} tickFormatter={formatMonthTick} />
+                  <YAxis
+                    width={monthMetric === "Amount" ? 56 : 36}
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    allowDecimals={false}
+                    tickFormatter={v => (monthMetric === "Amount" ? formatCompactInr(Number(v)) : String(v))}
+                  />
+                  <Tooltip
+                    labelFormatter={v => formatDayTooltip(String(v))}
+                    formatter={(_v, _name, item) => {
+                      const pt = item?.payload as { count?: number; value?: number } | undefined;
+                      const amt = money(pt?.value ?? 0);
+                      const cnt = pt?.count ?? 0;
+                      return [`${amt} (${cnt} plans)${real ? "" : " (sample)"}`, monthMetric === "Amount" ? "Invested" : "Records"];
+                    }}
+                  />
+                  <Bar
+                    dataKey={monthMetric === "Amount" ? "value" : "count"}
+                    name={monthMetric === "Amount" ? "Invested Amount" : "Records"}
+                    fill="var(--primary)"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : <p className="pt-20 text-center text-sm text-muted-foreground">No investments yet.</p>}
+        </div>
+      </Section>
+      <Section title="Plan Distribution" icon={PieIcon}>
+        <div className="h-56 min-w-0">
+          {real && apiQ.isLoading ? <p className="pt-20 text-center text-sm text-muted-foreground">Loading plan distribution…</p>
+            : dist.length ? <ResponsiveContainer><PieChart><Pie data={dist} dataKey="value" nameKey="name" innerRadius={45} outerRadius={80} paddingAngle={3}>{dist.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}</Pie><Tooltip /></PieChart></ResponsiveContainer>
+            : <p className="pt-20 text-center text-sm text-muted-foreground">No plan data yet.</p>}
+        </div>
+      </Section>
     </div>
     <Section title="Investment Records" icon={Wallet} action={<ExportBtn onClick={() => downloadCsv(`fruitgo-investments${real ? "" : "-demo"}.csv`, rows.map(i => ({ id: i.id, user: i.userName, plan: i.planName, amount: i.amount, daily: i.daily, duration_days: i.duration, start: fmtDate(i.start), status: i.status })))} />}>
       <Toolbar><SearchBox value={q} onChange={setQ} placeholder="Search ID or user" /><FilterSelect label="Status" value={st} onChange={setSt} options={real ? ["active", "completed"] : ["active", "completed", "pending"]} /><FilterSelect label="Plans" value={pl} onChange={setPl} options={planOpts} /><DateRange from={from} to={to} onFrom={setFrom} onTo={setTo} /></Toolbar>

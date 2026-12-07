@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 /** Admin real-money endpoints: deposits, MXPay withdrawal approvals/rejections, investments, transactions, gift codes. */
+require_once dirname(__DIR__) . '/services/analytics.php';
 
 function admin_deposits_list(): never {
   require_admin('viewer');
@@ -81,10 +82,15 @@ function admin_investments_list(): never {
 
   $dist = array_map(fn($r) => ['name' => $r['name'], 'value' => (int)$r['c']],
     $p->query('SELECT pl.name, COUNT(*) AS c FROM investments i JOIN plans pl ON pl.id = i.plan_id GROUP BY pl.id ORDER BY c DESC')->fetchAll());
-  $monthly = array_map(fn($r) => ['m' => $r['ym'], 'count' => (int)$r['c'], 'value' => paise_to_inr((int)$r['amt'])],
-    $p->query("SELECT DATE_FORMAT(started_at, '%Y-%m') AS ym, COUNT(*) AS c, SUM(amount_paise) AS amt FROM investments GROUP BY ym ORDER BY ym ASC LIMIT 12")->fetchAll());
+  $series = admin_investments_series($p);
 
-  ok(['items' => $items, 'counts' => $counts, 'distribution' => $dist, 'monthly' => $monthly]);
+  ok([
+    'items' => $items,
+    'counts' => $counts,
+    'distribution' => $dist,
+    'daily' => $series['daily'],
+    'monthly' => $series['monthly'],
+  ]);
 }
 
 function admin_investment_update(string $publicId): never {

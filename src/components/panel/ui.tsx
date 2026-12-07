@@ -65,4 +65,7 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
     <tbody className="divide-y">{children}</tbody></table>{empty && <p className="p-8 text-center text-sm text-muted-foreground">{apiConfigured() ? "No records match your filters." : "No sample records match your filters."}</p>}</div>;
 }
 export function Toolbar({ children }: { children: ReactNode }) { return <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2">{children}</div>; }
+export function ChartPills<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: readonly T[] }) {
+  return <div className="flex flex-wrap gap-1">{options.map(o => <button key={o} type="button" onClick={() => onChange(o)} className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${value === o ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-muted/80"}`}>{o}</button>)}</div>;
+}
 export function Detail({ rows }: { rows: [string, ReactNode][] }) { return <dl className="grid grid-cols-[minmax(90px,38%)_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm sm:gap-x-4">{rows.map(([k, v]) => <div key={k} className="contents"><dt className="break-words text-muted-foreground">{k}</dt><dd className="min-w-0 break-words font-medium">{v}</dd></div>)}</dl>; }

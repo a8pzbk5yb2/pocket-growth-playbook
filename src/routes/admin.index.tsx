@@ -1,27 +1,36 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Activity, ArrowDownLeft, ArrowUpRight, BarChart3, CalendarDays, Clock, FileText, Users, Wallet, WalletCards, TrendingUp } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import growth from "@/assets/powerbank-deposit.webp.asset.json";
 import { meta } from "@/components/pb/shell";
-import { Avatar, Demo, Section, StatCard, Status, Table, money } from "@/components/panel/ui";
-import { api, apiConfigured, errMessage, invalidateAdminMoneyQueries, type ApiAdminOverview } from "@/lib/api";
+import { Avatar, ChartPills, Demo, Section, StatCard, Status, Table, money } from "@/components/panel/ui";
+import { api, apiConfigured, errMessage, type ApiAdminOverview } from "@/lib/api";
+import {
+  DAY_CHART_RANGES,
+  buildDemoRevenueSeries,
+  buildDemoUserGrowthSeries,
+  formatCompactInr,
+  formatDayTick,
+  formatDayTooltip,
+  resolveDemoChartAnchor,
+  sliceDaySeries,
+  type DayRange,
+} from "@/lib/admin-charts";
 import { fmtDate, useDemo, useLookups } from "@/lib/demo-store";
 
 export const Route = createFileRoute("/admin/")({ head: () => meta("Admin Overview", "Platform summary of users, activity and metrics."), component: Overview });
-const ranges = { "1M": 1, "3M": 3, "6M": 6, "1Y": 12 } as const;
-type R = keyof typeof ranges;
-const MONTHS = ["Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"];
-function Pills({ v, set, opts }: { v: R; set: (r: R) => void; opts: R[] }) { return <div className="flex flex-wrap gap-1">{opts.map(o => <button key={o} onClick={() => set(o)} className={`rounded-full px-3 py-1 text-xs font-semibold ${v === o ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{o}</button>)}</div>; }
 
-function Overview() {
-  const d = useDemo(); const L = useLookups(); const qc = useQueryClient();
+const DAY_RANGE_OPTS: readonly DayRange[] = ["7D", "30D", "90D", "1Y"];
+
+export function Overview() {
+  const d = useDemo(); const L = useLookups();
   const real = apiConfigured();
   const ov = useQuery({ queryKey: ["admin-overview"], queryFn: () => api.get<ApiAdminOverview>("/admin/overview"), enabled: real, staleTime: 30_000 });
-  const [rr, setRr] = useState<R>("6M"); const [ug, setUg] = useState<R>("6M");
+  const [rr, setRr] = useState<DayRange>("30D");
+  const [ug, setUg] = useState<DayRange>("30D");
 
   const demoDeposits = d.requests.filter(r => r.kind === "deposit" && r.status === "approved").reduce((a, r) => a + r.amount, 0) + 2470000;
   const demoWithdrawals = d.requests.filter(r => r.kind === "withdrawal" && r.status === "approved").reduce((a, r) => a + r.amount, 0) + 835000;
@@ -30,13 +39,26 @@ function Overview() {
   const totalUsers = real ? (ov.data?.users.total ?? 0) : 12816 + d.users.length;
   const activeInv = real ? (ov.data?.activeInvestments ?? 0) : (3200 + d.investments.filter(i => i.status === "active").length);
 
-  const pick = (n: number) => MONTHS.slice(-Math.max(n, 2));
-  const revenue = real
-    ? (ov.data?.revenueSeries ?? []).slice(-ranges[rr])
-    : pick(ranges[rr] * (ranges[rr] === 1 ? 4 : 1)).map((m, i) => ({ m: ranges[rr] === 1 ? `W${i + 1}` : m, v: 400000 + i * 160000 + (i % 2) * 90000 }));
-  const users = real
-    ? (ov.data?.userGrowthSeries ?? []).slice(-ranges[ug])
-    : pick(ranges[ug]).map((m, i, a) => ({ m, v: i === a.length - 1 ? totalUsers : 4000 + i * 1300 }));
+  const demoNow = useMemo(
+    () => resolveDemoChartAnchor([...d.requests.map(r => r.date), ...d.users.map(u => u.joined)]),
+    [d.requests, d.users],
+  );
+  const fullDemoRevenue = useMemo(() => buildDemoRevenueSeries(d.requests, 365, demoNow), [d.requests, demoNow]);
+  const fullDemoUsers = useMemo(() => buildDemoUserGrowthSeries(d.users, 365, demoNow), [d.users, demoNow]);
+
+  const revenue = useMemo(
+    () => sliceDaySeries(real ? (ov.data?.revenueSeries ?? []) : fullDemoRevenue, rr),
+    [real, ov.data?.revenueSeries, fullDemoRevenue, rr],
+  );
+  const users = useMemo(
+    () => sliceDaySeries(real ? (ov.data?.userGrowthSeries ?? []) : fullDemoUsers, ug),
+    [real, ov.data?.userGrowthSeries, fullDemoUsers, ug],
+  );
+
+  const revPeriodTotal = useMemo(() => revenue.reduce((s, p) => s + p.v, 0), [revenue]);
+  const ugPeriodTotal = useMemo(() => users.reduce((s, p) => s + p.v, 0), [users]);
+  const hasRevenue = revenue.some(x => x.v > 0);
+  const hasUsers = users.some(x => x.v > 0);
 
   const recentTx = real
     ? (ov.data?.recentTransactions ?? []).map(t => ({ id: t.id, userName: t.userName, type: t.type, amount: t.amount, status: t.status, date: t.date }))
@@ -46,14 +68,13 @@ function Overview() {
     ? (ov.data?.pendingRequests ?? []).map(r => ({ id: r.id, kind: "Withdrawal Request", userName: r.userName, amount: r.amount, date: r.date }))
     : d.requests.filter(r => r.status === "pending").slice(0, 3).map(r => ({ id: r.id, kind: `${r.kind} Request`, userName: L.user(r.userId)?.name ?? "?", amount: r.amount, date: r.date }));
 
-
   return <>
     <div className="relative overflow-hidden rounded-2xl bg-banner-gradient p-4 text-primary-foreground shadow-soft sm:p-6">
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 sm:gap-4"><div className="min-w-0"><h2 className="text-xl font-extrabold sm:text-2xl md:text-3xl">Good Morning, Admin 👋</h2><p className="mt-1 text-sm text-primary-foreground/90 sm:text-base">{real ? "Live MySQL users, MXPay deposits, payouts, investments and activity logs." : "Here's what's happening with your Fruitgo platform today."}</p></div>
         <div className="flex items-center gap-3 md:mr-40"><CalendarDays className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" /><div><p className="font-bold">{new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p><p className="text-xs text-primary-foreground/80 sm:text-sm">{new Date().toLocaleDateString("en-IN", { weekday: "long" })}</p></div></div></div>
       <img src={growth.url} alt="" className="absolute -bottom-4 right-2 hidden h-36 md:block" />
     </div>
-    {real && ov.data?.withdrawalStatistics && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><StatCard icon={Clock} label="Pending Withdrawal Approval" value={ov.data.withdrawalStatistics.counts.PENDING_ADMIN_APPROVAL ?? 0}/><StatCard icon={WalletCards} label="Processing Bank Payouts" value={ov.data.withdrawalStatistics.counts.PROCESSING ?? 0}/><StatCard icon={Wallet} label="Withdrawal Fees Earned" value={money(ov.data.withdrawalStatistics.totals.feesEarned)}/><StatCard icon={ArrowUpRight} label="Withdrawal Refunds" value={money(ov.data.withdrawalStatistics.totals.amountRefunded)}/></div>}
+    {real && ov.data?.withdrawalStatistics && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><StatCard icon={Clock} label="Pending Withdrawal Approval" value={ov.data.withdrawalStatistics.counts.PENDING_ADMIN_APPROVAL ?? 0} /><StatCard icon={WalletCards} label="Processing Bank Payouts" value={ov.data.withdrawalStatistics.counts.PROCESSING ?? 0} /><StatCard icon={Wallet} label="Withdrawal Fees Earned" value={money(ov.data.withdrawalStatistics.totals.feesEarned)} /><StatCard icon={ArrowUpRight} label="Withdrawal Refunds" value={money(ov.data.withdrawalStatistics.totals.amountRefunded)} /></div>}
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard icon={Users} label="Total Users" value={totalUsers.toLocaleString("en-IN")} spark={[3, 4, 3, 5, 6, 5, 8]} />
       <StatCard icon={Wallet} label="Total Deposits" value={<>{money(deposits)}<Demo /></>} {...(real ? {} : { trend: "+8.4%" })} spark={[4, 3, 5, 4, 6, 7, 7]} />
@@ -61,11 +82,47 @@ function Overview() {
       <StatCard icon={TrendingUp} label="Active Investments" value={activeInv.toLocaleString("en-IN")} spark={[2, 4, 5, 5, 7, 8, 9]} />
     </div>
     <div className="grid gap-4 xl:grid-cols-3">
-      <Section title="Platform Revenue" icon={BarChart3} action={<Pills v={rr} set={setRr} opts={["1M", "3M", "6M", "1Y"]} />}>
-        <div className="h-56 min-w-0 sm:h-60">{revenue.length ? <ResponsiveContainer><AreaChart data={revenue}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="m" fontSize={12} tickLine={false} axisLine={false} /><YAxis fontSize={12} tickLine={false} axisLine={false} tickFormatter={v => real ? `₹${v}` : `${v / 100000}L`} /><Tooltip formatter={(v: number) => [money(v) + (real ? "" : " (sample)"), "Revenue"]} /><Area dataKey="v" type="monotone" stroke="var(--primary)" strokeWidth={3} fill="var(--primary)" fillOpacity={0.12} dot={{ r: 4, fill: "var(--primary)" }} /></AreaChart></ResponsiveContainer> : <p className="pt-20 text-center text-sm text-muted-foreground">No confirmed deposits yet.</p>}</div>
+      <Section title="Platform Revenue" icon={BarChart3} action={<ChartPills value={rr} onChange={setRr} options={DAY_RANGE_OPTS} />}>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+          <span>Day-wise confirmed deposits (IST)</span>
+          {(!real || (!ov.isLoading && !ov.isError)) && <span className="font-semibold text-foreground">{DAY_CHART_RANGES[rr]}-day total: {money(revPeriodTotal)}</span>}
+        </div>
+        <div className="h-56 min-w-0 sm:h-60">
+          {real && ov.isLoading ? <p className="pt-20 text-center text-sm text-muted-foreground">Loading overview charts…</p>
+            : real && ov.isError ? <p role="alert" className="pt-20 text-center text-sm text-destructive">{errMessage(ov.error)}</p>
+            : hasRevenue ? (
+              <ResponsiveContainer>
+                <AreaChart data={revenue}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                  <XAxis dataKey="m" fontSize={11} minTickGap={24} tickLine={false} axisLine={false} tickFormatter={formatDayTick} />
+                  <YAxis width={56} fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} tickFormatter={formatCompactInr} />
+                  <Tooltip labelFormatter={v => formatDayTooltip(String(v))} formatter={(v: number) => [money(v) + (real ? "" : " (sample)"), "Revenue"]} />
+                  <Area dataKey="v" type="monotone" stroke="var(--primary)" strokeWidth={2.5} fill="var(--primary)" fillOpacity={0.14} dot={DAY_CHART_RANGES[rr] <= 30 ? { r: 3, fill: "var(--primary)" } : false} />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : <p className="pt-20 text-center text-sm text-muted-foreground">No confirmed deposits in this period.</p>}
+        </div>
       </Section>
-      <Section title="User Growth" icon={Users} action={<Pills v={ug} set={setUg} opts={["1M", "3M", "6M"]} />}>
-        <div className="h-56 min-w-0 sm:h-60">{users.length ? <ResponsiveContainer><BarChart data={users}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" /><XAxis dataKey="m" fontSize={12} tickLine={false} axisLine={false} /><YAxis fontSize={12} tickLine={false} axisLine={false} /><Tooltip /><Bar dataKey="v" name={real ? "Users" : "Users (sample)"} fill="var(--primary)" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer> : <p className="pt-20 text-center text-sm text-muted-foreground">No user signups yet.</p>}</div>
+      <Section title="User Growth" icon={Users} action={<ChartPills value={ug} onChange={setUg} options={DAY_RANGE_OPTS} />}>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+          <span>Day-wise user signups (IST)</span>
+          {(!real || (!ov.isLoading && !ov.isError)) && <span className="font-semibold text-foreground">{DAY_CHART_RANGES[ug]}-day signups: {ugPeriodTotal.toLocaleString("en-IN")}</span>}
+        </div>
+        <div className="h-56 min-w-0 sm:h-60">
+          {real && ov.isLoading ? <p className="pt-20 text-center text-sm text-muted-foreground">Loading overview charts…</p>
+            : real && ov.isError ? <p role="alert" className="pt-20 text-center text-sm text-destructive">{errMessage(ov.error)}</p>
+            : hasUsers ? (
+              <ResponsiveContainer>
+                <BarChart data={users}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                  <XAxis dataKey="m" fontSize={11} minTickGap={24} tickLine={false} axisLine={false} tickFormatter={formatDayTick} />
+                  <YAxis width={40} fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} />
+                  <Tooltip labelFormatter={v => formatDayTooltip(String(v))} formatter={(v: number) => [v, real ? "New Users" : "New Users (sample)"]} />
+                  <Bar dataKey="v" name={real ? "New Users" : "New Users (sample)"} fill="var(--primary)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : <p className="pt-20 text-center text-sm text-muted-foreground">No user signups in this period.</p>}
+        </div>
       </Section>
       <Section title="Recent Activity" icon={Activity} action={<Link to={real ? "/admin/settings" : "/admin/transactions"} className="text-sm font-semibold text-primary">View All →</Link>}>
         {real && ov.data ? (ov.data.recentLogs.length ? <ul className="space-y-3">{ov.data.recentLogs.slice(0, 5).map(l => <li key={l.id} className="flex items-center gap-3"><Avatar name={l.admin} /><div className="min-w-0 flex-1"><p className="truncate text-sm"><b>{l.admin}</b> · {l.action}</p><p className="text-xs text-muted-foreground">{l.targetId ?? l.targetType ?? "system"} · {fmtDate(l.date, true)}</p></div></li>)}</ul> : <p className="py-6 text-center text-sm text-muted-foreground">No admin activity recorded yet.</p>)

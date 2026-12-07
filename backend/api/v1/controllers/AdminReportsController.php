@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 /** Phase 6: Admin overview, reports, activity logs, and platform settings. */
+require_once dirname(__DIR__) . '/services/analytics.php';
 
 function admin_overview(): never {
   require_admin('viewer');
@@ -40,11 +41,9 @@ function admin_overview(): never {
   $pendingRequests = array_map(fn($w) => withdrawal_out($w) + ['userId' => $w['user_public_id'], 'userName' => $w['user_name']],
     $p->query("SELECT w.*, u.public_id AS user_public_id, u.full_name AS user_name FROM withdrawals w JOIN users u ON u.id = w.user_id WHERE w.status = 'PENDING_ADMIN_APPROVAL' ORDER BY w.id DESC LIMIT 5")->fetchAll());
 
-  $revRows = $p->query("SELECT DATE_FORMAT(COALESCE(paid_at, created_at), '%Y-%m') AS m, SUM(amount_paise) AS amt FROM deposits WHERE status = 'success' GROUP BY m ORDER BY m ASC LIMIT 12")->fetchAll();
-  $revenueSeries = array_map(fn($r) => ['m' => $r['m'], 'v' => paise_to_inr((int)$r['amt'])], $revRows);
-
-  $ugRows = $p->query("SELECT DATE_FORMAT(created_at, '%Y-%m') AS m, COUNT(*) AS c FROM users WHERE deleted_at IS NULL GROUP BY m ORDER BY m ASC LIMIT 12")->fetchAll();
-  $userGrowthSeries = array_map(fn($r) => ['m' => $r['m'], 'v' => (int)$r['c']], $ugRows);
+  $series = admin_overview_daily_series($p);
+  $revenueSeries = $series['revenueSeries'];
+  $userGrowthSeries = $series['userGrowthSeries'];
 
   ok([
     'users' => $counts,
@@ -72,10 +71,11 @@ function admin_reports(): never {
   $to = is_string($_GET['to'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['to']) ? $_GET['to'] : '';
 
   $p = db();
-  $dateWhere = function (string $col) use ($from, $to): array {
+  $utcBounds = analytics_ist_date_range_utc($from, $to);
+  $dateWhere = function (string $col) use ($utcBounds): array {
     $w = ['1=1']; $pr = [];
-    if ($from !== '') { $w[] = "$col >= ?"; $pr[] = "$from 00:00:00"; }
-    if ($to !== '') { $w[] = "$col <= ?"; $pr[] = "$to 23:59:59"; }
+    if ($utcBounds['fromUtc'] !== null) { $w[] = "$col >= ?"; $pr[] = $utcBounds['fromUtc']; }
+    if ($utcBounds['toUtc'] !== null) { $w[] = "$col <= ?"; $pr[] = $utcBounds['toUtc']; }
     return [implode(' AND ', $w), $pr];
   };
 
@@ -113,7 +113,7 @@ function admin_reports(): never {
 
   $byMonthMap = [];
   foreach ($rows as $r) {
-    $m = substr((string)$r['date'], 0, 7);
+    $m = analytics_iso_to_ist_month((string)$r['date']);
     $byMonthMap[$m] = round(($byMonthMap[$m] ?? 0) + $r['amount'], 2);
   }
   ksort($byMonthMap);

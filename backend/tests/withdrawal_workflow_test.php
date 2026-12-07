@@ -5,7 +5,6 @@ $name=getenv('PB_TEST_DB_NAME') ?: 'fruitgo_withdrawal_test';
 if (!preg_match('/^[A-Za-z0-9_]+_test$/',$name)) throw new RuntimeException('Use an isolated _test database');
 $cfg=['db'=>['host'=>'127.0.0.1','port'=>(int)(getenv('PB_TEST_DB_PORT') ?: 33307),'name'=>$name,'user'=>'root','pass'=>''], 'jwt_secret'=>'isolated-fixture-key-not-for-deployment', 'mxpay'=>[]];
 function app_config(): array { global $cfg; return $cfg; }
-function client_ip(): string { return inet_pton('127.0.0.1'); }
 foreach (['response','jwt','crypto'] as $f) require dirname(__DIR__)."/api/v1/helpers/$f.php";
 require dirname(__DIR__).'/api/v1/config/database.php';
 require dirname(__DIR__).'/api/v1/services/ledger.php';

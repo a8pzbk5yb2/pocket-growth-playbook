@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, Demo, Detail, ExportBtn, FilterSelect, SearchBox, Section, StatCard, Status, Table, Toolbar, money, usePaged } from "./ui";
-import { api, apiConfigured, errMessage, invalidateAdminMoneyQueries, type ApiAdminDeposit, type ApiAdminDepositsPage, type ApiAdminWithdrawal, type ApiAdminWithdrawalsPage } from "@/lib/api";
+import { api, apiConfigured, errMessage, invalidateAdminMoneyQueries, invalidateMoneyQueries, type ApiAdmin, type ApiAdminDeposit, type ApiAdminDepositsPage, type ApiAdminWithdrawal, type ApiAdminWithdrawalsPage } from "@/lib/api";
 import { downloadCsv, fmtDate, useDemo, useLookups } from "@/lib/demo-store";
 
 type UnifiedReq = {
@@ -32,8 +32,11 @@ export function RequestsPage({ kind }: { kind: "deposit" | "withdrawal" }) {
   const real = apiConfigured();
   const [q, setQ] = useState(""); const [st, setSt] = useState("all"); const [selId, setSelId] = useState<string | null>(null);
   const [rejectNote, setRejectNote] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const adminQ = useQuery({ queryKey: ["admin-me"], queryFn: () => api.get<{ admin: ApiAdmin }>("/admin/me"), enabled: real, staleTime: 30_000 });
+  const canManageAdmin = adminQ.data?.admin.role === "admin" || adminQ.data?.admin.role === "super_admin";
   const depQ = useQuery({ queryKey: ["admin-deposits"], queryFn: () => api.get<ApiAdminDepositsPage>("/admin/deposits"), enabled: real && kind === "deposit", staleTime: 15_000 });
   const wdrQ = useQuery({ queryKey: ["admin-withdrawals"], queryFn: () => api.get<ApiAdminWithdrawalsPage>("/admin/withdrawals"), enabled: real && kind === "withdrawal", staleTime: 15_000 });
 
@@ -45,7 +48,7 @@ export function RequestsPage({ kind }: { kind: "deposit" | "withdrawal" }) {
     }
     if (kind === "deposit") {
       return (depQ.data?.items ?? []).map((r: ApiAdminDeposit) => ({
-        id: r.id, userId: r.userId, userName: r.userName, amount: r.amount, method: r.platformId ? `MXPay · ${r.platformId}` : r.method, date: r.date, status: r.status, gatewayOrderNo: r.gatewayOrderNo, platformId: r.platformId,
+        id: r.id, userId: r.userId, userName: r.userName, amount: r.amount, method: r.platformId ? `MXPay · ${r.platformId}` : r.method, date: r.date, status: r.status, note: r.note ?? "", gatewayOrderNo: r.gatewayOrderNo, platformId: r.platformId,
       }));
     }
     return (wdrQ.data?.items ?? []).map((r: ApiAdminWithdrawal) => ({
@@ -55,6 +58,31 @@ export function RequestsPage({ kind }: { kind: "deposit" | "withdrawal" }) {
 
   const rows = useMemo(() => all.filter(r => (st === "all" || r.status === st) && [r.id, r.userId, r.userName, r.method].some(x => x.toLowerCase().includes(q.toLowerCase()))), [all, q, st]);
   const { slice, pager } = usePaged(rows);
+
+  const openDetail = (id: string) => {
+    setRejectNote("");
+    setActionError(null);
+    setSelId(id);
+  };
+
+  const markDepositFailed = async (r: UnifiedReq) => {
+    if (!real || kind !== "deposit") return;
+    setBusyId(r.id);
+    setActionError(null);
+    try {
+      const note = rejectNote.trim();
+      await api.post(`/admin/deposits/${r.id}/fail`, note ? { note } : {});
+      toast.success(`${r.id} marked as failed`);
+      invalidateAdminMoneyQueries(qc);
+      invalidateMoneyQueries(qc);
+      setRejectNote("");
+      setSelId(null);
+    } catch (er) {
+      const msg = errMessage(er);
+      setActionError(msg);
+      toast.error(msg);
+    } finally { setBusyId(null); }
+  };
 
   const decide = async (r: UnifiedReq, action: "approved" | "rejected") => {
     if (!real) { d.decide(r.id, action); toast.success(`${r.id} ${action} — demo status only, no money moved`); return; }
@@ -101,6 +129,7 @@ export function RequestsPage({ kind }: { kind: "deposit" | "withdrawal" }) {
     ? (kind === "deposit" ? ["pending", "success", "failed"] : ["pending", "processing", "success", "rejected", "failed"])
     : ["pending", "approved", "rejected"];
   const canDecide = (r: UnifiedReq) => r.status === "pending" && (!real || kind === "withdrawal");
+  const canFailDeposit = (r: UnifiedReq) => real && kind === "deposit" && r.status === "pending" && canManageAdmin;
 
   return <>
     <div className="grid gap-4 sm:grid-cols-3">{statCards.map(s => <StatCard key={s.label} icon={s.icon} color={s.color} label={s.label} value={s.value} />)}</div>
@@ -114,11 +143,11 @@ export function RequestsPage({ kind }: { kind: "deposit" | "withdrawal" }) {
           <td className="px-3">{r.method}</td>
           <td className="px-3 whitespace-nowrap">{fmtDate(r.date, true)}</td>
           <td className="px-3"><Status s={r.status} /></td>
-          <td className="px-3"><div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => setSelId(r.id)}><Eye />View</Button>{canDecide(r) && <><Button size="sm" className="rounded-full" disabled={busyId === r.id} onClick={() => void decide(r, "approved")}>Approve</Button><Button size="sm" variant="outline" className="rounded-full border-destructive text-destructive" disabled={busyId === r.id} onClick={() => void decide(r, "rejected")}>Reject</Button></>}</div></td>
+          <td className="px-3"><div className="flex gap-1"><Button size="sm" variant="ghost" onClick={() => openDetail(r.id)}><Eye />View</Button>{canFailDeposit(r) && <Button size="sm" variant="outline" className="rounded-full border-destructive text-destructive" disabled={busyId === r.id} onClick={() => openDetail(r.id)}>Mark Failed</Button>}{canDecide(r) && <><Button size="sm" className="rounded-full" disabled={busyId === r.id} onClick={() => void decide(r, "approved")}>Approve</Button><Button size="sm" variant="outline" className="rounded-full border-destructive text-destructive" disabled={busyId === r.id} onClick={() => void decide(r, "rejected")}>Reject</Button></>}</div></td>
         </tr>)}</Table>{pager}
       </>}
     </Section>
-    {cur && <Dialog open onOpenChange={o => !o && setSelId(null)}><DialogContent><DialogHeader><DialogTitle>{label} Request {cur.id}</DialogTitle></DialogHeader>
+    {cur && <Dialog open onOpenChange={o => !o && !busyId && setSelId(null)}><DialogContent className="max-h-[85dvh] overflow-y-auto"><DialogHeader><DialogTitle>{label} Request {cur.id}</DialogTitle></DialogHeader>
       <Detail rows={[
         ["User", cur.userName], ["User ID", cur.userId], ["Amount", money(cur.amount)],
         ...(kind === "withdrawal" && real ? [["Bank", `${cur.bankName ?? ""} (${cur.ifsc ?? ""})`], ["Account", `${cur.accountNumber ?? ""} · ${cur.accountName ?? ""}`]] : [["Method", cur.method]]),
@@ -129,7 +158,23 @@ export function RequestsPage({ kind }: { kind: "deposit" | "withdrawal" }) {
       ] as [string, React.ReactNode][]} />
       {real ? (
         kind === "deposit" ? (
-          <p className="text-xs text-muted-foreground">MXPay deposits confirm automatically via signed webhook when payment succeeds.</p>
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">MXPay deposits confirm automatically via signed webhook when payment succeeds.</p>
+            {cur.status === "pending" && canManageAdmin && (
+              <>
+                <p className="text-xs text-muted-foreground">If this payment did not complete or got stuck unpaid, mark it failed below to notify the user and unlock new deposits.</p>
+                <div className="space-y-1.5">
+                  <Label htmlFor="deposit-fail-reason">Failure reason (optional)</Label>
+                  <Input id="deposit-fail-reason" value={rejectNote} maxLength={255} placeholder="Shown to user in notification (optional)" onChange={e => setRejectNote(e.target.value)} />
+                </div>
+                {actionError && <p role="alert" className="break-words rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{actionError}</p>}
+                <DialogFooter>
+                  <Button variant="outline" disabled={busyId === cur.id} onClick={() => setSelId(null)}>Cancel</Button>
+                  <Button variant="destructive" disabled={busyId === cur.id} onClick={() => void markDepositFailed(cur)}>{busyId === cur.id ? "Marking failed…" : "Mark Deposit Failed"}</Button>
+                </DialogFooter>
+              </>
+            )}
+          </div>
         ) : cur.status === "pending" && (
           <div className="space-y-3">
             <div><Label>Rejection reason (optional)</Label><Input value={rejectNote} maxLength={255} placeholder="Shown to user if rejected" onChange={e => setRejectNote(e.target.value)} /></div>

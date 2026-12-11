@@ -90,6 +90,30 @@ $expired = deposit_pending_cooldown([
 ], $now);
 check($expired === null, 'Pending deposit unlocks at exact 1-hour mark');
 
+// Pure deposit fail transition guards & admin note decoding
+try {
+  deposit_fail_guard(null);
+  throw new LogicException('Expected 404 for missing deposit');
+} catch (ApiError $e) {
+  check($e->status === 404 && $e->errCode === 'not_found', 'Missing deposit fail guard throws 404');
+}
+foreach (['success', 'failed'] as $terminalStatus) {
+  try {
+    deposit_fail_guard(['order_id' => 'DEP_TERM', 'status' => $terminalStatus]);
+    throw new LogicException("Expected 409 for $terminalStatus deposit");
+  } catch (ApiError $e) {
+    check($e->status === 409 && $e->errCode === 'invalid_state', "Rejects marking $terminalStatus deposit as failed");
+  }
+}
+deposit_fail_guard(['order_id' => 'DEP_OK', 'status' => 'pending']);
+$passed++;
+check(deposit_decode_admin_note(null) === null, 'Null raw_callback yields null note');
+check(deposit_decode_admin_note('{"status":true}') === null, 'Non-admin callback yields null note');
+check(
+  deposit_decode_admin_note('{"adminAction":"failed","reason":"  Unpaid UPI timeout  "}') === 'Unpaid UPI timeout',
+  'Extracts trimmed admin failure reason from raw_callback'
+);
+
 if (in_array('--with-db', $argv, true)) {
   $p = db();
   if ($p->query('SHOW TABLES')->fetchColumn()) throw new RuntimeException('Test database must be empty');
@@ -123,6 +147,19 @@ if (in_array('--with-db', $argv, true)) {
     ->execute(['DEP_DB_1']);
   tx(fn(PDO $txp) => deposit_create_pending_record($txp, 1, 'DEP_DB_3', 75000));
   check((int)$p->query("SELECT COUNT(*) FROM deposits WHERE user_id = 1")->fetchColumn() === 2, 'Allows new deposit after 1 hour passes');
+
+  // Admin marking active pending deposit failed updates status and clears user's 1-hour lock
+  $failedRow = tx(fn(PDO $txp) => deposit_mark_failed($txp, 'DEP_DB_U2', 'Payment not received', null));
+  check(
+    $failedRow['status'] === 'failed' && deposit_decode_admin_note($failedRow['raw_callback'] ?? null) === 'Payment not received',
+    'Admin marks pending deposit failed and stores reason'
+  );
+  check(
+    (int)$p->query("SELECT COUNT(*) FROM notifications WHERE user_id = 2 AND title = 'Deposit DEP_DB_U2'")->fetchColumn() === 1,
+    'User notification recorded when admin marks deposit failed'
+  );
+  tx(fn(PDO $txp) => deposit_create_pending_record($txp, 2, 'DEP_DB_U2_RETRY', 50000));
+  check(deposit_latest_pending($p, 2)['order_id'] === 'DEP_DB_U2_RETRY', 'User 2 can immediately create a new deposit after admin fails pending order');
 }
 
 echo "ALL $passed DEPOSIT COOLDOWN ASSERTIONS PASSED\n";

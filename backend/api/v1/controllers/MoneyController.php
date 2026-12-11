@@ -57,6 +57,7 @@ function deposit_out(array $d): array {
     'platformId' => $d['platform_id'],
     'paymentLink' => $d['payment_link'],
     'status' => $d['status'],
+    'note' => deposit_decode_admin_note(is_string($d['raw_callback'] ?? null) ? $d['raw_callback'] : null),
     'date' => iso_utc($d['created_at']),
     'paidAt' => iso_utc($d['paid_at']),
   ];

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 /** Admin real-money endpoints: deposits, MXPay withdrawal approvals/rejections, investments, transactions, gift codes. */
 require_once dirname(__DIR__) . '/services/analytics.php';
+require_once dirname(__DIR__) . '/services/deposits.php';
 
 function admin_deposits_list(): never {
   require_admin('viewer');
@@ -25,6 +26,25 @@ function admin_deposits_list(): never {
     $counts[$r['status']] = (int)$r['c'];
   }
   ok(['items' => $items, 'counts' => $counts]);
+}
+
+function admin_deposit_fail(string $orderId): never {
+  $a = require_admin('admin');
+  $v = new V(body());
+  $note = $v->optStr('note', 255, null, 'Note must be at most 255 characters');
+  $v->done();
+  $dep = tx(function (PDO $p) use ($orderId, $a, $note) {
+    $updated = deposit_mark_failed($p, $orderId, $note, (int)$a['id']);
+    admin_log($a, 'deposit_failed', 'deposit', $orderId, [
+      'amount' => paise_to_inr((int)$updated['amount_paise']),
+      'reason' => $note ?? 'Marked failed by admin',
+    ]);
+    return $updated;
+  });
+  $u = db()->prepare('SELECT public_id, full_name FROM users WHERE id = ? LIMIT 1');
+  $u->execute([(int)$dep['user_id']]);
+  $user = $u->fetch() ?: ['public_id' => '', 'full_name' => ''];
+  ok(['deposit' => deposit_out($dep) + ['userId' => $user['public_id'], 'userName' => $user['full_name']]]);
 }
 
 function admin_withdrawals_list(): never { admin_withdrawal_dashboard(); }

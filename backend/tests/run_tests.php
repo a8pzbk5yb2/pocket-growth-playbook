@@ -294,6 +294,22 @@ assert_ok(
   'GET /me/deposits reports active pending cooldown'
 );
 
+// Admin can mark User 1 pending deposit failed, clearing cooldown and blocking duplicate fail
+$u1DepCreate = $c1Fresh->req('POST', '/me/deposits', ['amount' => 300]);
+assert_ok($u1DepCreate['status'] === 201, 'User 1 deposit created for admin fail test');
+$u1DepId = $u1DepCreate['json']['data']['deposit']['id'];
+$adminFailRes = $adm->req('POST', "/admin/deposits/$u1DepId/fail", ['note' => 'Unpaid UPI order']);
+assert_ok(
+  $adminFailRes['status'] === 200
+  && ($adminFailRes['json']['data']['deposit']['status'] ?? '') === 'failed'
+  && ($adminFailRes['json']['data']['deposit']['note'] ?? '') === 'Unpaid UPI order',
+  'Admin marked pending deposit failed: ' . $adminFailRes['raw']
+);
+$adminFailAgain = $adm->req('POST', "/admin/deposits/$u1DepId/fail", []);
+assert_ok($adminFailAgain['status'] === 409, 'Admin cannot fail an already failed deposit');
+$u1DepRetry = $c1Fresh->req('POST', '/me/deposits', ['amount' => 300]);
+assert_ok($u1DepRetry['status'] === 201, 'User 1 can create a new deposit after admin fails pending order');
+
 // Bad webhook token rejected
 $badHook = (new Client())->req('POST', '/webhooks/mxpay/deposit/wrongtoken', ['status' => true, 'amount' => 500, 'platform_id' => 'PF1', 'order_id' => $depId], false);
 assert_ok($badHook['status'] === 403, 'Invalid webhook token rejected');

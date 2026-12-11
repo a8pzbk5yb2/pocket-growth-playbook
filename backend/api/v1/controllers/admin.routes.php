@@ -36,6 +36,7 @@ return [
   'POST /admin/notifications' => fn() => admin_notifications_send(),
 
   'GET /admin/deposits' => fn() => admin_deposits_list(),
+  'POST /admin/deposits/{id}/fail' => fn(array $p) => admin_deposit_fail($p['id'] ?? ''),
   'GET /admin/withdrawals' => fn() => admin_withdrawals_list(),
   'GET /admin/withdrawal-settings' => fn() => admin_withdrawal_settings_get(),
   'PUT /admin/withdrawal-settings' => fn() => admin_withdrawal_settings_update(),

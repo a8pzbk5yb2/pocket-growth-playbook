@@ -111,6 +111,16 @@ describe("Deposit page & plan-driven amounts", () => {
 
     expect(await screen.findByText("Supported Payment Options:")).toBeTruthy();
     expect(screen.queryByText(/MXPay/i)).toBeNull();
+    expect(screen.getByText("UPI")).toBeTruthy();
+    expect(screen.getByText("Google Pay / PhonePe / Paytm")).toBeTruthy();
+    expect(screen.queryByText("Bank Transfer")).toBeNull();
+    expect(screen.queryByText("Debit / Credit Card")).toBeNull();
+    expect(screen.queryByText("Wallet")).toBeNull();
+    expect(screen.getByText("Important Payment Notice")).toBeTruthy();
+    expect(
+      screen.getByText(/if any payment gets stuck, please do not panic and do not create multiple orders/i),
+    ).toBeTruthy();
+    expect(screen.getByText(/makes it difficult for us to verify and check your order/i)).toBeTruthy();
 
     expect(await screen.findByRole("button", { name: "₹250" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "₹750" })).toBeTruthy();

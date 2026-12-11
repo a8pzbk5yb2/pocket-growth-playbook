@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CreditCard, Landmark, ShieldCheck, Smartphone, Wallet } from "lucide-react";
+import { AlertTriangle, ShieldCheck, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/deposit")({
   },
   component: Deposit,
 });
-const methods = [{ id: "upi", l: "UPI", d: "Google Pay / PhonePe / Paytm", i: Smartphone }, { id: "bank", l: "Bank Transfer", d: "NEFT / IMPS / RTGS", i: Landmark }, { id: "card", l: "Debit / Credit Card", d: "Visa, Mastercard, RuPay", i: CreditCard }, { id: "wallet", l: "Wallet", d: "Pay from other wallets", i: Wallet }];
+const methods = [{ id: "upi", l: "UPI", d: "Google Pay / PhonePe / Paytm", i: Smartphone }];
 
 export function Deposit() {
   const real = apiConfigured();
@@ -112,6 +112,19 @@ export function Deposit() {
         </div>
         <h2 className="mb-4 text-sm font-bold">{real ? "Supported Payment Options:" : "Select Payment Method:"}</h2>
         <div className="space-y-3">{methods.map(({ id, l, d, i: Icon }) => <Button type="button" variant="ghost" key={id} onClick={() => setM(id)} aria-pressed={m === id} className="pb-payment-option"><Icon /><div><p>{l}</p><small>{d}</small></div><span className="pb-radio" /></Button>)}</div>
+        <div
+          role="status"
+          aria-label="Payment notice"
+          className="mt-4 flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/15 p-3.5 text-foreground"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+          <div className="space-y-1 text-xs leading-relaxed">
+            <p className="font-semibold">Important Payment Notice</p>
+            <p className="text-foreground/90">
+              If any payment gets stuck, please do not panic and do not create multiple orders. Creating multiple orders makes it difficult for us to verify and check your order.
+            </p>
+          </div>
+        </div>
         <div className="mt-6"><PrimaryButton disabled={busy} onClick={() => void submit()}>{busy ? "Creating payment link…" : "Proceed to Pay"}</PrimaryButton></div>
         {payLink && <p className="mt-3 text-center text-xs">Redirect didn't start? <a href={payLink} className="font-semibold text-primary underline">Open payment checkout</a></p>}
         <p className="pb-security"><ShieldCheck />100% Secure & Encrypted</p>

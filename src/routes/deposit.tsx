@@ -118,10 +118,13 @@ export function Deposit() {
           className="mt-4 flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/15 p-3.5 text-foreground"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-          <div className="space-y-1 text-xs leading-relaxed">
-            <p className="font-semibold">Important Payment Notice</p>
+          <div className="space-y-1.5 text-xs leading-relaxed">
+            <p className="font-semibold">Important Payment Notice / महत्वपूर्ण सूचना</p>
             <p className="text-foreground/90">
               If any payment gets stuck, please do not panic and do not create multiple orders. Creating multiple orders makes it difficult for us to verify and check your order.
+            </p>
+            <p className="text-foreground/90" lang="hi">
+              यदि आपका कोई पेमेंट अटक जाता है, तो कृपया घबराएँ नहीं और बार-बार नया ऑर्डर न बनाएँ। बार-बार ऑर्डर बनाने से हमें ऑर्डर की जांच करने में समस्या आती है।
             </p>
           </div>
         </div>

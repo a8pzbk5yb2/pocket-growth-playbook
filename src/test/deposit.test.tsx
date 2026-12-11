@@ -116,11 +116,14 @@ describe("Deposit page & plan-driven amounts", () => {
     expect(screen.queryByText("Bank Transfer")).toBeNull();
     expect(screen.queryByText("Debit / Credit Card")).toBeNull();
     expect(screen.queryByText("Wallet")).toBeNull();
-    expect(screen.getByText("Important Payment Notice")).toBeTruthy();
+    expect(screen.getByText(/important payment notice/i)).toBeTruthy();
+    expect(screen.getByText(/महत्वपूर्ण सूचना/)).toBeTruthy();
     expect(
       screen.getByText(/if any payment gets stuck, please do not panic and do not create multiple orders/i),
     ).toBeTruthy();
     expect(screen.getByText(/makes it difficult for us to verify and check your order/i)).toBeTruthy();
+    expect(screen.getByText(/यदि आपका कोई पेमेंट अटक जाता है.*घबराएँ नहीं.*बार-बार नया ऑर्डर न बनाएँ/)).toBeTruthy();
+    expect(screen.getByText(/ऑर्डर की जांच करने में समस्या आती है/)).toBeTruthy();
 
     expect(await screen.findByRole("button", { name: "₹250" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "₹750" })).toBeTruthy();

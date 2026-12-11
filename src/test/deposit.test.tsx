@@ -238,50 +238,7 @@ describe("Deposit page & plan-driven amounts", () => {
     expect(parsedErr?.remainingMs).toBe(900_000);
   });
 
-  it("blocks new order for 1 hour when pending deposit exists and shows Customer Support link", async () => {
-    getMock.mockImplementation((path: string) => {
-      if (path === "/me/wallet") {
-        return Promise.resolve({ wallet: { depositBalance: 0, withdrawableBalance: 0, availableBalance: 0, totalDeposited: 0, totalEarned: 0, totalWithdrawn: 0 }, bankAccounts: [], recentTransactions: [] });
-      }
-      if (path === "/plans") {
-        return Promise.resolve({ plans: [{ id: "1", name: "Starter", icon: "zap", price: 500, daily: 50, duration: 30, description: "", status: "active", sortOrder: 1 }] });
-      }
-      if (path === "/me/deposits") {
-        return Promise.resolve({
-          deposits: [
-            { id: "DEP9001", amount: 500, method: "MXPay", gatewayOrderNo: null, platformId: null, paymentLink: null, status: "pending", date: "2026-12-11T17:45:00Z", paidAt: null },
-          ],
-          cooldown: {
-            blocked: true,
-            orderId: "DEP9001",
-            amount: 500,
-            availableAt: "2026-12-11T18:45:00Z",
-            remainingSeconds: 2700,
-          },
-        });
-      }
-      return Promise.resolve({});
-    });
-
-    renderWithQuery(<Deposit />);
-
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("DEP9001");
-    expect(alert.textContent).toMatch(/after 1 hour/i);
-    expect(alert.textContent).toMatch(/contact customer support/i);
-    expect(alert.textContent).toMatch(/1 घंटे बाद/);
-    expect(alert.textContent).toMatch(/कस्टमर सपोर्ट से संपर्क करें/);
-
-    const supportLink = screen.getByRole("link", { name: /customer support/i });
-    expect(supportLink.getAttribute("href")).toBe("/support");
-
-    const submitBtn = screen.getByRole("button", { name: /wait 1 hour/i }) as HTMLButtonElement;
-    expect(submitBtn.disabled).toBe(true);
-    fireEvent.click(submitBtn);
-    expect(postMock).not.toHaveBeenCalled();
-  });
-
-  it("shows Customer Support cooldown banner if POST /me/deposits returns 409 pending_deposit_exists", async () => {
+  it("does not display pending deposit banner on page load and shows Customer Care notice only when user submits a new order", async () => {
     const apiMod = await import("@/lib/api");
     getMock.mockImplementation((path: string) => {
       if (path === "/me/wallet") {
@@ -290,27 +247,49 @@ describe("Deposit page & plan-driven amounts", () => {
       if (path === "/plans") {
         return Promise.resolve({ plans: [{ id: "1", name: "Starter", icon: "zap", price: 500, daily: 50, duration: 30, description: "", status: "active", sortOrder: 1 }] });
       }
-      if (path === "/me/deposits") {
-        return Promise.resolve({ deposits: [], cooldown: null });
-      }
       return Promise.resolve({});
     });
-    postMock.mockRejectedValueOnce(
-      new apiMod.ApiError(
-        409,
-        "pending_deposit_exists",
-        "You already have a pending deposit order (DEP9002). A new order can be created after 1 hour (59 minutes remaining). Please contact Customer Support.",
-        { orderId: "DEP9002", remainingSeconds: "3540" },
-      ),
-    );
+    postMock
+      .mockRejectedValueOnce(
+        new apiMod.ApiError(
+          409,
+          "pending_deposit_exists",
+          "You already have a pending deposit order (DEP9002). A new order can be created after 1 hour (59 minutes remaining). Please contact Customer Care.",
+          { orderId: "DEP9002", remainingSeconds: "3540" },
+        ),
+      )
+      .mockResolvedValueOnce({
+        deposit: { id: "DEP9003", amount: 500, method: "MXPay", gatewayOrderNo: null, platformId: null, paymentLink: "https://pay.example/DEP9003", status: "pending", date: "2026-12-11T18:05:00Z", paidAt: null },
+        paymentLink: "https://pay.example/DEP9003",
+      });
+
+    const assignSpy = vi.fn();
+    Object.defineProperty(window, "location", {
+      value: { search: "", assign: assignSpy },
+      configurable: true,
+    });
 
     renderWithQuery(<Deposit />);
     const payBtn = await screen.findByRole("button", { name: "Proceed to Pay" });
+
+    // Upfront screen must NOT show the pending deposit / Customer Care alert
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/pending deposit order/i)).toBeNull();
+    expect(getMock).not.toHaveBeenCalledWith("/me/deposits");
+
+    // Attempting to create a new deposit order hits backend 409 and prompts user to contact Customer Care
     fireEvent.click(payBtn);
 
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("DEP9002");
-    expect(screen.getByRole("link", { name: /customer support/i }).getAttribute("href")).toBe("/support");
-    expect((screen.getByRole("button", { name: /wait 1 hour/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect(alert.textContent).toMatch(/contact customer care/i);
+    expect(alert.textContent).toMatch(/1 hour/i);
+    expect(alert.textContent).toMatch(/कस्टमर केयर से संपर्क करें/);
+    expect(alert.textContent).toMatch(/1 घंटे बाद/);
+    expect(screen.getByRole("link", { name: /customer care/i }).getAttribute("href")).toBe("/support");
+
+    // User can retry cleanly once backend allows it (e.g. after admin fails order or 1 hour passes)
+    fireEvent.click(screen.getByRole("button", { name: "Proceed to Pay" }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

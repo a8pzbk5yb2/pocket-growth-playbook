@@ -38,7 +38,7 @@ function deposit_pending_cooldown_message(array $cooldown): string {
   $waitText = $mins >= 60 ? '1 hour' : ($mins === 1 ? '1 minute' : "$mins minutes");
   $orderId = trim((string)($cooldown['orderId'] ?? ''));
   $orderLabel = $orderId !== '' ? " ($orderId)" : '';
-  return "You already have a pending deposit order{$orderLabel}. A new order can be created after 1 hour ({$waitText} remaining). Please contact Customer Support.";
+  return "You already have a pending deposit order{$orderLabel}. A new order can be created after 1 hour ({$waitText} remaining). Please contact Customer Care.";
 }
 
 /** Returns the user's newest pending deposit row, if any. */

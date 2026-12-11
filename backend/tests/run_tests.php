@@ -283,7 +283,7 @@ $depBlocked = $c2->req('POST', '/me/deposits', ['amount' => 300]);
 assert_ok(
   $depBlocked['status'] === 409
   && ($depBlocked['json']['error']['code'] ?? '') === 'pending_deposit_exists'
-  && stripos((string)($depBlocked['json']['error']['message'] ?? ''), 'customer support') !== false,
+  && stripos((string)($depBlocked['json']['error']['message'] ?? ''), 'customer care') !== false,
   'Blocks second deposit for 1 hour while pending order exists: ' . $depBlocked['raw']
 );
 $depListPending = $c2->req('GET', '/me/deposits');

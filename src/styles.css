@@ -328,6 +328,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .pb-plan-card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 8px 10px 12px; box-shadow: var(--shadow-card); text-align: center; }
 .pb-plan-art { width: 100%; height: 105px; object-fit: contain; border-radius: 14px; }
 .pb-plan-sheet[data-state] { position: fixed; inset: 0; margin: auto; --tw-translate-x: 0px; --tw-translate-y: 0px; translate: none; transform: none; width: calc(100% - 24px); height: fit-content; max-width: 430px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; gap: 12px; padding: 12px 20px max(20px, env(safe-area-inset-bottom)); border-radius: 24px; background-color: var(--card); color: var(--card-foreground); opacity: 1; box-shadow: var(--shadow-soft); animation: none; transition: none; }
+.pb-withdrawal-dialog[data-state] { position: fixed; inset: 0; margin: auto; --tw-translate-x: 0px; --tw-translate-y: 0px; translate: none; transform: none; width: calc(100% - 24px); max-width: 512px; height: fit-content; max-height: calc(100dvh - 32px); background-color: var(--card); color: var(--card-foreground); opacity: 1; animation: none; transition: none; overscroll-behavior: contain; }
 @media (max-width: 359px) { .pb-plan-card { padding-inline: 7px; } .pb-plan-art { height: 88px; } .pb-plan-sheet { padding-inline: 16px; } }
 
 /* Team Levels reference styling stays scoped to the mobile member view. */

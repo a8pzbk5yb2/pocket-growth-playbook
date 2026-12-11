@@ -68,10 +68,10 @@ check(
 $msg = deposit_pending_cooldown_message($halfway);
 check(
   str_contains($msg, 'DEP_WAIT')
-  && str_contains($msg, '1 hour')
-  && str_contains($msg, '30 minutes')
-  && stripos($msg, 'customer care') !== false,
-  'Cooldown message cites pending order, 1 hour rule, remaining wait, and Customer Care'
+  && stripos($msg, 'customer support') !== false
+  && stripos($msg, '1 hour') === false
+  && stripos($msg, 'minute') === false,
+  'Cooldown message directs user to Customer Support without showing 1 hour wait text'
 );
 
 $edge = deposit_pending_cooldown([
@@ -134,8 +134,9 @@ if (in_array('--with-db', $argv, true)) {
       $e->status === 409
       && $e->errCode === 'pending_deposit_exists'
       && ($e->fields['orderId'] ?? '') === 'DEP_DB_1'
-      && stripos($e->getMessage(), 'customer care') !== false,
-      'DB blocks second pending deposit within 1 hour with 409 and Customer Care message'
+      && stripos($e->getMessage(), 'customer support') !== false
+      && stripos($e->getMessage(), '1 hour') === false,
+      'DB blocks second pending deposit within 1 hour with 409 and Customer Support message'
     );
   }
 

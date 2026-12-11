@@ -31,14 +31,11 @@ function deposit_pending_cooldown(?array $pendingRow, int $nowTs): ?array {
   ];
 }
 
-/** Builds a clear cooldown error explaining the 1-hour wait and directing to Customer Support. */
+/** Builds a clear cooldown error directing the user to contact Customer Support. */
 function deposit_pending_cooldown_message(array $cooldown): string {
-  $remaining = max(1, (int)($cooldown['remainingSeconds'] ?? DEPOSIT_PENDING_COOLDOWN_SECONDS));
-  $mins = (int)ceil($remaining / 60);
-  $waitText = $mins >= 60 ? '1 hour' : ($mins === 1 ? '1 minute' : "$mins minutes");
   $orderId = trim((string)($cooldown['orderId'] ?? ''));
   $orderLabel = $orderId !== '' ? " ($orderId)" : '';
-  return "You already have a pending deposit order{$orderLabel}. A new order can be created after 1 hour ({$waitText} remaining). Please contact Customer Care.";
+  return "You have a pending deposit order{$orderLabel}. Please contact Customer Support.";
 }
 
 /** Returns the user's newest pending deposit row, if any. */

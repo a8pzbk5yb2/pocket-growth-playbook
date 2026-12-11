@@ -144,17 +144,17 @@ export function Deposit() {
           >
             <Headphones className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
             <div className="min-w-0 flex-1 space-y-1.5 text-xs leading-relaxed">
-              <p className="font-semibold text-destructive">Please Contact Customer Care / कृपया कस्टमर केयर से संपर्क करें</p>
+              <p className="font-semibold text-destructive">Please Contact Customer Support / कृपया कस्टमर सपोर्ट से संपर्क करें</p>
               <p className="text-foreground/90">
-                Your previous deposit request{pendingOrderLabel} is still pending. New order can be created after 1 hour — please contact Customer Care for assistance.
+                Your previous deposit request{pendingOrderLabel} is still pending. Please contact Customer Support for assistance.
               </p>
               <p className="text-foreground/90" lang="hi">
-                आपका पिछला डिपॉजिट अनुरोध{pendingOrderLabel} अभी पेंडिंग है। नया ऑर्डर 1 घंटे बाद ही बन पाएगा — कृपया सहायता के लिए कस्टमर केयर से संपर्क करें।
+                आपका पिछला डिपॉजिट अनुरोध{pendingOrderLabel} अभी पेंडिंग है। कृपया सहायता के लिए कस्टमर सपोर्ट से संपर्क करें।
               </p>
               <Button asChild variant="outline" size="sm" className="mt-1 rounded-full">
                 <Link to="/support">
                   <Headphones className="h-3.5 w-3.5" />
-                  Contact Customer Care / कस्टमर केयर
+                  Contact Customer Support / कस्टमर सपोर्ट
                 </Link>
               </Button>
             </div>

@@ -254,7 +254,7 @@ describe("Deposit page & plan-driven amounts", () => {
         new apiMod.ApiError(
           409,
           "pending_deposit_exists",
-          "You already have a pending deposit order (DEP9002). A new order can be created after 1 hour (59 minutes remaining). Please contact Customer Care.",
+          "You have a pending deposit order (DEP9002). Please contact Customer Support.",
           { orderId: "DEP9002", remainingSeconds: "3540" },
         ),
       )
@@ -272,20 +272,20 @@ describe("Deposit page & plan-driven amounts", () => {
     renderWithQuery(<Deposit />);
     const payBtn = await screen.findByRole("button", { name: "Proceed to Pay" });
 
-    // Upfront screen must NOT show the pending deposit / Customer Care alert
+    // Upfront screen must NOT show the pending deposit / Customer Support alert
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByText(/pending deposit order/i)).toBeNull();
+    expect(screen.queryByText(/pending deposit/i)).toBeNull();
     expect(getMock).not.toHaveBeenCalledWith("/me/deposits");
 
-    // Attempting to create a new deposit order hits backend 409 and prompts user to contact Customer Care
+    // Attempting to create a new deposit order hits backend 409 and prompts user to contact Customer Support
     fireEvent.click(payBtn);
 
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/contact customer care/i);
-    expect(alert.textContent).toMatch(/1 hour/i);
-    expect(alert.textContent).toMatch(/कस्टमर केयर से संपर्क करें/);
-    expect(alert.textContent).toMatch(/1 घंटे बाद/);
-    expect(screen.getByRole("link", { name: /customer care/i }).getAttribute("href")).toBe("/support");
+    expect(alert.textContent).toMatch(/contact customer support/i);
+    expect(alert.textContent).toMatch(/कस्टमर सपोर्ट से संपर्क करें/);
+    expect(alert.textContent).not.toMatch(/1 hour/i);
+    expect(alert.textContent).not.toMatch(/1 घंटे/);
+    expect(screen.getByRole("link", { name: /customer support/i }).getAttribute("href")).toBe("/support");
 
     // User can retry cleanly once backend allows it (e.g. after admin fails order or 1 hour passes)
     fireEvent.click(screen.getByRole("button", { name: "Proceed to Pay" }));

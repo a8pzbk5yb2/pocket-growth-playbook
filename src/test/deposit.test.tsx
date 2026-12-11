@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { Deposit, derivePlanRechargeAmounts } from "@/routes/deposit";
+import { cooldownFromApiError, formatDepositCooldownRemaining, resolveDepositCooldown } from "@/lib/deposit";
 
 const getMock = vi.fn();
 const postMock = vi.fn();
@@ -26,7 +27,7 @@ vi.mock("@/components/pb/shell", () => ({
 
 vi.mock("@/lib/api", () => ({
   ApiError: class extends Error {
-    constructor(public status: number, public code: string, message: string) {
+    constructor(public status: number, public code: string, message: string, public fields: Record<string, string> = {}) {
       super(message);
     }
   },
@@ -169,5 +170,147 @@ describe("Deposit page & plan-driven amounts", () => {
     expect(input.value).toBe("1000");
     expect(await screen.findByRole("button", { name: "₹1,000" })).toBeTruthy();
     expect(input.value).toBe("1000");
+  });
+
+  it("evaluates 1-hour pending deposit cooldown rules accurately", () => {
+    const baseMs = Date.parse("2026-12-11T18:00:00Z");
+
+    // Server cooldown uses remainingSeconds anchored to fetchedAtMs (immune to skewed client clock)
+    const serverLocked = resolveDepositCooldown(
+      {
+        deposits: [],
+        cooldown: {
+          blocked: true,
+          orderId: "DEP_SRV",
+          amount: 500,
+          availableAt: "2026-12-11T22:00:00Z", // skewed clock simulation
+          remainingSeconds: 1800,
+        },
+      },
+      baseMs + 30_000,
+      baseMs,
+    );
+    expect(serverLocked?.orderId).toBe("DEP_SRV");
+    expect(serverLocked?.remainingMs).toBe(1770_000);
+    expect(formatDepositCooldownRemaining(1770_000)).toBe("29m 30s");
+
+    // Unlocked once server remainingSeconds elapses
+    expect(
+      resolveDepositCooldown(
+        {
+          deposits: [],
+          cooldown: { blocked: true, orderId: "DEP_SRV", availableAt: "2026-12-11T19:00:00Z", remainingSeconds: 60 },
+        },
+        baseMs + 60_000,
+        baseMs,
+      ),
+    ).toBeNull();
+
+    // Fallback when cooldown field is omitted inspects pending deposits only
+    const pendingDeposit = {
+      id: "DEP_PEND",
+      amount: 500,
+      method: "MXPay",
+      gatewayOrderNo: null,
+      platformId: null,
+      paymentLink: null,
+      status: "pending" as const,
+      date: "2026-12-11T17:45:00Z",
+      paidAt: null,
+    };
+    const fallbackLocked = resolveDepositCooldown({ deposits: [pendingDeposit] }, baseMs);
+    expect(fallbackLocked?.orderId).toBe("DEP_PEND");
+    expect(fallbackLocked?.remainingMs).toBe(45 * 60 * 1000);
+
+    // Explicitly null cooldown means no lock; completed/failed deposits do not lock
+    expect(resolveDepositCooldown({ deposits: [pendingDeposit], cooldown: null }, baseMs)).toBeNull();
+    expect(resolveDepositCooldown({ deposits: [{ ...pendingDeposit, status: "success" }] }, baseMs)).toBeNull();
+    expect(resolveDepositCooldown({ deposits: [{ ...pendingDeposit, status: "failed" }] }, baseMs)).toBeNull();
+    expect(
+      resolveDepositCooldown({ deposits: [{ ...pendingDeposit, date: "2026-12-11T17:00:00Z" }] }, baseMs),
+    ).toBeNull();
+
+    const parsedErr = cooldownFromApiError(
+      { code: "pending_deposit_exists", fields: { orderId: "DEP_409", remainingSeconds: "900" } },
+      baseMs,
+    );
+    expect(parsedErr?.orderId).toBe("DEP_409");
+    expect(parsedErr?.remainingMs).toBe(900_000);
+  });
+
+  it("blocks new order for 1 hour when pending deposit exists and shows Customer Support link", async () => {
+    getMock.mockImplementation((path: string) => {
+      if (path === "/me/wallet") {
+        return Promise.resolve({ wallet: { depositBalance: 0, withdrawableBalance: 0, availableBalance: 0, totalDeposited: 0, totalEarned: 0, totalWithdrawn: 0 }, bankAccounts: [], recentTransactions: [] });
+      }
+      if (path === "/plans") {
+        return Promise.resolve({ plans: [{ id: "1", name: "Starter", icon: "zap", price: 500, daily: 50, duration: 30, description: "", status: "active", sortOrder: 1 }] });
+      }
+      if (path === "/me/deposits") {
+        return Promise.resolve({
+          deposits: [
+            { id: "DEP9001", amount: 500, method: "MXPay", gatewayOrderNo: null, platformId: null, paymentLink: null, status: "pending", date: "2026-12-11T17:45:00Z", paidAt: null },
+          ],
+          cooldown: {
+            blocked: true,
+            orderId: "DEP9001",
+            amount: 500,
+            availableAt: "2026-12-11T18:45:00Z",
+            remainingSeconds: 2700,
+          },
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    renderWithQuery(<Deposit />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("DEP9001");
+    expect(alert.textContent).toMatch(/after 1 hour/i);
+    expect(alert.textContent).toMatch(/contact customer support/i);
+    expect(alert.textContent).toMatch(/1 घंटे बाद/);
+    expect(alert.textContent).toMatch(/कस्टमर सपोर्ट से संपर्क करें/);
+
+    const supportLink = screen.getByRole("link", { name: /customer support/i });
+    expect(supportLink.getAttribute("href")).toBe("/support");
+
+    const submitBtn = screen.getByRole("button", { name: /wait 1 hour/i }) as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(true);
+    fireEvent.click(submitBtn);
+    expect(postMock).not.toHaveBeenCalled();
+  });
+
+  it("shows Customer Support cooldown banner if POST /me/deposits returns 409 pending_deposit_exists", async () => {
+    const apiMod = await import("@/lib/api");
+    getMock.mockImplementation((path: string) => {
+      if (path === "/me/wallet") {
+        return Promise.resolve({ wallet: { depositBalance: 0, withdrawableBalance: 0, availableBalance: 0, totalDeposited: 0, totalEarned: 0, totalWithdrawn: 0 }, bankAccounts: [], recentTransactions: [] });
+      }
+      if (path === "/plans") {
+        return Promise.resolve({ plans: [{ id: "1", name: "Starter", icon: "zap", price: 500, daily: 50, duration: 30, description: "", status: "active", sortOrder: 1 }] });
+      }
+      if (path === "/me/deposits") {
+        return Promise.resolve({ deposits: [], cooldown: null });
+      }
+      return Promise.resolve({});
+    });
+    postMock.mockRejectedValueOnce(
+      new apiMod.ApiError(
+        409,
+        "pending_deposit_exists",
+        "You already have a pending deposit order (DEP9002). A new order can be created after 1 hour (59 minutes remaining). Please contact Customer Support.",
+        { orderId: "DEP9002", remainingSeconds: "3540" },
+      ),
+    );
+
+    renderWithQuery(<Deposit />);
+    const payBtn = await screen.findByRole("button", { name: "Proceed to Pay" });
+    fireEvent.click(payBtn);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("DEP9002");
+    expect(screen.getByRole("link", { name: /customer support/i }).getAttribute("href")).toBe("/support");
+    expect((screen.getByRole("button", { name: /wait 1 hour/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

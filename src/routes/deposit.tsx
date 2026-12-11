@@ -1,13 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ShieldCheck, Smartphone } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertTriangle, Clock, Headphones, ShieldCheck, Smartphone } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import rupeeImg from "@/assets/powerbank-deposit.webp.asset.json";
 import { PrimaryButton } from "@/components/pb/auth";
 import { GreenHeader, MobileShell, meta } from "@/components/pb/shell";
-import { ApiError, api, apiConfigured, errMessage, invalidateMoneyQueries, type ApiBankAccount, type ApiDeposit, type ApiPlan, type ApiTransaction, type ApiWallet } from "@/lib/api";
+import { ApiError, api, apiConfigured, errMessage, invalidateMoneyQueries, type ApiBankAccount, type ApiDeposit, type ApiDepositsResponse, type ApiPlan, type ApiTransaction, type ApiWallet } from "@/lib/api";
+import { cooldownFromApiError, formatDepositCooldownRemaining, resolveDepositCooldown, type DepositCooldownState } from "@/lib/deposit";
 import { inr, plans as demoPlans } from "@/lib/demo-data";
 
 const MIN_DEPOSIT = 100;
@@ -52,10 +53,53 @@ export function Deposit() {
   const [userEdited, setUserEdited] = useState(Boolean(initialQueryAmt));
   const [busy, setBusy] = useState(false);
   const [payLink, setPayLink] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [cooldownOverride, setCooldownOverride] = useState<DepositCooldownState | null>(null);
+  const hadServerBlockRef = useRef(false);
 
   const q = useQuery({ queryKey: ["me-wallet"], queryFn: () => api.get<{ wallet: ApiWallet; bankAccounts: ApiBankAccount[]; recentTransactions: ApiTransaction[] }>("/me/wallet"), enabled: real, retry: false, staleTime: 15_000 });
   const plansQ = useQuery({ queryKey: ["plans"], queryFn: () => api.get<{ plans: ApiPlan[] }>("/plans"), enabled: real, staleTime: 60_000 });
   const unauth = real && q.isError && q.error instanceof ApiError && q.error.status === 401;
+  const depositsQ = useQuery({
+    queryKey: ["me-deposits"],
+    queryFn: () => api.get<ApiDepositsResponse>("/me/deposits"),
+    enabled: real && !unauth,
+    retry: false,
+    staleTime: 15_000,
+    refetchInterval: query => (query.state.data?.cooldown?.blocked ? 30_000 : false),
+  });
+
+  const serverCooldown = resolveDepositCooldown(depositsQ.data, nowMs, depositsQ.dataUpdatedAt);
+  const overrideCooldown = cooldownOverride && cooldownOverride.availableAtMs > Math.max(nowMs, depositsQ.dataUpdatedAt || 0)
+    ? { ...cooldownOverride, remainingMs: cooldownOverride.availableAtMs - Math.max(nowMs, depositsQ.dataUpdatedAt || 0) }
+    : null;
+  const activeCooldown = serverCooldown ?? overrideCooldown;
+  const cooldownUntilMs = activeCooldown?.availableAtMs ?? null;
+
+  useEffect(() => {
+    if (depositsQ.data?.cooldown?.blocked) {
+      hadServerBlockRef.current = true;
+      setCooldownOverride(null);
+      return;
+    }
+    if (hadServerBlockRef.current && depositsQ.data?.cooldown === null) {
+      hadServerBlockRef.current = false;
+      setCooldownOverride(null);
+    }
+  }, [depositsQ.data]);
+
+  useEffect(() => {
+    if (cooldownUntilMs === null) return;
+    const id = window.setInterval(() => {
+      const next = Date.now();
+      setNowMs(next);
+      if (next >= cooldownUntilMs) {
+        setCooldownOverride(null);
+        void qc.invalidateQueries({ queryKey: ["me-deposits"] });
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [cooldownUntilMs, qc]);
 
   const presetAmounts = real
     ? derivePlanRechargeAmounts(plansQ.data?.plans ?? [])
@@ -70,6 +114,10 @@ export function Deposit() {
 
   const submit = async () => {
     if (!real) { toast("Demo only — no payment is taken"); return; }
+    if (activeCooldown) {
+      toast.error("You already have a pending deposit. Please wait 1 hour or contact Customer Support.");
+      return;
+    }
     const n = Number(amt);
     if (!Number.isInteger(n) || n < MIN_DEPOSIT || n > MAX_DEPOSIT) { toast.error("Enter an amount between ₹100 and ₹5,00,000"); return; }
     setBusy(true);
@@ -80,15 +128,47 @@ export function Deposit() {
       window.location.assign(res.paymentLink);
     } catch (er) {
       if (er instanceof ApiError && er.status === 401) { void nav({ to: "/login" }); return; }
+      const blocked = cooldownFromApiError(er, Date.now());
+      if (blocked) {
+        setNowMs(Date.now());
+        setCooldownOverride(blocked);
+        void qc.invalidateQueries({ queryKey: ["me-deposits"] });
+      }
       toast.error(errMessage(er));
     } finally { setBusy(false); }
   };
+
+  const cooldownOrderLabel = activeCooldown?.orderId ? ` (${activeCooldown.orderId})` : "";
+  const cooldownRemainingText = activeCooldown ? formatDepositCooldownRemaining(activeCooldown.remainingMs) : "";
 
   return <MobileShell nav={false}><GreenHeader back title="Deposit Funds" image={rupeeImg.url} /><main className="pb-money-content">
     {unauth ? (
       <div className="rounded-2xl bg-card p-6 text-center shadow-card"><p className="text-sm text-muted-foreground">Log in to deposit funds to your Fruitgo wallet.</p><Button asChild className="mt-3 rounded-full"><Link to="/login">Log In</Link></Button></div>
     ) : (
       <>
+        {activeCooldown && (
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2.5 rounded-xl border border-destructive/35 bg-destructive/10 p-3.5 text-foreground"
+          >
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+            <div className="min-w-0 flex-1 space-y-1.5 text-xs leading-relaxed">
+              <p className="font-semibold text-destructive">Pending Deposit Order / पेंडिंग डिपॉजिट अनुरोध</p>
+              <p className="text-foreground/90">
+                You already have a pending deposit order{cooldownOrderLabel}. A new order can be created after 1 hour ({cooldownRemainingText} remaining). Please contact Customer Support.
+              </p>
+              <p className="text-foreground/90" lang="hi">
+                आपका एक डिपॉजिट ऑर्डर{cooldownOrderLabel} पहले से पेंडिंग है। नया ऑर्डर 1 घंटे बाद ({cooldownRemainingText} शेष) ही बन पाएगा। सहायता के लिए कृपया कस्टमर सपोर्ट से संपर्क करें।
+              </p>
+              <Button asChild variant="outline" size="sm" className="mt-1 rounded-full">
+                <Link to="/support">
+                  <Headphones className="h-3.5 w-3.5" />
+                  Contact Customer Support / कस्टमर सपोर्ट
+                </Link>
+              </Button>
+            </div>
+          </div>
+        )}
         <label htmlFor="deposit-amount">Enter Amount</label>
         <div className="pb-money-input"><input id="deposit-amount" inputMode="numeric" value={amt} onChange={e => { setUserEdited(true); setAmt(e.target.value.replace(/\D/g, "")); }} placeholder="Min. ₹100" /></div>
         <div className="mb-5 mt-3">
@@ -128,7 +208,11 @@ export function Deposit() {
             </p>
           </div>
         </div>
-        <div className="mt-6"><PrimaryButton disabled={busy} onClick={() => void submit()}>{busy ? "Creating payment link…" : "Proceed to Pay"}</PrimaryButton></div>
+        <div className="mt-6">
+          <PrimaryButton disabled={busy || Boolean(activeCooldown)} onClick={() => void submit()}>
+            {busy ? "Creating payment link…" : activeCooldown ? `Wait 1 Hour (${cooldownRemainingText})` : "Proceed to Pay"}
+          </PrimaryButton>
+        </div>
         {payLink && <p className="mt-3 text-center text-xs">Redirect didn't start? <a href={payLink} className="font-semibold text-primary underline">Open payment checkout</a></p>}
         <p className="pb-security"><ShieldCheck />100% Secure & Encrypted</p>
       </>

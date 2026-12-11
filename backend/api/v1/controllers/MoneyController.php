@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 /** User real-money endpoints: wallet, bank accounts, deposits, withdrawals, investments, daily claims, transactions. */
+require_once dirname(__DIR__) . '/services/deposits.php';
 
 function mask_acc(string $acc): string {
   $len = strlen($acc);
@@ -165,9 +166,16 @@ function money_bank_delete(string $id): never {
 
 function money_deposits_list(): never {
   $u = require_user();
-  $s = db()->prepare('SELECT * FROM deposits WHERE user_id = ? ORDER BY id DESC LIMIT 100');
-  $s->execute([(int)$u['id']]);
-  ok(['deposits' => array_map('deposit_out', $s->fetchAll())]);
+  $uid = (int)$u['id'];
+  $p = db();
+  $s = $p->prepare('SELECT * FROM deposits WHERE user_id = ? ORDER BY id DESC LIMIT 100');
+  $s->execute([$uid]);
+  $nowTs = (int)$p->query('SELECT UNIX_TIMESTAMP(UTC_TIMESTAMP())')->fetchColumn();
+  $latestPending = deposit_latest_pending($p, $uid);
+  ok([
+    'deposits' => array_map('deposit_out', $s->fetchAll()),
+    'cooldown' => deposit_pending_cooldown($latestPending, $nowTs),
+  ]);
 }
 
 function money_deposit_create(): never {
@@ -182,9 +190,7 @@ function money_deposit_create(): never {
   $orderId = make_ref('DEP');
   $amountPaise = $amount * 100;
   $p = db();
-  ensure_wallet($p, $uid);
-  $p->prepare("INSERT INTO deposits (order_id, user_id, amount_paise, gateway, status) VALUES (?, ?, ?, 'mxpay', 'pending')")
-    ->execute([$orderId, $uid, $amountPaise]);
+  tx(fn(PDO $txp) => deposit_create_pending_record($txp, $uid, $orderId, $amountPaise));
 
   $callback = "$apiBase/webhooks/mxpay/deposit/$token";
   $pageUrl = "$appUrl/wallet?deposit=$orderId";

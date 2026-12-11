@@ -279,6 +279,21 @@ $depCreate = $c2->req('POST', '/me/deposits', ['amount' => 500]);
 assert_ok($depCreate['status'] === 201 && str_contains($depCreate['json']['data']['paymentLink'] ?? '', 'checkout/'), 'Deposit MXPay order created: ' . $depCreate['raw']);
 $depId = $depCreate['json']['data']['deposit']['id'];
 
+$depBlocked = $c2->req('POST', '/me/deposits', ['amount' => 300]);
+assert_ok(
+  $depBlocked['status'] === 409
+  && ($depBlocked['json']['error']['code'] ?? '') === 'pending_deposit_exists'
+  && stripos((string)($depBlocked['json']['error']['message'] ?? ''), 'customer support') !== false,
+  'Blocks second deposit for 1 hour while pending order exists: ' . $depBlocked['raw']
+);
+$depListPending = $c2->req('GET', '/me/deposits');
+assert_ok(
+  $depListPending['status'] === 200
+  && ($depListPending['json']['data']['cooldown']['blocked'] ?? false) === true
+  && ($depListPending['json']['data']['cooldown']['orderId'] ?? '') === $depId,
+  'GET /me/deposits reports active pending cooldown'
+);
+
 // Bad webhook token rejected
 $badHook = (new Client())->req('POST', '/webhooks/mxpay/deposit/wrongtoken', ['status' => true, 'amount' => 500, 'platform_id' => 'PF1', 'order_id' => $depId], false);
 assert_ok($badHook['status'] === 403, 'Invalid webhook token rejected');
